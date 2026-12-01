@@ -18,7 +18,7 @@
    award.html — 表彰スライド（最終日の表彰式で全画面に映す）
    ・部門（特別／先生／生徒 など）→ 賞の紹介 →「3位 → 2位 → 1位」→ 賞品 の順にめくる
    ・賞の決め方：手で選ぶ／試合数／コーチング時間／LPの各種（LP は しめきり後はしめきりの記録まで）
-   ・賞・部門・受賞者・期間は 管理コンソール →「LP」→「🏆 表彰スライド」
+   ・賞・部門・受賞者・期間は 管理コンソール →「表彰スライド」
    操作：→ / Space / クリック＝次　← ＝前　F＝全画面　R＝データを読み直す
    ============================================================= */
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2a14}
@@ -277,7 +277,7 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
       const n = S.list.length;
       h = '<div class="p-head"><span class="ic">' + S.icon + '</span><span class="nm">' + esc(S.it.name) + "</span>" +
         (S.it.desc ? '<div class="ds">' + esc(S.it.desc) + "</div>" : "") + "</div>";
-      if (!n) h += '<div class="sl"><div class="empty">' + (S.it.src === "manual" ? "受賞者がまだ入っていません（管理コンソール →「LP」→「🏆 表彰スライド」）" : "この賞に当てはまる人はいませんでした") + "</div></div>";
+      if (!n) h += '<div class="sl"><div class="empty">' + (S.it.src === "manual" ? "受賞者がまだ入っていません（管理コンソール →「表彰スライド」）" : "この賞に当てはまる人はいませんでした") + "</div></div>";
       else {
         // step 枚めくった＝下の順位から step 人ぶん見えている
         h += '<div class="podium">' + (ARR[n] || ARR[3]).map(pos => {

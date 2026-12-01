@@ -337,7 +337,7 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
       safe(C.loadStampCfg ? Promise.all([C.loadStampCfg(), C.loadStamps()]) : Promise.resolve(null))
     ]);
     RAW = { key: rawKey, v: raw };
-    /* 表彰スライド（管理コンソール →「LP」→「🏆 表彰スライド」）の賞を、特別賞として足す。
+    /* 表彰スライド（管理コンソール →「表彰スライド」）の賞を、特別賞として足す。
        賞×順位ごとに1つ（例「LP爆盛り賞 1位」）。発表（awardsOpen）までは、ほかの特別賞と同じく管理者にだけ見える */
     if (album.withAwardShow !== false && C.loadAwardShow && C.awardList){
       if (!AWR) AWR = (async () => {

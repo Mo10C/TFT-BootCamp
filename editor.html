@@ -305,8 +305,6 @@ img.vcp-ic{border-radius:50%;object-fit:cover;padding:0}
   .vcp-kpi .v{font-size:26px} }
 @media (prefers-reduced-motion:reduce){ .vcp-kpi,.vcp-row,.vcp-fill{animation:none} }
 
-
-
 /* ---- 卒業証書 ---- */
 .awrow{border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--surface-2)}
 .awrow .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -415,6 +413,27 @@ body.ad-on{overflow:hidden}
 .ad-side .tab.on{background:var(--ad-holo);color:var(--ink);font-weight:900;box-shadow:inset 0 0 0 1px var(--border-strong)}
 .ad-side .tab .ic{color:var(--muted)}
 .ad-side .tab.on .ic{color:var(--ad-accent)}
+/* 設定をさがす */
+.ad-find{position:relative;padding:2px 2px 6px}
+.ad-find input{width:100%;box-sizing:border-box;border:1px solid var(--border-strong);border-radius:10px;padding:8px 10px;font:12px inherit;
+  font-family:inherit;background:var(--surface);color:var(--ink)}
+.ad-find input:focus{outline:2px solid var(--ad-accent);outline-offset:-1px}
+.ad-find-res{display:none;position:absolute;left:2px;right:2px;top:40px;z-index:30;background:var(--surface);border:1px solid var(--border-strong);
+  border-radius:12px;box-shadow:0 14px 34px -14px rgba(35,70,105,.45);max-height:60vh;overflow:auto;padding:4px}
+.ad-find-res.on{display:block}
+.ad-find-res button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 9px;cursor:pointer;font:inherit;color:var(--ink)}
+.ad-find-res button:hover,.ad-find-res button.cur{background:var(--ad-soft)}
+.ad-find-res b{display:block;font-size:12.5px}
+.ad-find-res small{font-size:10.5px;color:var(--muted)}
+.ad-find-res .none{padding:8px 9px;font-size:11.5px;color:var(--muted)}
+/* 画面の中の目次（カードが3つ以上ある画面だけ） */
+.ad-toc{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px}
+.ad-toc button{border:1px solid var(--border-strong);background:var(--surface);border-radius:99px;padding:4px 11px;font:700 11.5px inherit;
+  font-family:inherit;color:var(--muted);cursor:pointer}
+.ad-toc button:hover{color:var(--ink);border-color:var(--ad-accent)}
+.ad-main .card.flash{animation:adflash 1.4s ease}
+@keyframes adflash{0%,40%{box-shadow:0 0 0 3px var(--ad-accent)}100%{box-shadow:none}}
+@media (max-width:900px){.ad-find{display:none}}
 .ad-side-foot{margin-top:auto;padding:14px 10px 0;font-size:10.5px;color:var(--muted);line-height:1.7}
 
 /* ---- 中央：編集欄 ---- */
@@ -580,12 +599,21 @@ body.ad-on{overflow:hidden}
   <div class="ad-body" id="adBody">
     <!-- ===== 左：メニュー ===== -->
     <nav class="ad-side" id="tabs" aria-label="設定メニュー">
+      <div class="ad-find"><input type="search" id="adFind" placeholder="🔍 設定をさがす（例：しめきり）" autocomplete="off"><div class="ad-find-res" id="adFindRes"></div></div>
       <div class="ad-grp">サイト</div>
       <button class="tab on" data-panel="p-home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>HOME編集</span></button>
       <button class="tab" data-panel="p-sched"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span>予定表</span></button>
       <button class="tab" data-panel="p-rkicon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/></svg><span>ランクアイコン</span></button>
+      <div class="ad-grp">LP・試合</div>
+      <button class="tab" data-panel="p-lp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5.5 16l4.5-5 3.5 3.5L19 8M19 8h-4M19 8v4"/></svg><span>LPランキング</span></button>
+      <button class="tab" data-panel="p-lpstat"><span class="ic" style="font-size:15px;line-height:1">📊</span><span>LPの集計</span></button>
+      <button class="tab" data-panel="p-review"><span class="ic" style="font-size:15px;line-height:1">📝</span><span>TFT振り返り</span></button>
+      <button class="tab" data-panel="p-snap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M9 2.5 12 10l3-7.5M12 13v4"/></svg><span>先生スナップショット</span></button>
+      <div class="ad-grp">合宿・イベント</div>
       <button class="tab" data-panel="p-adm"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4z"/><path d="M8 9.5h8M8 13h5"/><circle cx="16.5" cy="15.5" r="1.8"/></svg><span>入学許可書</span></button>
+      <button class="tab" data-panel="p-mentor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8" r="3"/><circle cx="16.5" cy="8" r="3"/><path d="M2.5 19.5c.5-3.2 2.5-5 5-5s4.5 1.8 5 5M11.5 19.5c.5-3.2 2.5-5 5-5s4.5 1.8 5 5M10.5 8h3"/></svg><span>担当（先生と生徒）</span></button>
       <button class="tab" data-panel="p-stamp"><span class="ic" style="font-size:16px;line-height:1">🎫</span><span>スタンプ</span></button>
+      <button class="tab" data-panel="p-award"><span class="ic" style="font-size:15px;line-height:1">🏆</span><span>表彰スライド</span></button>
       <button class="tab" data-panel="p-album"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5"/></svg><span>卒業証書</span></button>
       <div class="ad-grp">大会</div>
       <button class="tab" data-panel="p-board"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3M9.5 17h5v4h-5z"/></svg><span>このボード</span></button>
@@ -593,11 +621,9 @@ body.ad-on{overflow:hidden}
       <button class="tab" data-panel="p-boards"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.3l2 2.2h8.7A1.5 1.5 0 0 1 21 8.7V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/></svg><span>大会の管理</span></button>
       <div class="ad-grp">メンバー</div>
       <button class="tab" data-panel="p-members"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3"/></svg><span>メンバー</span></button>
-      <button class="tab" data-panel="p-mentor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8" r="3"/><circle cx="16.5" cy="8" r="3"/><path d="M2.5 19.5c.5-3.2 2.5-5 5-5s4.5 1.8 5 5M11.5 19.5c.5-3.2 2.5-5 5-5s4.5 1.8 5 5M10.5 8h3"/></svg><span>担当（先生と生徒）</span></button>
-      <button class="tab" data-panel="p-lp"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5h17M5.5 16l4.5-5 3.5 3.5L19 8M19 8h-4M19 8v4"/></svg><span>LP</span></button>
-      <button class="tab" data-panel="p-snap"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M9 2.5 12 10l3-7.5M12 13v4"/></svg><span>先生スナップショット</span></button>
       <div class="ad-grp">Discord</div>
-      <button class="tab" data-panel="p-msg"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>メッセージ</span></button>
+      <button class="tab" data-panel="p-auto"><span class="ic" style="font-size:15px;line-height:1">🔔</span><span>自動投稿</span></button>
+      <button class="tab" data-panel="p-msg"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>投稿の文面</span></button>
       <button class="tab" data-panel="p-vc"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>VC稼働</span></button>
       <button class="tab" data-panel="p-thanks"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>感謝ワード</span></button>
       <div class="ad-grp">設定</div>
@@ -753,7 +779,6 @@ body.ad-on{overflow:hidden}
     </div>
   </div>
 
-
   <!-- ================= LP ================= -->
   <div class="panel" id="p-lp">
     <div class="card">
@@ -774,7 +799,7 @@ body.ad-on{overflow:hidden}
     </div>
 
     <div class="card">
-      <h2>比較の基準日（グラフの左端）</h2>
+      <h2>📅 基準日（グラフの左端）としめきり</h2>
       <div class="lead">
         合宿の開始日などを入れてください。この日が<b>LPランキングのグラフのいちばん左</b>になり、
         右端が今日になります。「基準」列の増減もこの日からの差です。<br>
@@ -800,46 +825,7 @@ body.ad-on{overflow:hidden}
     </div>
 
     <div class="card">
-      <h2>📊 LPの集計</h2>
-      <div class="lead">毎日23:45の記録（しめきり後はしめきりの記録まで）から、いろいろなランキングを出します。
-        期間は最初は「基準日 〜 しめきり（なければ今日）」。各ランキングの「📋」で Discord に貼れる文にしてコピーできます。</div>
-      <div class="row">
-        <label>シーズン</label><select id="lsSeason"><option value="">いまのシーズン</option></select>
-        <label style="min-width:auto;margin-left:8px">期間</label><input type="date" id="lsFrom"> 〜 <input type="date" id="lsTo">
-        <label style="min-width:auto;margin-left:8px">対象</label>
-        <select id="lsWho"><option value="all">全員</option><option value="stu">生徒だけ</option><option value="oth">生徒以外（先生など）</option></select>
-        <label style="min-width:auto;margin-left:8px">件数</label>
-        <select id="lsN"><option value="5">5人</option><option value="10" selected>10人</option><option value="20">20人</option><option value="999">全員</option></select>
-        <button class="mini grad" id="lsRun">集計する</button>
-        <button class="mini" id="lsCsv">⬇ CSV</button>
-      </div>
-      <div id="lsOut"><div class="hint">「集計する」を押すと出ます</div></div>
-    </div>
-
-    <div class="card">
-      <h2>🏆 表彰スライド（最終日の表彰式）</h2>
-      <div class="lead"><a href="award.html" target="_blank" rel="noopener">award.html</a> を全画面で映して、「部門 → 賞の紹介 → 3位 → 2位 → 1位 → 賞品」とめくります（→ / Space / クリックで次、← で前、F で全画面、R で読み直し）。<br>
-        賞ごとに<b>決め方</b>を選べます：<b>手で選ぶ</b>（受賞者とひとことを入れる）／<b>試合数</b>／<b>コーチング時間</b>（先生）／<b>LPの各種</b>（開いたときの記録から自動）。</div>
-      <div class="row"><label>タイトル</label><input type="text" id="awTitle" maxlength="30" style="width:220px">
-        <input type="text" id="awSub" maxlength="40" style="flex:1;min-width:200px" placeholder="サブタイトル（例：クラウドハッシュテイル校 TFT合宿 SET18）"></div>
-      <div class="row"><label>期間</label><input type="date" id="awFrom"> 〜 <input type="date" id="awTo">
-        <span class="hint">空なら卒業証書の期間（LPの賞は しめきり まで）。賞ごとにも期間を変えられます</span></div>
-      <div class="hint" style="margin:8px 0 4px">賞（チェックしたものを上から順に。部門が変わるところで「◯◯ の部」のスライドが入ります）</div>
-      <div id="awItems"></div>
-      <div class="row"><button class="mini" id="awAdd" type="button">＋ 賞を足す</button>
-        <button class="mini" id="awCheck" type="button">🔍 結果を確認（いまの設定で数える）</button>
-        <span class="hint">数字がおかしくないか、表彰式の前に見ておけます（保存しなくても使えます）</span></div>
-      <datalist id="awSecList"><option value="特別"><option value="先生"><option value="生徒"></datalist>
-      <div class="row" style="align-items:flex-start"><label style="padding-top:8px">しめの言葉</label>
-        <textarea id="awClosing" maxlength="120" style="flex:1;min-height:56px;font-family:inherit;font-size:13px;line-height:1.7"></textarea></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="awOpen"> 管理者以外も見られるようにする（オフなら管理者だけ）</label></div>
-      <div class="row"><button class="mini grad" id="awSave">保存</button>
-        <a class="mini" href="award.html" target="_blank" rel="noopener">▶ スライドを開く ↗</a>
-        <span class="hint" id="awStat"></span></div>
-    </div>
-
-    <div class="card">
-      <h2>記録</h2>
+      <h2>📈 LPの記録（毎日23:45の集計）</h2>
       <div class="lead">
         LPは<b>毎日23:45（日本時間）にサーバー側で全員まとめて記録</b>されます（1日1点）。<br>
         <b>※ ページを開いても記録されません。</b>以前はログインした時点でも記録していたため、
@@ -1111,7 +1097,7 @@ body.ad-on{overflow:hidden}
         <button class="mini" id="snapImgNow" type="button">🧪 この回の画像を実験チャンネルへ投稿</button>
         <button class="mini" id="snapDummy" type="button">🎲 ダミーで結果を投稿</button>
         <button class="mini" id="snapDummyF" type="button">🎲 ダミーで表彰を投稿</button>
-        <span class="hint">Botが1分以内に実験チャンネル（「メッセージ」タブで設定）へ投稿します（テスト用）</span>
+        <span class="hint">Botが1分以内に実験チャンネル（「自動投稿」タブで設定）へ投稿します（テスト用）</span>
       </div>
       <div class="hint" id="snapImgStat" style="margin-top:6px;font-weight:700"></div>
     </div>
@@ -1142,7 +1128,8 @@ body.ad-on{overflow:hidden}
   </div>
 
   <!-- ================= メッセージ ================= -->
-  <div class="panel" id="p-msg">
+  <!-- ================= 自動投稿（Discord） ================= -->
+  <div class="panel" id="p-auto">
     <div class="card">
       <h2>🔔 自動投稿のオン・オフ</h2>
       <div class="lead">チェックしたものだけ、毎日の自動投稿をします。オフにしても<b>「今すぐ投稿」「テスト投稿」は使えます</b>。<br>
@@ -1150,22 +1137,6 @@ body.ad-on{overflow:hidden}
       <div id="apList" style="display:grid;gap:6px;margin:6px 0 10px"></div>
       <div class="row"><button class="mini grad" id="apSave">保存</button><span class="hint" id="apStat"></span></div>
     </div>
-
-    <div class="card">
-      <h2>Discordに投げる文面</h2>
-      <div class="lead">
-        自動で投稿されるメッセージの文章を、ここで自由に書き替えられます。<br>
-        どれも <b>見出し → 明細（件数ぶん繰り返し） → しめの一言</b> の3つでできています。
-        見出し・しめを空にすると、その行ごと出ません。<br>
-        <code>{なまえ}</code> のところに実際の値が入ります。下のボタンを押すと、
-        カーソルの位置に差し込めます。
-      </div>
-      <div class="row">
-        <button class="mini" id="msgResetAll">すべて既定の文面に戻す</button>
-        <span class="hint" id="msgState">—</span>
-      </div>
-    </div>
-
     <div class="card">
       <h2>🧪 実験チャンネル（Botの画像投稿）</h2>
       <div class="lead">「今すぐ投稿」ボタン（急上昇・ランクアップ・先生スナップショット）は、<b>連絡事項ではなくこのチャンネル</b>に投稿します。
@@ -1179,7 +1150,6 @@ body.ad-on{overflow:hidden}
       <div class="hint" style="margin-top:6px">※ Worker が出す文字だけの投稿（ランクアップ・予定・スナップショットの文字）は、今までどおり連絡事項に出ます。
         Botがこのチャンネルを見られるように、チャンネルの権限で Bot に「チャンネルを見る」「メッセージを送信」「ファイルを添付」を付けてください。</div>
     </div>
-
     <div class="card">
       <h2>📈 急上昇の画像投稿（Bot）</h2>
       <div class="lead">毎日 <b>23:50</b> に、その日23:45のLP集計から<b>「スタートからの伸び」「1日の伸び」</b>のランキング画像を作って、連絡事項へ投稿します。
@@ -1199,7 +1169,6 @@ body.ad-on{overflow:hidden}
       </div>
       <div class="hint" id="rsStat" style="margin-top:8px;font-weight:700">—</div>
     </div>
-
     <div class="card">
       <h2>🎊 ランクアップの画像投稿（Bot）</h2>
       <div class="lead">23:45の集計でティアが上がった人を、急上昇と同じ体裁の画像にして連絡事項へ投稿します（前のティア → 新しいティア）。
@@ -1215,6 +1184,83 @@ body.ad-on{overflow:hidden}
         <button class="mini" id="puDummy" type="button">🎲 ダミーデータで投稿</button>
       </div>
       <div class="hint" id="puStat" style="margin-top:8px;font-weight:700">—</div>
+    </div>
+  </div>
+
+  <!-- ================= LPの集計 ================= -->
+  <div class="panel" id="p-lpstat">
+    <div class="card">
+      <h2>📊 LPの集計</h2>
+      <div class="lead">毎日23:45の記録（しめきり後はしめきりの記録まで）から、いろいろなランキングを出します。
+        期間は最初は「基準日 〜 しめきり（なければ今日）」。各ランキングの「📋」で Discord に貼れる文にしてコピーできます。</div>
+      <div class="row">
+        <label>シーズン</label><select id="lsSeason"><option value="">いまのシーズン</option></select>
+        <label style="min-width:auto;margin-left:8px">期間</label><input type="date" id="lsFrom"> 〜 <input type="date" id="lsTo">
+        <label style="min-width:auto;margin-left:8px">対象</label>
+        <select id="lsWho"><option value="all">全員</option><option value="stu">生徒だけ</option><option value="oth">生徒以外（先生など）</option></select>
+        <label style="min-width:auto;margin-left:8px">件数</label>
+        <select id="lsN"><option value="5">5人</option><option value="10" selected>10人</option><option value="20">20人</option><option value="999">全員</option></select>
+        <button class="mini grad" id="lsRun">集計する</button>
+        <button class="mini" id="lsCsv">⬇ CSV</button>
+      </div>
+      <div id="lsOut"><div class="hint">「集計する」を押すと出ます</div></div>
+    </div>
+  </div>
+
+  <!-- ================= 表彰スライド ================= -->
+  <div class="panel" id="p-award">
+    <div class="card">
+      <h2>🏆 表彰スライド（最終日の表彰式）</h2>
+      <div class="lead"><a href="award.html" target="_blank" rel="noopener">award.html</a> を全画面で映して、「部門 → 賞の紹介 → 3位 → 2位 → 1位 → 賞品」とめくります（→ / Space / クリックで次、← で前、F で全画面、R で読み直し）。<br>
+        賞ごとに<b>決め方</b>を選べます：<b>手で選ぶ</b>（受賞者とひとことを入れる）／<b>試合数</b>／<b>コーチング時間</b>（先生）／<b>LPの各種</b>（開いたときの記録から自動）。</div>
+      <div class="row"><label>タイトル</label><input type="text" id="awTitle" maxlength="30" style="width:220px">
+        <input type="text" id="awSub" maxlength="40" style="flex:1;min-width:200px" placeholder="サブタイトル（例：クラウドハッシュテイル校 TFT合宿 SET18）"></div>
+      <div class="row"><label>期間</label><input type="date" id="awFrom"> 〜 <input type="date" id="awTo">
+        <span class="hint">空なら卒業証書の期間（LPの賞は しめきり まで）。賞ごとにも期間を変えられます</span></div>
+      <div class="hint" style="margin:8px 0 4px">賞（チェックしたものを上から順に。部門が変わるところで「◯◯ の部」のスライドが入ります）</div>
+      <div id="awItems"></div>
+      <div class="row"><button class="mini" id="awAdd" type="button">＋ 賞を足す</button>
+        <button class="mini" id="awCheck" type="button">🔍 結果を確認（いまの設定で数える）</button>
+        <span class="hint">数字がおかしくないか、表彰式の前に見ておけます（保存しなくても使えます）</span></div>
+      <datalist id="awSecList"><option value="特別"><option value="先生"><option value="生徒"></datalist>
+      <div class="row" style="align-items:flex-start"><label style="padding-top:8px">しめの言葉</label>
+        <textarea id="awClosing" maxlength="120" style="flex:1;min-height:56px;font-family:inherit;font-size:13px;line-height:1.7"></textarea></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="awOpen"> 管理者以外も見られるようにする（オフなら管理者だけ）</label></div>
+      <div class="row"><button class="mini grad" id="awSave">保存</button>
+        <a class="mini" href="award.html" target="_blank" rel="noopener">▶ スライドを開く ↗</a>
+        <span class="hint" id="awStat"></span></div>
+    </div>
+  </div>
+
+  <!-- ================= TFT振り返り ================= -->
+  <div class="panel" id="p-review">
+    <div class="card">
+      <h2>📝 TFT振り返り（試合の取り込み）</h2>
+      <div class="lead"><a href="review.html" target="_blank" rel="noopener">review.html</a> の「自分の統計」「みんなの統計」に使う試合です。<br>
+        常駐Bot（chc-vc-bot）が<b>1時間ごと</b>に、LPランキングの名簿の全員ぶん、新しい試合だけを Riot から取り込みます（23:40〜23:59 は LP の一斉集計のため休み）。<br>
+        間隔は Railway の Variables の <code>REVIEW_EVERY_MIN</code>（分）で変えられます。</div>
+      <div class="row"><button class="mini grad" id="rvReq">全員ぶん今すぐ取り込む</button>
+        <button class="mini" id="rvReload">状態を読み直す</button>
+        <a class="mini" href="review.html" target="_blank" rel="noopener">TFT振り返りを開く ↗</a></div>
+      <div class="hint" id="rvStat" style="margin-top:10px;line-height:1.9">—</div>
+    </div>
+  </div>
+
+  <div class="panel" id="p-msg">
+
+    <div class="card">
+      <h2>Discordに投げる文面</h2>
+      <div class="lead">
+        自動で投稿されるメッセージの文章を、ここで自由に書き替えられます。<br>
+        どれも <b>見出し → 明細（件数ぶん繰り返し） → しめの一言</b> の3つでできています。
+        見出し・しめを空にすると、その行ごと出ません。<br>
+        <code>{なまえ}</code> のところに実際の値が入ります。下のボタンを押すと、
+        カーソルの位置に差し込めます。
+      </div>
+      <div class="row">
+        <button class="mini" id="msgResetAll">すべて既定の文面に戻す</button>
+        <span class="hint" id="msgState">—</span>
+      </div>
     </div>
 
     <div id="msgCards"></div>
@@ -1640,7 +1686,7 @@ body.ad-on{overflow:hidden}
       </div>
       <div class="row">
         <label class="chk" style="font-size:13px"><input type="checkbox" id="alAwShow"> 🏆 表彰スライドの賞も特別賞として載せる</label>
-        <span class="hint">「LP」タブ →「🏆 表彰スライド」の賞と受賞者（順位つき）をそのまま入れます。ここで追加する特別賞とは別です</span>
+        <span class="hint">「表彰スライド」タブの賞と受賞者（順位つき）をそのまま入れます。ここで追加する特別賞とは別です</span>
       </div>
       <div id="alAwards"></div>
       <button class="mini" id="alAwAdd" type="button">＋ 特別賞を追加</button>
@@ -2678,7 +2724,6 @@ body.ad-on{overflow:hidden}
     renderVis();
     toast(`ロール更新: 成功${ok}${gone?" / 退出"+gone:""}${ng?" / 失敗"+ng:""}`);
   };
-
 
   /* =============================================================
      LP
@@ -6077,14 +6122,19 @@ body.ad-on{overflow:hidden}
     "p-boards":  ["大会（ボード）の一覧・切り替え・削除", "boards.html", "大会一覧"],
     "p-members": ["メンバーの登録・ロール・表示名", "members.html", "メンバー紹介"],
     "p-mentor":  ["講師1人に生徒1人の担当（任命書・感謝状・卒業証書に反映）", "album.html", "卒業証書"],
-    "p-lp":      ["LPランキングの基準日・しめきり・記録・並び順", "lp.html", "LPランキング"],
+    "p-lp":      ["LPランキングのシーズン・基準日・しめきり・記録・並び順", "lp.html", "LPランキング"],
+    "p-lpstat":  ["最高LP・基準からの伸び・1日の伸びなどのランキング（Discordに貼る文・CSV）", "lp.html", "LPランキング"],
+    "p-review":  ["TFT振り返り（自分の統計・みんなの統計）の試合の取り込み", "review.html", "TFT振り返り"],
+    "p-award":   ["最終日の表彰式のスライド（賞・受賞者・賞品）", "award.html", "表彰スライド"],
+    "p-auto":    ["Discordへの自動投稿のオン・オフ、Botの画像投稿、実験チャンネル", null],
     "p-snap":    ["先生スナップショットの実施日・ポイント・結果", "lp.html", "LPランキング"],
-    "p-msg":     ["Discordへ自動投稿する文面（投稿先はすべて連絡事項）", null],
+    "p-msg":     ["Discordへ自動投稿する文面（オン・オフは「自動投稿」）", null],
     "p-vc":      ["VCごとの稼働時間と、ユーザーごとの滞在時間", null],
     "p-thanks":  ["Discordのチャットで感謝の言葉が何回言われたか（チャンネル別・言った人）", null],
     "p-conn":    ["Worker（Riot API / Discord 連携）の接続", null],
     "p-data":    ["バックアップ・復元・危険な操作", null]
   };
+  window.AD_INFO = {}; Object.keys(INFO).forEach(k => { window.AD_INFO[k] = INFO[k][0]; });
   const PV = { url: "", mode: "pc" };
   const frame = $("pvFrame"), wrap = $("pvWrap");
 
@@ -6117,7 +6167,7 @@ body.ad-on{overflow:hidden}
   window.adOnPanel = function(id){
     const tab = document.querySelector('.ad-side .tab[data-panel="' + id + '"]');
     const info = INFO[id] || ["", null];
-    $("adTitle").textContent = tab ? tab.textContent.trim() : "";
+    $("adTitle").textContent = tab ? (tab.querySelector("span:last-child") || tab).textContent.trim() : "";
     $("adDesc").textContent = info[0] || "";
     const has = !!info[1];
     $("adminWrap").classList.toggle("nopv", !has);
@@ -6150,6 +6200,100 @@ body.ad-on{overflow:hidden}
 
   const cur = document.querySelector(".panel.on");
   window.adOnPanel(cur ? cur.id : "p-home");
+})();
+</script>
+
+<script>
+/* =====================================================================
+   使いやすさ：①設定をさがす ②画面の中の目次 ③TFT振り返りの取り込み状況
+   ===================================================================== */
+(function(){
+  const $ = id => document.getElementById(id);
+  if (!$("adminWrap") || $("adminWrap").style.display === "none") return;
+  const C = window.LBCore;
+  const tabOf = id => document.querySelector('.ad-side .tab[data-panel="' + id + '"]');
+  const tabName = id => { const t = tabOf(id); return t ? (t.querySelector("span:last-child") || t).textContent.trim() : ""; };
+  function go(panelId, card){
+    const t = tabOf(panelId); if (t) t.click();
+    if (card) setTimeout(() => { card.scrollIntoView({ behavior: "smooth", block: "start" }); card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash"); }, 60);
+  }
+  /* ---- ① 設定をさがす：画面の名前・カードの見出し・説明から ---- */
+  const idx = [];
+  document.querySelectorAll(".ad-main .panel").forEach(p => {
+    const pn = tabName(p.id);
+    idx.push({ panel: p.id, card: null, title: pn, sub: "画面", text: (pn + " " + ((window.AD_INFO || {})[p.id] || "")).toLowerCase() });
+    p.querySelectorAll(":scope > .card").forEach(c => {
+      const h = c.querySelector(":scope > h2"); if (!h) return;
+      const title = h.textContent.replace(/\s+/g, " ").trim();
+      const lead = (c.querySelector(":scope > .lead") || {}).textContent || "";
+      const labels = Array.from(c.querySelectorAll("label,button,h3")).map(x => x.textContent).join(" ");
+      idx.push({ panel: p.id, card: c, title, sub: pn, text: (title + " " + lead + " " + labels).replace(/\s+/g, " ").toLowerCase() });
+    });
+  });
+  const inp = $("adFind"), res = $("adFindRes");
+  let hits = [], cur = 0;
+  function search(){
+    const q = inp.value.trim().toLowerCase();
+    if (!q){ res.classList.remove("on"); return; }
+    const words = q.split(/\s+/);
+    hits = idx.map(x => ({ x, sc: words.every(w => x.text.includes(w)) ? (x.title.toLowerCase().includes(q) ? 2 : 1) + (x.card ? 0 : .5) : 0 }))
+      .filter(h => h.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 12).map(h => h.x);
+    cur = 0;
+    res.innerHTML = hits.length ? hits.map((h, i) => '<button type="button" data-i="' + i + '"' + (i === 0 ? ' class="cur"' : "") + '><b></b><small></small></button>').join("")
+      : '<div class="none">見つかりませんでした</div>';
+    res.querySelectorAll("button").forEach((b, i) => { b.querySelector("b").textContent = hits[i].title; b.querySelector("small").textContent = hits[i].card ? hits[i].sub : "画面"; });
+    res.classList.add("on");
+  }
+  function pick(i){ const h = hits[i]; if (!h) return; res.classList.remove("on"); inp.blur(); go(h.panel, h.card); }
+  if (inp){
+    inp.addEventListener("input", search);
+    inp.addEventListener("focus", search);
+    inp.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); cur = Math.max(0, Math.min(hits.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
+        res.querySelectorAll("button").forEach((b, i) => b.classList.toggle("cur", i === cur)); }
+      if (e.key === "Enter"){ e.preventDefault(); pick(cur); }
+      if (e.key === "Escape"){ inp.value = ""; res.classList.remove("on"); }
+    });
+    res.addEventListener("mousedown", e => { const b = e.target.closest("button[data-i]"); if (b){ e.preventDefault(); pick(+b.dataset.i); } });
+    inp.addEventListener("blur", () => setTimeout(() => res.classList.remove("on"), 150));
+    document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); inp.focus(); inp.select(); } });
+  }
+  /* ---- ② 画面の中の目次（カードが3つ以上ある画面） ---- */
+  document.querySelectorAll(".ad-main .panel").forEach(p => {
+    const cards = Array.from(p.querySelectorAll(":scope > .card")).filter(c => c.querySelector(":scope > h2"));
+    if (cards.length < 3) return;
+    const toc = document.createElement("div");
+    toc.className = "ad-toc";
+    cards.forEach(c => {
+      const b = document.createElement("button"); b.type = "button";
+      b.textContent = c.querySelector(":scope > h2").textContent.replace(/\s+/g, " ").trim().replace(/（.*?）/g, "");
+      b.onclick = () => go(p.id, c);
+      toc.appendChild(b);
+    });
+    p.insertBefore(toc, p.firstChild);
+  });
+  /* ---- ③ TFT振り返り：Bot の取り込みの状態 ---- */
+  if (!C || !C.loadReviewCfg) return;
+  const fmt = t => t ? new Date(t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  async function rvLoad(){
+    const st = $("rvStat"); if (!st) return;
+    st.textContent = "読み込み中…";
+    try {
+      const [c, ix] = await Promise.all([C.loadReviewCfg(), C.loadReviewIdx()]);
+      const us = Object.values(ix.users || {});
+      const n = us.reduce((a, u) => a + (u.n || 0), 0);
+      st.innerHTML = "<b>Botの取り込み</b>：" + (c.running ? "🔄 取り込み中…" : "前回 " + fmt(c.lastAt)) + (c.lastResult ? "（" + String(c.lastResult).replace(/[<>&]/g, "") + "）" : "") +
+        "<br><b>記録</b>：" + us.length + "人・" + n + "試合" + (ix.sets && ix.sets.length ? "（Set " + ix.sets.join("・") + "）" : "") +
+        "<br><b>最後に取り込んだ日時</b>：" + fmt(us.reduce((a, u) => Math.max(a, u.at || 0), 0));
+    } catch(e){ st.textContent = "読み込めませんでした：" + e.message; }
+  }
+  if ($("rvReq")) $("rvReq").onclick = async () => {
+    try { await C.requestReviewAll(); $("rvStat").textContent = "Botにお願いしました（1分以内に始まります）"; setTimeout(rvLoad, 70000); }
+    catch(e){ $("rvStat").textContent = "できませんでした：" + e.message; }
+  };
+  if ($("rvReload")) $("rvReload").onclick = rvLoad;
+  const rt = tabOf("p-review"); if (rt) rt.addEventListener("click", rvLoad);
+  if (document.querySelector("#p-review.on")) rvLoad();
 })();
 </script>
 </body>

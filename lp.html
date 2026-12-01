@@ -246,7 +246,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     <div class="rolewarn" id="roleWarn" style="display:none">
       ⚠️ <b>全員が「その他」に入っています。</b>
       LPデータにまだDiscordロールが入っていないためです。
-      管理コンソール →「📈 LP」タブ →「👥 メンバーのロール・アイコンを更新」を1回押すと直ります。
+      管理コンソール →「LPランキング」タブ →「👥 メンバーのロール・アイコンを更新」を1回押すと直ります。
     </div>
     <div id="rows"></div>
     <div class="tabledata" id="tableData"></div>
@@ -344,7 +344,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     if (lp && lp.startZero && d === lp.baseline && !v) return "アンランク";
     return long ? C.absToLabel(v) : C.absToShort(v);
   }
-  /* しめきり（管理コンソール →「LP」）を過ぎたら、ランクもしめきりの記録の値で止める（記録は続いている） */
+  /* しめきり（管理コンソール →「LPランキング」）を過ぎたら、ランクもしめきりの記録の値で止める（記録は続いている） */
   const ended = () => !!(C.lpEnded && lp && C.lpEnded(lp));
   function frozenOf(m){
     const h = C.lpHistOf(lp, m.id);
@@ -437,7 +437,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       if ($("ruler")) $("ruler").style.display = "none";
       box.innerHTML = '<div class="empty">まだ誰も記録されていません。<br>' +
         '<b>メンバーがログインすると、その日のLPが自動で記録されます。</b><br>' +
-        '管理コンソールの「📈 LP」タブから、全員ぶんをまとめて取得することもできます。</div>';
+        '管理コンソールの「LPランキング」タブから、全員ぶんをまとめて取得することもできます。</div>';
       $("chartSub").textContent = "0人";
       return;
     }
@@ -889,7 +889,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       box.style.display = "";
       box.innerHTML = "⚠️ <b>自動集計がまだ1度も動いていません。</b>" +
         "Cloudflare の Cron（<code>45 14 * * *</code> ＝日本時間23:45）と <code>RIOT_API_KEY</code> を確認してください。" +
-        "管理コンソール →「📈 LP」→「全員のLPを今すぐ記録」で手動集計もできます。";
+        "管理コンソール →「LPランキング」→「全員のLPを今すぐ記録」で手動集計もできます。";
       return;
     }
     const behind = C.daysBetween(last, today);
