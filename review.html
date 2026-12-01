@@ -355,6 +355,12 @@ const KV=(()=>{
 })();
 const saveNotes=()=>KV.set('notes:'+ME,S.notes);
 const saveUi=()=>KV.set('ui',Object.fromEntries(UI_KEYS.map(k=>[k,S.ui[k]])));
+/* ★ 重くならないように、いちど読んだデータはこの端末に置いておき、変わったときだけ読み直す。
+   変わったかどうかは、小さな名簿（review_idx）の更新時刻で見る */
+const CACHE={
+  async get(k){try{return await KV.get('c:'+k)}catch(e){return null}},
+  set(k,v){Promise.resolve(KV.set('c:'+k,v)).catch(()=>{})}
+};
 
 /* ================= 名前・アイコン ================= */
 function pretty(id){
@@ -519,17 +525,17 @@ function headHTML(){
     <div><div class="nm">${esc(session.discord.name||'あなた')}</div><div class="sub">${esc(session.riot.gameName+'#'+session.riot.tagLine)} ・ ${n}試合</div></div>
     <span class="spacer"></span>
     <button class="btn go sm" data-act="import" ${IMP.busy?'disabled':''}>${IMP.busy?'取り込み中…':'🔄 新しい試合を取り込む'}</button></div>
-    <div class="sync">${IMP.busy?'':d.at?'最終取り込み '+dt(d.at)+'（毎晩23:45のLP集計のあとにも自動で取り込みます）':'まだ取り込んでいません'}</div>
-    ${IMP.busy||IMP.log.length?`<div class="prog"><i style="width:${Math.round(IMP.p*100)}%"></i></div><pre class="log" id="log">${esc(IMP.log.join('\n'))}</pre>`:''}
+    <div class="sync">${IMP.busy?(IMP.quiet?'🔄 '+esc(IMP.log[IMP.log.length-1]||'新しい試合を確認しています…'):''):d.at?'最終取り込み '+dt(d.at)+'（1時間ごとに自動で取り込みます）':'まだ取り込んでいません'}</div>
+    ${!IMP.quiet&&(IMP.busy||IMP.log.length)?`<div class="prog"><i style="width:${Math.round(IMP.p*100)}%"></i></div><pre class="log" id="log">${esc(IMP.log.join('\n'))}</pre>`:''}
   </div>`;
 }
 function subTabs(){
   return `<div class="bar">${chips('sub',[['stats','📊 分析'],['list','🗂 試合の一覧'+(isMine()?'・メモ':'')]],S.ui.sub)}</div>`;
 }
 function emptyHTML(){
-  if(!isMine())return `<div class="panel"><div class="empty"><h3>まだ試合がありません</h3>毎晩23:45のLP集計のあとに自動で取り込まれます。</div></div>`;
+  if(!isMine())return `<div class="panel"><div class="empty"><h3>まだ試合がありません</h3>1時間ごとに自動で取り込まれます。</div></div>`;
   return `<div class="panel"><div class="empty"><h3>まだ試合がありません</h3>上の「🔄 新しい試合を取り込む」を押すと、直近の試合を Riot から読み込みます。<br>
-    （毎晩23:45のLP集計のあとにも、みんなのぶんを自動で取り込みます）</div></div>`;
+    （1時間ごとに、みんなのぶんを自動で取り込みます）</div></div>`;
 }
 
 /* ================= 試合の一覧 ================= */
@@ -601,15 +607,23 @@ function renderSheet(){
       ${S.lob[id]?lobFullHTML(S.lob[id]):lobby.map(q=>`<div class="lr ${q.me?'me':''}"><span class="plb p${tier(q.pl)}">${q.pl}</span>
         <span class="ln">${esc(q.me?(S.data.riotId||q.n):q.n)}<small>Lv${q.lv}</small></span>
         ${q.mt?`<span class="tchip st2">${ico(q.mt,'ti')}${esc(nm(q.mt))}</span>`:''}</div>`).join('')+
-        `<p class="hint" id="lobMsg">${S.lobErr[id]?'チャンピオンと特性を読み込めませんでした（'+esc(S.lobErr[id])+'）':'みんなのチャンピオンと特性を読み込んでいます…'}</p>`}
+        `<p class="hint" id="lobMsg">${S.lobErr[id]?'チャンピオンと特性を読み込めませんでした（'+esc(S.lobErr[id])+'）':'みんなのチャンピオンと特性を読み込んでいます…'}</p>
+`}
     </div>
   </div>`;
   $('#shIn').scrollTop=0;
-  if(!S.lob[id]&&!S.lobErr[id])loadLob(id);
+  // 前に見たことがある試合なら、この端末に置いてある8人ぶんを出す。無ければ Riot から読む
+  if(!S.lob[id]&&!S.lobErr[id])CACHE.get('lob:'+id).then(c=>{if(S.open!==id)return;if(c&&c.data){S.lob[id]=c.data;showLob(id)}else loadLob(id)});
 }
-/* ロビー：8人ぶんのチャンピオン・特性を Riot から読んで（保存はしない）、行ごとに出す */
+/* ロビー：8人ぶんのチャンピオン・特性を Riot から読んで、行ごとに出す。
+   読んだものはこの端末に置いておく（試合の中身は変わらないので、次からは Riot に聞かない） */
 async function loadLob(id){
-  try{S.lob[id]=await C.loadReviewLobby(id)}catch(e){S.lobErr[id]=e.message}
+  const msg=$('#lobMsg');if(msg)msg.textContent='読み込んでいます…';
+  const bt=$('[data-act="lob"]');if(bt)bt.disabled=true;
+  try{S.lob[id]=await C.loadReviewLobby(id);CACHE.set('lob:'+id,{data:S.lob[id]})}catch(e){S.lobErr[id]=e.message}
+  showLob(id);
+}
+function showLob(id){
   if(S.open!==id)return;
   const box=$('#lobBox');if(!box)return;
   box.innerHTML='<h3>ロビー（8人）</h3>'+(S.lob[id]?lobFullHTML(S.lob[id]):box.innerHTML.replace(/<h3>.*?<\/h3>/,'').replace(/<p class="hint" id="lobMsg">[\s\S]*?<\/p>/,'<p class="hint">チャンピオンと特性を読み込めませんでした（'+esc(S.lobErr[id]||'')+'）</p>'));
@@ -726,32 +740,64 @@ async function runDict(){
     Object.values(S.lob).forEach(l=>l.forEach(q=>{q.aug.forEach(x=>ids.add(x));q.tr.forEach(t=>ids.add(t[0]));q.un.forEach(u=>{ids.add(u[0]);u[3].forEach(x=>ids.add(x))})}));
     if(S.view==='all')Object.values(S.sums).forEach(sm=>Object.values(sm).forEach(byq=>Object.values(byq).forEach(A=>R.KINDS.forEach(k=>Object.keys(A[k]||{}).forEach(x=>ids.add(x))))));
     const add=R.dictFrom(j,ids);
-    Object.assign(S.dict,add);
+    Object.assign(S.dict,add);CACHE.set('dict',{t:Date.now(),d:S.dict});
     try{await C.addReviewDict(add)}catch(e){console.warn(e)}
     IMP.log.push('日本語名を '+Object.keys(add).length+'件 読み込みました');toast('日本語名を読み込みました');
   }catch(e){IMP.log.push('読み込めませんでした：'+e.message)}
   IMP.busy=false;IMP.p=1;render();
 }
-async function runImport(){
+async function runImport(auto){
   if(IMP.busy||!isMine())return;
-  IMP.busy=true;IMP.log=[];IMP.p=0;renderMe();
-  const log=s=>{IMP.log.push(s);if(IMP.log.length>200)IMP.log.shift();const el=$('#log');if(el){el.textContent=IMP.log.join('\n');el.scrollTop=el.scrollHeight}};
+  // auto＝ページを開いたときの自動の確認：直近10試合だけ見て、表示は1行だけ（重くしない）
+  IMP.busy=true;IMP.quiet=!!auto;IMP.log=[];IMP.p=0;renderMe();
+  const log=s=>{IMP.log.push(s);if(IMP.log.length>200)IMP.log.shift();const el=$('#log');if(el){el.textContent=IMP.log.join('\n');el.scrollTop=el.scrollHeight}
+    if(IMP.quiet){const sy=$('#v-me .sync');if(sy)sy.textContent='🔄 '+s}};
   try{
-    const r=await C.importReviewSelf(session,{cur:mine(),v:S.data.v||0,log,progress:p=>{IMP.p=p;const el=$('.prog i');if(el)el.style.width=Math.round(p*100)+'%'}});
-    S.data.matches=r.list;S.data.at=Date.now();S.data.v=R.VER;S.cache[ME]=S.data;S.sums={};S.boards={};
+    const r=await C.importReviewSelf(session,{cur:mine(),v:S.data.v||0,count:auto&&mine().length?10:20,log,progress:p=>{IMP.p=p;const el=$('.prog i');if(el)el.style.width=Math.round(p*100)+'%'}});
+    S.data.matches=r.list;S.data.at=Date.now();S.data.v=R.VER;S.cache[ME]=S.data;
+    CACHE.set('u:'+ME,{at:S.data.at,data:S.data});
+    if(r.added){S.sums={};S.boards={};if(S.idx){S.idx.users[ME]=Object.assign({},S.idx.users[ME],{at:S.data.at});S.idx.at=S.data.at}}
     log(r.added?'完了：'+r.added+'試合を追加しました':'新しい試合はありませんでした');
     if(r.added)toast(r.added+'試合を取り込みました');
-    const ids=R.idsOf(r.list);if([...ids].some(id=>!S.dict[id])){try{S.dict=Object.assign({},await C.loadReviewDict(),S.dict)}catch(e){}}
+    const ids=R.idsOf(r.list);if([...ids].some(id=>!S.dict[id]))refreshDict(true);
   }catch(e){log('エラー：'+e.message);toast('取り込めませんでした')}
   IMP.busy=false;IMP.p=1;
+  if(IMP.quiet)IMP.log=[];
   render();
   setTimeout(()=>{if(!IMP.busy){IMP.log=[];if(S.view==='me')renderMe()}},6000);
 }
 
 /* ================= みんなの統計 ================= */
+async function cached(kind,set,loader){
+  const iat=(S.idx&&S.idx.at)||0,c=await CACHE.get(kind+set);
+  if(c&&c.data&&iat&&c.at>=iat)return c.data;
+  const d=await loader(set);CACHE.set(kind+set,{at:iat,data:d});return d;
+}
+const sumP={};
 async function sumOf(set){
-  if(!S.sums[set])S.sums[set]=await C.loadReviewSum(set);
+  if(S.sums[set])return S.sums[set];
+  // 同時に2回呼ばれても、読むのは1回だけ
+  if(!sumP[set])sumP[set]=cached('s:',set,C.loadReviewSum).finally(()=>{delete sumP[set]});
+  S.sums[set]=await sumP[set];
   return S.sums[set];
+}
+// みんなの盤面：構成を見るときだけ、あとから読む（先に数字だけ出す）
+function boardsLater(set){
+  if(S.boards[set]||S.boardsBusy)return;
+  S.boardsBusy=true;
+  cached('b:',set,C.loadReviewBoards).then(d=>{S.boards[set]=d},()=>{S.boards[set]={}}).then(()=>{S.boardsBusy=false;if(S.view==='all')renderAll()});
+}
+// 名前・アイコン（ランキングの顔）：みんなの統計を開いたときだけ。1日に1回まで読み直す
+function lpmLater(){
+  if(S.lpmAt||S.lpmBusy)return;
+  S.lpmBusy=true;
+  (async()=>{
+    const c=await CACHE.get('lpm');
+    if(c&&c.data&&Date.now()-c.t<24*3600e3){S.lpm=c.data;S.lpmAt=c.t;return}
+    const lp=await C.loadLpData();const m={};
+    Object.entries((lp&&lp.members)||{}).forEach(([id,x])=>{m[id]={name:x.name||'',avatar:x.avatar||''}});
+    S.lpm=m;S.lpmAt=Date.now();CACHE.set('lpm',{t:S.lpmAt,data:m});
+  })().catch(()=>{}).then(()=>{S.lpmBusy=false;if(S.view==='all')renderAll()});
 }
 function mergeQ(byq,q){
   const out={n:0,sum:0,t4:0,w:0,dmg:0,lv:0,comp:{},aug:{},trait:{},unit:{},item:{}};
@@ -764,9 +810,12 @@ function mergeQ(byq,q){
 }
 async function renderAll(){
   const v=$('#v-all');
-  if(!S.idx){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';try{S.idx=await C.loadReviewIdx()}catch(e){S.idx={users:{},sets:[]}}}
+  if(!S.idx){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';try{S.idx=await C.loadReviewIdx();S.idxAt=Date.now()}catch(e){S.idx={users:{},sets:[]}}}
+  lpmLater();
+  // 名簿は5分に1回だけ確かめる。だれかの試合が増えていたら、みんなの集計を読み直す
+  if(S.idx&&S.idxAt&&Date.now()-S.idxAt>5*60e3){S.idxAt=Date.now();C.loadReviewIdx().then(x=>{const ch=x.at!==S.idx.at;S.idx=x;if(ch){S.sums={};S.boards={};if(S.view==='all')renderAll()}}).catch(()=>{})}
   const sets=S.idx.sets;
-  if(!sets.length){v.innerHTML=`<div class="panel"><div class="empty"><h3>まだだれの試合もありません</h3>毎晩23:45のLP集計のあとに、LPランキングのみんなの試合を自動で取り込みます。<br>「自分の統計」で自分の試合を取り込むと、ここにも出ます。</div>${adminHTML()}</div>`;return}
+  if(!sets.length){v.innerHTML=`<div class="panel"><div class="empty"><h3>まだだれの試合もありません</h3>1時間ごとに、LPランキングのみんなの試合を自動で取り込みます。<br>「自分の統計」で自分の試合を取り込むと、ここにも出ます。</div>${adminHTML()}</div>`;return}
   let st=S.ui.aset==='latest'||!sets.some(s=>String(s)===String(S.ui.aset))?sets[0]:S.ui.aset;
   let sm;
   try{sm=await sumOf(st)}catch(e){v.innerHTML='<div class="panel"><div class="empty">読み込めませんでした：'+esc(e.message)+'</div></div>';return}
@@ -775,8 +824,10 @@ async function renderAll(){
   const tot=people.reduce((o,p)=>{['n','sum','t4','w'].forEach(k=>o[k]+=p[k]);return o},{n:0,sum:0,t4:0,w:0});
   const avAll=tot.n?tot.sum/tot.n:NaN;
   // みんなの盤面 → 構成にまとめる（8割のコマが同じなら同じ構成）
-  let brd={};
-  try{if(!S.boards[st])S.boards[st]=await C.loadReviewBoards(st);brd=S.boards[st]}catch(e){brd={}}
+  // 盤面（構成）は、構成を見るときだけ読む。読み終わるまでは数字だけ出す
+  const needB=S.ui.akind==='board';
+  if(needB&&!S.boards[st])boardsLater(st);
+  const brd=S.boards[st]||{},bLoading=needB&&!S.boards[st];
   const allB=[];Object.entries(brd).forEach(([uid,arr])=>arr.forEach(b=>{if(q==='all'||b.g===q)allB.push(Object.assign({uid},b))}));
   const cl=R.clusterBoards(allB,S.comps);noteComps(cl);
   const pTop={},bmap={};
@@ -787,7 +838,7 @@ async function renderAll(){
   // 取れない項目は出さない（だれのデータにも入っていないもの）
   const AA={dmg:people.some(p=>p.dmg>0)};
   R.KINDS.forEach(k=>{AA[k]=people.some(p=>Object.keys(p[k]||{}).length)});
-  AA.board=allB.length>0;
+  AA.board=allB.length>0||!S.boards[st];
   const akinds=[['board','構成'],['comp','主特性'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム']].filter(x=>AA[x[0]]);
   if(!akinds.some(x=>x[0]===S.ui.akind)&&akinds.length)S.ui.akind=akinds[0][0];
   if(!AA.dmg&&S.ui.asort==='dmg')S.ui.asort='avg';
@@ -849,7 +900,7 @@ async function renderAll(){
     <div class="bar">${chips('asort2',[['n','回数が多い順'],['u','使った人が多い順'],['good','平均順位が良い順'],['bad','悪い順']],S.ui.asort2)}
       <span class="dim" style="font-size:11px;flex:none;margin-left:6px">最低回数</span>${chips('amin2',[[1,'1'],[3,'3'],[5,'5'],[10,'10']],S.ui.amin2)}</div>
     <div class="bdr bdh"><span>名前</span><span class="bds c5"><span>回数</span><span>人数</span><span>平均順位</span><span>TOP4</span><span>1位</span></span><span>みんなの平均 ${f2(avAll)} との差</span></div>
-    ${bd||'<p class="dim">該当なし（最低回数を下げてみてください）</p>'}
+    ${bLoading&&k==='board'?'<p class="dim">🔄 みんなの構成を読み込んでいます…</p>':bd||'<p class="dim">該当なし（最低回数を下げてみてください）</p>'}
     ${rows.length>25?`<p><button class="btn wide" data-act="abdall">${S.ui.abdAll?'上位25件に戻す':`すべて表示（${rows.length}件）`}</button></p>`:''}
   </div>
   ${[...new Set(rows.slice(0,lim).map(r=>r.key))].some(id=>!S.dict[id])?`<div class="panel"><p class="hint" style="margin-top:0">日本語名が出ていないものは、毎晩の自動取り込みで足されます。</p><button class="btn sm" data-act="dict">いま日本語データを読み込む（約30MB）</button></div>`:''}
@@ -861,9 +912,18 @@ function adminHTML(){
   return `<div class="panel"><h2>🛠 管理者</h2>
     <div class="row"><button class="btn sm" data-act="reqall">全員ぶん今すぐ取り込む（Bot）</button>
     <span class="hint" style="margin:0">${c.running?'取り込み中…':c.lastAt?'前回 '+dt(c.lastAt)+'：'+esc(c.lastResult||''):'まだ動いていません'}</span></div>
-    <p class="hint">Bot（chc-vc-bot）が1分以内に始めます。LPランキングの名簿の全員ぶん。人数が多いと数分〜数十分かかります（Riotの回数制限のため）。</p></div>`;
+    <p class="hint">Bot（chc-vc-bot）が1時間ごとに自動で取り込んでいます。ボタンを押すと、1分以内に全員ぶんをすぐ取り込みます（23:40〜23:59 はLP集計のため休みます）。</p></div>`;
 }
 
+/* 日本語名：この端末のものを使いつつ、6時間に1回だけ読み直す */
+function refreshDict(rerender){
+  C.loadReviewDict().then(d=>{
+    if(!d||!Object.keys(d).length)return;
+    const n0=Object.keys(S.dict).length;
+    S.dict=Object.assign({},S.dict,d);CACHE.set('dict',{t:Date.now(),d:S.dict});
+    if(rerender||Object.keys(S.dict).length!==n0)render();
+  }).catch(()=>{});
+}
 /* ================= ルーティング・描画 ================= */
 function render(){
   // ほかの人の統計を見ているときは「みんなの統計」側を光らせる
@@ -874,8 +934,12 @@ function render(){
 }
 async function loadUser(uid){
   if(S.cache[uid])return S.cache[uid];
+  // 名簿の更新時刻がこの端末に置いてあるものと同じなら、読み直さない
+  const iat=(S.idx&&S.idx.users[uid]&&S.idx.users[uid].at)||0;
+  const c=await CACHE.get('u:'+uid);
+  if(c&&c.data&&iat&&c.at>=iat){S.cache[uid]=c.data;return c.data}
   const d=await C.loadReviewUser(uid);
-  S.cache[uid]=d;return d;
+  S.cache[uid]=d;CACHE.set('u:'+uid,{at:d.at||iat||0,data:d});return d;
 }
 async function route(){
   const h=decodeURIComponent(location.hash.slice(1));
@@ -895,7 +959,7 @@ async function route(){
     try{S.data=await loadUser(S.viewUid)}catch(e){S.data={matches:[]};toast('読み込めませんでした：'+e.message)}
     render();
     // 自分：30分以上たっていたら、開いたときに新しい試合を取り込む
-    if(isMine()&&(!S.data.at||Date.now()-S.data.at>30*60*1000))runImport();
+    if(isMine()&&(!S.data.at||Date.now()-S.data.at>30*60*1000))runImport(true);
   }
 }
 window.addEventListener('hashchange',route);
@@ -971,9 +1035,13 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()})
   const [n,u]=await Promise.all(['notes:'+ME,'ui'].map(k=>KV.get(k).catch(()=>null)));
   if(n&&typeof n==='object')S.notes=n;
   if(u&&typeof u==='object')UI_KEYS.forEach(k=>{if(u[k]!=null)S.ui[k]=u[k]});
-  const [d,lp,cfg,cps]=await Promise.all([C.loadReviewDict().catch(()=>({})),C.loadLpData().catch(()=>({members:{}})),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null,
+  // 最初に読むのは小さいものだけ（名簿・構成の名前）。日本語名はこの端末に置いたものを先に使い、裏で新しくする
+  const [dc,idx,cfg,cps]=await Promise.all([CACHE.get('dict'),C.loadReviewIdx().catch(()=>null),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null,
     C.loadReviewComps().catch(()=>[])]);
-  S.dict=d||{};S.lpm=(lp&&lp.members)||{};S.rcfg=cfg||{};S.comps=(cps||[]).filter(c=>c.n);
+  if(dc&&dc.d)S.dict=dc.d;
+  if(idx){S.idx=idx;S.idxAt=Date.now()}
+  S.rcfg=cfg||{};S.comps=(cps||[]).filter(c=>c.n);
+  if(!dc||!dc.d||Date.now()-dc.t>6*3600e3)refreshDict(!dc||!dc.d);
   if(!location.hash)history.replaceState(null,'','#me');
   route();
 })();
