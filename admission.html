@@ -83,7 +83,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=5.3"></script>
+<script src="core.js?v=20261201"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -119,7 +119,7 @@
 
   async function loadAll(){
     const safe = p => p.catch(e => { console.warn(e); return null; });
-    const [adm, lp, members, snap, album] = await Promise.all([C.loadAdmission(), safe(C.loadLpData()), safe(C.loadMembers()), safe(C.loadSnapshot()),
+    const [adm, lp, members, snap, album] = await Promise.all([C.loadAdmission(), safe((C.loadLpCamp ? C.loadLpCamp() : C.loadLpData())), safe(C.loadMembers()), safe(C.loadSnapshot()),
       safe(C.loadAlbum ? C.loadAlbum() : Promise.resolve(null)),
       safe(C.loadLatestRanks ? C.loadLatestRanks() : Promise.resolve(null))]);   // 入学日まではいまのランクを出すため
     const mem = members || {};

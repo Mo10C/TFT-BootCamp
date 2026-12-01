@@ -138,6 +138,12 @@
 }
 
 .range{display:flex;gap:5px;flex-wrap:wrap}
+/* シーズンのタブ（Set18（合宿中）／Set19 …） */
+.stabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.stab{border:1.5px solid var(--border-strong);background:var(--surface);border-radius:12px;cursor:pointer;
+  padding:7px 15px;font-size:12.5px;font-weight:900;color:var(--muted);font-family:inherit}
+.stab small{font-size:9.5px;font-weight:800;margin-left:4px;opacity:.85}
+.stab.on{background:var(--grad);color:#fff;border-color:transparent;box-shadow:var(--shadow-soft)}
 .rbtn{border:1.5px solid var(--border-strong);background:var(--surface);border-radius:999px;
   padding:4px 11px;font-size:11px;font-weight:900;color:var(--muted)}
 .rbtn.on{background:var(--grad);color:#fff;border-color:transparent}
@@ -208,6 +214,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     <button class="iconbtn" id="themeBtn">🌙</button>
   </div>
 
+  <div class="stabs" id="seasonTabs" style="display:none"></div>
+
   <div class="panel">
     <div class="panel-head">
       <div>
@@ -261,7 +269,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=5.3"></script>
+<script src="core.js?v=20261201"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -331,6 +339,11 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     return { txt:(v>0?"+":"−") + Math.abs(v) + "LP", cls: v>0?"up":"down" };
   }
   function md(k){ return k ? k.slice(5).replace("-","/") : ""; }
+  // グラフの点の文字。みんなアンランクから始めるシーズンの最初の点（基準日＝0）は「アンランク」
+  function vLbl(d, v, long){
+    if (lp && lp.startZero && d === lp.baseline && !v) return "アンランク";
+    return long ? C.absToLabel(v) : C.absToShort(v);
+  }
   /* しめきり（管理コンソール →「LP」）を過ぎたら、ランクもしめきりの記録の値で止める（記録は続いている） */
   const ended = () => !!(C.lpEnded && lp && C.lpEnded(lp));
   function frozenOf(m){
@@ -470,7 +483,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       md(range.from) + " 〜 " + md(range.to) + "（" + (days + 1) + "日）" +
       " ・ " + rows.length + "人中" + drawn + "人に記録あり" +
       (sameScale ? " ・ 縦幅はどれも " + common + "LPぶん" : " ・ 縦幅は人ごとに自動") +
-      (range.anchored ? " ・ 左端＝基準日 " + lp.baseline : "") +
+      (range.anchored ? (lp.startZero ? " ・ 左端＝スタート（みんなアンランク）" : " ・ 左端＝基準日 " + lp.baseline) : "") +
       (ended() ? " ・ 右端＝しめきり " + md(lp.endline) + " " + lp.endAt.slice(11) : "");
 
     drawAll();
@@ -533,7 +546,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       }
     }
     const tier = document.createElement("div"); tier.className = "tier";
-    tier.innerHTML = C.rankIconLabel(rankOf(m));   // ランクアイコン＋文字
+    tier.innerHTML = C.rankIconLabel(rankOf(m)).replace("ランクなし", lp.season ? "アンランク" : "ランクなし");   // ランクアイコン＋文字
     tier.style.color = C.rankColor(rankOf(m));
     txt.appendChild(nm); txt.appendChild(tier);
     who.appendChild(txt);
@@ -662,12 +675,12 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     //   いちばん新しい点は、保存してある実際のランクを使う（GM/チャレも正しく出る）。
     const last = p.pts[p.pts.length - 1];
     const curRank = rankOf(m);
-    const txt = (curRank && (m.abs | 0) === last.v) ? C.rankShort(curRank) : C.absToShort(last.v);
+    const txt = (curRank && (m.abs | 0) === last.v) ? C.rankShort(curRank) : vLbl(last.d, last.v);
     const lbl = mk("text", { x: w - PAD.r + 6, y: Math.max(10, Math.min(h - PAD.b, Y(last.v) + 3.5)),
       "font-size":"10", fill:"var(--ink)", "font-weight":"900" });
     lbl.textContent = txt;
     const tt = mk("title");
-    tt.textContent = C.absToLabel(last.v) + "（" + last.d + "）";
+    tt.textContent = vLbl(last.d, last.v, 1) + "（" + last.d + "）";
     lbl.appendChild(tt);
     svg.appendChild(lbl);
 
@@ -692,7 +705,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
         if (gap < 46) return;                    // 詰まりすぎるときは数字を出さない
         const t = mk("text", { x:X(q.d), y:Y(q.v)-9, "text-anchor":"middle", "font-size":"8",
           fill:"var(--muted)", "font-weight":"700" });
-        t.textContent = C.absToShort(q.v);
+        t.textContent = vLbl(q.d, q.v);
         svg.appendChild(t);
       });
     }
@@ -719,7 +732,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       cross.setAttribute("opacity", ".7");
       cur.setAttribute("cx", X(best.d)); cur.setAttribute("cy", Y(best.v)); cur.setAttribute("opacity", "1");
       tip.innerHTML = '<div class="td">' + escapeHtml(m.name) + ' ・ ' + best.d + '</div>' +
-        '<div class="tv">' + C.absToLabel(best.v) + '</div>';
+        '<div class="tv">' + vLbl(best.d, best.v, 1) + '</div>';
       tip.classList.add("show");
       let left = ev.clientX + 14;
       if (left + tip.offsetWidth > window.innerWidth - 8) left = ev.clientX - tip.offsetWidth - 14;
@@ -760,7 +773,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     ds.forEach(d => {
       html += "<tr><td>" + d + (d === lp.baseline ? " ★基準" : "") + "</td>" + ids.map(id => {
         const h = C.lpHistOf ? C.lpHistOf(lp, id) : (lp.hist[id] || {});
-        return "<td>" + (h[d] != null ? C.absToLabel(h[d]) : "—") + "</td>";
+        return "<td>" + (h[d] != null ? vLbl(d, h[d], 1) : "—") + "</td>";
       }).join("") + "</tr>";
     });
     box.innerHTML = html + "</table>";
@@ -807,7 +820,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       .slice(0, 6);
 
     $("cheerSub").textContent = useBase
-      ? ("基準日 " + lp.baseline + " からの伸び")
+      ? (lp.startZero ? "アンランクからの伸び" : "基準日 " + lp.baseline + " からの伸び")
       : "前回計測からの伸び（基準日を設定すると期間で集計できます）";
 
     const grid = $("cheerGrid");
@@ -853,10 +866,19 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     if (!box) return;
     box.className = "rolewarn";          // 毎回いったん警告の見た目に戻す
     const today = C.dayKey();
+    if (lp.archived){                                   // しまったシーズン
+      const at = lp.archivedAt ? new Date(lp.archivedAt + 9*3600*1000) : null;
+      box.style.display = ""; box.className = "okbox";
+      box.innerHTML = "📦 <b>" + escapeHtml(lp.season || "前のシーズン") + "</b> の記録です" +
+        (at ? "（" + (at.getUTCMonth() + 1) + "/" + at.getUTCDate() + " に保存）" : "") + "。もう更新されません。";
+      return;
+    }
     if (lp.collectFrom && today < lp.collectFrom){     // 集計開始日の前
       const [, m, d] = lp.collectFrom.split("-").map(Number);
       box.style.display = ""; box.className = "okbox";
-      box.innerHTML = "📅 <b>LPの集計は " + m + "/" + d + " から始まります。</b>その日の23:45の記録が最初の点（基準）になります。";
+      box.innerHTML = lp.startZero
+        ? "📅 <b>" + escapeHtml(lp.season || "新しいシーズン") + " は " + m + "/" + d + " 23:45 から集計します。</b>みんなアンランクからスタート。伸びはアンランク（0）から数えます。"
+        : "📅 <b>LPの集計は " + m + "/" + d + " から始まります。</b>その日の23:45の記録が最初の点（基準）になります。";
       return;
     }
     const last  = lp.lastCollect || "";
@@ -903,6 +925,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 
   function boot(data){
     lp = data || { members:{}, hist:{}, baseline:"", groupOrder:[] };
+    opened = null;
+    if ($("errBox")) $("errBox").style.display = "none";
     rows = Object.values(lp.members || {});
     // 期間はいつも「基準日から今日まで」（基準日が無いうちは直近30日）
     step("並び順の割り当て", assignGroups);
@@ -912,7 +936,42 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     step("集計の状態",     renderCollectStatus);
   }
 
-  C.loadLpData().then(boot, e => {
+  /* ---------- シーズンのタブ ----------
+     いまのシーズン（lboard_index/lp）＋しまったシーズン（lboard_index/lp_<key>）。
+     しまったシーズンが無いうちはタブを出さない。URL の ?s=set18 でも開ける */
+  let curLp = null, seasonKey = "";
+  try { seasonKey = new URLSearchParams(location.search).get("s") || localStorage.getItem("mcc-lp-season") || ""; } catch(e){}
+  function renderTabs(){
+    const box = $("seasonTabs");
+    const list = (curLp && curLp.seasons) || [];
+    if (!list.length){ box.style.display = "none"; return; }
+    const tabs = list.concat([{ key: "", label: curLp.season || "いまのシーズン", live: true }]);
+    box.style.display = "";
+    box.innerHTML = tabs.map(t => '<button type="button" class="stab' + (t.key === seasonKey ? " on" : "") + '" data-k="' + escapeHtml(t.key) + '">' +
+      escapeHtml(t.label) + (t.live ? "<small>集計中</small>" : "") + "</button>").join("");
+    box.querySelectorAll(".stab").forEach(b => b.onclick = () => openSeason(b.dataset.k));
+  }
+  async function openSeason(k){
+    seasonKey = k || "";
+    try { localStorage.setItem("mcc-lp-season", seasonKey); } catch(e){}
+    try {
+      const u = new URL(location.href);
+      if (seasonKey) u.searchParams.set("s", seasonKey); else u.searchParams.delete("s");
+      history.replaceState(null, "", u);
+    } catch(e){}
+    renderTabs();
+    if (!seasonKey){ boot(curLp); return; }
+    $("chartSub").textContent = "読み込み中…";
+    try { boot(await C.loadLpSeason(seasonKey)); }
+    catch(e){ showErr("シーズンの読み込み", e); }
+  }
+
+  C.loadLpData().then(d => {
+    curLp = d;
+    if (seasonKey && !(d.seasons || []).some(x => x.key === seasonKey)) seasonKey = "";
+    if (!C.loadLpSeason) seasonKey = "";
+    openSeason(seasonKey);
+  }, e => {
     showErr("LPデータの読み込み", e);
     ctx.toast("LPデータを読み込めませんでした: " + String((e && e.message) || e));
   });

@@ -1590,11 +1590,19 @@
       collectFrom: /^\d{4}-\d{2}-\d{2}$/.test(raw.collectFrom) ? raw.collectFrom : "",
       lastCollect: /^\d{4}-\d{2}-\d{2}$/.test(raw.lastCollect) ? raw.lastCollect : "",
       lastCollectAt: raw.lastCollectAt || 0,
+      // ★ シーズン（Set18 → Set19 …）。season＝このデータのシーズン名、seasons＝しまった前のシーズン [{key, label}]
+      season: String(raw.season || ""),
+      seasonStart: /^\d{4}-\d{2}-\d{2}$/.test(raw.seasonStart) ? raw.seasonStart : "",
+      seasons: Array.isArray(raw.seasons) ? raw.seasons.filter(x => x && x.key).map(x => ({ key: String(x.key), label: String(x.label || x.key) })) : [],
+      // ★ みんなアンランクから：基準日（開始の前日）を 0 として線を引き、伸びも 0 から数える
+      startZero: !!raw.startZero,
+      archivedAt: raw.archivedAt || 0,
       updatedAt: raw.updatedAt || 0
     };
   }
 
   let lpCollectFrom = "";      // 最後に読んだ集計開始日（recordLp で使う）
+  let lpSeasonOn = false;      // シーズン制（Set19〜）になっているか
   async function loadLpData() {
     // ★ openDb() も try の中に入れる。
     //    ここで例外が飛ぶと「読み込み失敗」になり、原因が分からなくなるため。
@@ -1602,13 +1610,68 @@
       const db = openDb();
       if (db) {
         const snap = await db.collection("lboard_index").doc(LP_DOC).get();
-        if (snap.exists){ const d = normLp(snap.data()); lpCollectFrom = d.collectFrom; return d; }
+        if (snap.exists){ const d = normLp(snap.data()); lpCollectFrom = d.collectFrom; lpSeasonOn = !!d.season; return d; }
       } else {
         const raw = localStorage.getItem(LP_LS_KEY);
         if (raw){ const d = normLp(JSON.parse(raw)); lpCollectFrom = d.collectFrom; return d; }
       }
     } catch (e) { console.warn("LP履歴の読み込みに失敗", e); }
     return normLp(null);
+  }
+
+  /* =============================================================
+     LPのシーズン（Set18 → Set19 …）
+       lboard_index/lp          … いまのシーズン（毎日23:45の集計が書く）
+       lboard_index/lp_<key>    … しまった前のシーズン（lp を丸ごと写したもの。もう書きかえない）
+     合宿まわり（卒業証書・表彰スライド・寄せ書き・入学許可書・担当の先生）は
+     CAMP_LP_SEASON のシーズンを読む（切りかえ前なら、いまの lp がそれ）。
+     ============================================================= */
+  const CAMP_LP_SEASON = "set18";
+  async function loadLpSeason(key) {
+    if (!key) return loadLpData();
+    const db = openDb();
+    if (db) {
+      const snap = await db.collection("lboard_index").doc(LP_DOC + "_" + key).get();
+      if (snap.exists) return Object.assign(normLp(snap.data()), { seasonKey: key, archived: true });
+    }
+    return loadLpData();   // まだ切りかえていない＝いまのシーズンがそれ
+  }
+  const loadLpCamp = () => loadLpSeason(CAMP_LP_SEASON);
+
+  /* 新しいシーズンを始める（管理コンソール →「LP」）
+     1) いまの lp を丸ごと lp_<archiveKey> に写す（記録・しめきり・並び順・名簿もそのまま）
+     2) lp の記録を空にして、全員のランクを「アンランク」に戻す。start の日の23:45から集計
+     o = { archiveKey:"set18", archiveLabel:"Set18（合宿中）", label:"Set19", start:"2026-12-02", startZero:true } */
+  async function startLpSeason(o) {
+    o = o || {};
+    if (!isAdmin()) throw new Error("シーズンの切りかえは管理者のみです");
+    const key = String(o.archiveKey || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    if (!key) throw new Error("しまうシーズンの名前（英数字）を入れてください");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(o.start || "")) throw new Error("集計開始日を選んでください");
+    const db = openDb();
+    if (!db) throw new Error("データベースにつながっていません");
+    const ref = db.collection("lboard_index").doc(LP_DOC);
+    const arcRef = db.collection("lboard_index").doc(LP_DOC + "_" + key);
+    const [snap, ex] = await Promise.all([ref.get(), arcRef.get()]);
+    if (ex.exists && !o.overwrite) throw new Error("「" + key + "」はもう保存されています（同じ名前では上書きしません）");
+    const raw = snap.exists ? snap.data() : {};
+    const arc = Object.assign({}, raw, { season: String(o.archiveLabel || raw.season || key), archivedAt: Date.now() });
+    delete arc.seasons; delete arc.startZero;
+    if (raw.startZero) arc.startZero = true;
+    await arcRef.set(arc);
+    const members = {};
+    Object.entries(raw.members || {}).forEach(([id, m]) => {
+      if (m) members[id] = Object.assign({}, m, { tier: "", division: "", lp: 0, abs: null, rankAt: 0 });
+    });
+    const seasons = (Array.isArray(raw.seasons) ? raw.seasons : []).filter(x => x && x.key && x.key !== key)
+      .concat([{ key, label: String(o.archiveLabel || key) }]);
+    await ref.update({
+      members, hist: {}, htier: {}, endAt: "", endSnap: null,
+      baseline: shiftDay(o.start, -1), collectFrom: o.start, seasonStart: o.start,
+      season: String(o.label || "").trim(), startZero: o.startZero !== false, seasons, updatedAt: Date.now()
+    });
+    lpCollectFrom = o.start;
+    return { key, members: Object.keys(members).length };
   }
 
   /* 1人ぶんのLPを今日の日付で記録する（1日1点・同日は上書き）
@@ -1633,7 +1696,8 @@
       updatedAt: Date.now()
     };
     // ランクと履歴は「集計」のときだけ書く（＝23:45の自動集計と、管理画面の手動集計）
-    if (withHistory) {
+    const holdRank = !!(lpSeasonOn && lpCollectFrom && today < lpCollectFrom);   // 新シーズンの開始前はアンランクのまま
+    if (withHistory && !holdRank) {
       entry.tier = (rank && rank.tier) || "";
       entry.division = (rank && rank.division) || "";
       entry.lp = (rank && rank.lp) | 0;
@@ -1975,7 +2039,10 @@
   /* グラフに使う1人ぶんの記録。しめきり後は「しめきりの日より前」＋「しめきりの記録（endSnap）」だけ。
      （しめきりの日の23:45の集計は、しめきりより後なので使わない） */
   function lpHistOf(lp, id) {
-    const h = (lp && lp.hist && lp.hist[id]) || {};
+    let h = (lp && lp.hist && lp.hist[id]) || {};
+    // みんなアンランクから始めるシーズン：記録が1つでもある人は、基準日（開始の前日）＝0 から線を引く
+    if (lp && lp.startZero && lp.baseline && h[lp.baseline] == null && Object.keys(h).some(k => k > lp.baseline))
+      h = Object.assign({ [lp.baseline]: 0 }, h);
     if (!lpEnded(lp)) return h;
     const o = {};
     Object.keys(h).forEach(k => { if (k < lp.endline) o[k] = h[k]; });
@@ -2086,7 +2153,7 @@
   const LPA_JP = { IRON:"アイアン", BRONZE:"ブロンズ", SILVER:"シルバー", GOLD:"ゴールド", PLATINUM:"プラチナ", EMERALD:"エメラルド", DIAMOND:"ダイヤモンド",
     MASTER:"マスター", GRANDMASTER:"グランドマスター", CHALLENGER:"チャレンジャー" };
   const lpaMd = k => k ? Number(k.slice(5, 7)) + "/" + Number(k.slice(8, 10)) : "";
-  const lpaLabel = r => r ? (LPA_JP[r.tier] || r.tier) + (r.division ? " " + r.division : "") + " " + (r.lp | 0) + "LP" : "—";
+  const lpaLabel = r => r && r.unranked ? "アンランク" : r ? (LPA_JP[r.tier] || r.tier) + (r.division ? " " + r.division : "") + " " + (r.lp | 0) + "LP" : "—";
   const lpaSigned = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v | 0);
   function lpaRank(lp, id, day, v) {
     const r = rankOfAbs(v); if (!r) return null;
@@ -2127,7 +2194,7 @@
         if (streak > best) { best = streak; bestEnd = seq[i].d; }
       }
       const base = { d: bk, v: h[bk] };
-      const rb = lpaRank(lp, id, base.d, base.v), rp = lpaRank(lp, id, pk.d, pk.v), rl = lpaRank(lp, id, last.d, last.v), rlo = lpaRank(lp, id, lo.d, lo.v);
+      const rb = (lp.startZero && base.d === lp.baseline && !base.v) ? { tier: "IRON", division: "IV", lp: 0, unranked: true } : lpaRank(lp, id, base.d, base.v), rp = lpaRank(lp, id, pk.d, pk.v), rl = lpaRank(lp, id, last.d, last.v), rlo = lpaRank(lp, id, lo.d, lo.v);
       people.push(Object.assign(base0, { base, peak: pk, low: lo, last, rb, rp, rl, rlo, up, dn, streak: best, streakEnd: bestEnd,
         gainPeak: pk.v - base.v, gainLast: last.v - base.v, swing: pk.v - lo.v,
         tierUp: rb && rp ? LPA_TIERS.indexOf(rp.tier) - LPA_TIERS.indexOf(rb.tier) : 0, days: pts.length }));
@@ -2276,7 +2343,7 @@
   }
   async function loadAwardData(cfg) {
     const safe = p => p.catch(e => { console.warn(e); return null; });
-    const [lp, mem, album, games] = await Promise.all([loadLpData(), safe(loadMembers()), safe(loadAlbum()), safe(loadCampGames())]);
+    const [lp, mem, album, games] = await Promise.all([loadLpCamp(), safe(loadMembers()), safe(loadAlbum()), safe(loadCampGames())]);
     const D = { cfg, lp, mem: mem || {}, album, games: games || {}, vc: {} };
     // VCの記録は、賞ごとの期間ぶんだけ読む（同じ期間は1回だけ）
     const ranges = {};
@@ -5559,7 +5626,7 @@
     normChild, noLink,
     cachedHomeConfig, homeConfigKey,
     absLP, absToLabel, absToShort, rankShort, tierLines, dayKey, shiftDay, jstNow,
-    loadLpData, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats,
+    loadLpData, loadLpSeason, loadLpCamp, startLpSeason, CAMP_LP_SEASON, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats,
     lpAwardStats, lpAwardRank, LP_AWARD_KINDS, AWARD_SRCS, awardPeriod, loadAwardData, awardList, vcCoachSec, coachTokens, vcTeacherChannels, loadAwardShow, saveAwardShow, loadAwardPrizeImgs, saveAwardPrizeImg, awardPrizeKey, awardPrizeKeys, normAwardShow, defaultAwardShow, lpaLabel,
     lpRange, daysBetween, syncLpRoles,
     lpGroupOrder, lpGroupIndex, lpSectionLabel, saveLpGroups,

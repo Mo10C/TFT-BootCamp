@@ -243,7 +243,7 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=5.3"></script>
+<script src="core.js?v=20261201"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -327,7 +327,7 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
     const safe = p => p.catch(e => { console.warn(e); return null; });
     const rawKey = S + "|" + E;
     const raw = (override && RAW && RAW.key === rawKey) ? RAW.v : await Promise.all([
-      C.loadLpData(), safe(C.loadSnapshot()), safe(C.loadExamScores()),
+      (C.loadLpCamp ? C.loadLpCamp() : C.loadLpData()), safe(C.loadSnapshot()), safe(C.loadExamScores()),
       safe(C.loadVcRange(S, E)), safe(C.loadVcCompanions(S, E)), safe(C.loadProfileCards()), safe(C.loadMembers()),
       safe(C.loadYosegaki ? C.loadYosegaki() : Promise.resolve({})),
       // 感謝ワード（チャットで「ありがとう」などを言った回数）。管理画面で外したチャンネルは数えない

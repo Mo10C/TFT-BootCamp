@@ -143,7 +143,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=5.3"></script>
+<script src="core.js?v=20261201"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -176,7 +176,7 @@
   async function loadAll(){
     const safe = p => p.catch(e => { console.warn(e); return null; });
     const [album, lp, members, snap, yose] = await Promise.all([
-      C.loadAlbum(), safe(C.loadLpData()), safe(C.loadMembers()), safe(C.loadSnapshot()), C.loadYosegaki()]);
+      C.loadAlbum(), safe((C.loadLpCamp ? C.loadLpCamp() : C.loadLpData())), safe(C.loadMembers()), safe(C.loadSnapshot()), C.loadYosegaki()]);
     const mem = members || {}, lpm = (lp && lp.members) || {};
     const roles = C.loadTeacherRoleIds ? await C.loadTeacherRoleIds() : [];   // 講師（先生）のロール
     const people = {};

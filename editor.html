@@ -757,6 +757,23 @@ body.ad-on{overflow:hidden}
   <!-- ================= LP ================= -->
   <div class="panel" id="p-lp">
     <div class="card">
+      <h2>🗂 シーズン（Set18 → Set19 …）</h2>
+      <div class="lead">新しいセットが始まるときに1回だけ押します。<br>
+        ・<b>いまの記録をまるごと保存</b>して、LPランキングに「保存した名前」のタブで残します（グラフ・しめきり・ランクもそのまま）。<br>
+        ・卒業証書・表彰スライド・寄せ書き・入学許可書は、<b>「set18」で保存した記録</b>を読みます（合宿のLPのまま）。<br>
+        ・新しいシーズンは<b>みんなアンランク</b>から。集計開始日の<b>23:45</b>から、いつも通り毎日記録します（伸びはアンランク＝0 から数えます）。<br>
+        ・押す前に、いまの記録を<b>バックアップ（JSON）</b>として自動でダウンロードします。</div>
+      <div class="row"><label>保存する名前</label><input type="text" id="lpsKey" value="set18" style="width:90px" title="英数字（保存先 lboard_index/lp_◯◯）">
+        <input type="text" id="lpsArcLabel" value="Set18（合宿中）" maxlength="24" style="width:150px" title="タブに出る名前"></div>
+      <div class="row"><label>新しいシーズン</label><input type="text" id="lpsLabel" value="Set19" maxlength="24" style="width:120px" title="タブに出る名前">
+        <label style="min-width:auto;margin-left:8px">集計開始日</label><input type="date" id="lpsStart" value="2026-12-02">
+        <label class="chk"><input type="checkbox" id="lpsZero" checked> みんなアンランクから</label></div>
+      <div class="row"><button class="mini danger" id="lpsGo">🆕 新しいシーズンを始める</button>
+        <a class="mini" href="lp.html" target="_blank" rel="noopener">LPランキングを開く ↗</a></div>
+      <div class="hint" id="lpsHint"></div>
+    </div>
+
+    <div class="card">
       <h2>比較の基準日（グラフの左端）</h2>
       <div class="lead">
         合宿の開始日などを入れてください。この日が<b>LPランキングのグラフのいちばん左</b>になり、
@@ -787,7 +804,8 @@ body.ad-on{overflow:hidden}
       <div class="lead">毎日23:45の記録（しめきり後はしめきりの記録まで）から、いろいろなランキングを出します。
         期間は最初は「基準日 〜 しめきり（なければ今日）」。各ランキングの「📋」で Discord に貼れる文にしてコピーできます。</div>
       <div class="row">
-        <label>期間</label><input type="date" id="lsFrom"> 〜 <input type="date" id="lsTo">
+        <label>シーズン</label><select id="lsSeason"><option value="">いまのシーズン</option></select>
+        <label style="min-width:auto;margin-left:8px">期間</label><input type="date" id="lsFrom"> 〜 <input type="date" id="lsTo">
         <label style="min-width:auto;margin-left:8px">対象</label>
         <select id="lsWho"><option value="all">全員</option><option value="stu">生徒だけ</option><option value="oth">生徒以外（先生など）</option></select>
         <label style="min-width:auto;margin-left:8px">件数</label>
@@ -1782,7 +1800,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261115"></script>
+<script src="core.js?v=20261201"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -2675,11 +2693,13 @@ body.ad-on{overflow:hidden}
   // 数え方とランキングの種類は core.js（表彰スライド award.html と共通）
   const lsLabel = r => C.lpaLabel(r);
   const lsSigned = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(v | 0);
-  const computeLpStats = () => C.lpAwardStats(lpData, { from: $("lsFrom").value, to: $("lsTo").value, who: $("lsWho").value });
+  let lsData = null;   // 「シーズン」で前のシーズンを選んだときのデータ（null＝いまのシーズン）
+  const computeLpStats = () => C.lpAwardStats(lsData || lpData, { from: $("lsFrom").value, to: $("lsTo").value, who: $("lsWho").value });
   const LS_KINDS = C.LP_AWARD_KINDS || [];
   const lsSorted = (kind, people) => C.lpAwardRank(kind, people);
   function runLpStats(){
     if (!lpData){ toast("LPデータを読み込み中です"); return; }
+    if ($("lsSeason").value && !lsData){ toast("シーズンのデータを読み込み中です"); return; }
     const R = lsLast = computeLpStats(), N = +$("lsN").value || 10;
     const ok = R.people.filter(p => !p.none);
     const per = (R.from ? lsMd(R.from) : "最初") + " 〜 " + (R.to ? lsMd(R.to) : "最後");
@@ -2731,9 +2751,57 @@ body.ad-on{overflow:hidden}
   ["lsWho", "lsN"].forEach(id => $(id).onchange = () => { if (lsLast) runLpStats(); });
   // 期間の初期値：基準日 〜 しめきり（なければ今日）
   function fillLpStatsRange(){
-    if (!$("lsFrom").value) $("lsFrom").value = lpData.baseline || "";
-    if (!$("lsTo").value) $("lsTo").value = C.lpEndDay ? C.lpEndDay(lpData) : C.dayKey();
+    const d = lsData || lpData;
+    if (!$("lsFrom").value) $("lsFrom").value = d.baseline || "";
+    if (!$("lsTo").value) $("lsTo").value = C.lpEndDay ? C.lpEndDay(d) : C.dayKey();
   }
+  // シーズンの選択肢（いま＋保存したシーズン）
+  function fillLsSeasons(){
+    const sel = $("lsSeason"), v = sel.value;
+    sel.innerHTML = '<option value="">' + lsEsc(lpData.season || "いまのシーズン") + "</option>" +
+      (lpData.seasons || []).map(x => '<option value="' + lsEsc(x.key) + '">' + lsEsc(x.label) + "</option>").join("");
+    if ([...sel.options].some(o => o.value === v)) sel.value = v;
+  }
+  $("lsSeason").onchange = async () => {
+    const k = $("lsSeason").value;
+    lsData = null; lsLast = null; $("lsFrom").value = ""; $("lsTo").value = "";
+    $("lsOut").innerHTML = '<div class="hint">読み込み中…</div>';
+    if (k){ try { lsData = await C.loadLpSeason(k); } catch(e){ toast("読み込めませんでした: " + e.message); return; } }
+    fillLpStatsRange(); runLpStats();
+  };
+  /* ---- 🗂 シーズンの切りかえ ---- */
+  function renderLpSeason(){
+    const s = lpData.seasons || [];
+    $("lpsHint").innerHTML = (lpData.season
+      ? "いまのシーズン：<b>" + lsEsc(lpData.season) + "</b>" + (lpData.seasonStart ? "（" + lpData.seasonStart + " 23:45 から集計）" : "")
+      : "いまはシーズンの区切りなし（合宿の記録がそのまま入っています）") +
+      (s.length ? " ／ 保存したシーズン：" + s.map(x => lsEsc(x.label) + "（lp_" + lsEsc(x.key) + "）").join("・") : "");
+    if (s.some(x => x.key === $("lpsKey").value.trim())) $("lpsGo").title = "この名前はもう保存されています";
+  }
+  $("lpsGo").onclick = async () => {
+    const key = $("lpsKey").value.trim(), arcLabel = $("lpsArcLabel").value.trim() || key, label = $("lpsLabel").value.trim(), start = $("lpsStart").value;
+    if (!/^[a-z0-9_-]+$/i.test(key)){ toast("保存する名前は英数字にしてください（例 set18）"); return; }
+    if (!label){ toast("新しいシーズンの名前を入れてください"); return; }
+    if (!start){ toast("集計開始日を選んでください"); return; }
+    if ((lpData.seasons || []).some(x => x.key === key.toLowerCase())){ toast("「" + key + "」はもう保存されています"); return; }
+    const typed = prompt("いまのLPの記録を「" + arcLabel + "」として保存し、" + label + " を始めます。\n" +
+      "・いまのシーズンの記録は空になり、全員アンランクに戻ります\n・" + start + " の23:45から集計します\n\nよろしければ「はじめる」と入力してください。");
+    if (typed == null) return;
+    if (typed.trim() !== "はじめる"){ toast("「はじめる」と入力されなかったので、やめました"); return; }
+    const btn = $("lpsGo"); btn.disabled = true;
+    try {
+      const before = await C.loadLpData();
+      const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), lp: before }, null, 1)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "lp-backup-" + key + "-" + C.dayKey() + ".json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      const r = await C.startLpSeason({ archiveKey: key, archiveLabel: arcLabel, label, start, startZero: $("lpsZero").checked });
+      await loadLp();
+      toast(label + " を始めました（" + arcLabel + " を保存・" + r.members + "人をアンランクに）");
+    } catch(e){ toast("できませんでした: " + e.message); }
+    btn.disabled = false;
+  };
 
   /* ---- 🏆 表彰スライドの設定 ---- */
   let awCfg = null, awPeople = [], awImgs = {}, awImgDirty = new Set();
@@ -2960,6 +3028,8 @@ body.ad-on{overflow:hidden}
 
   function renderLpStat(){
     if (!lpData) return;
+    fillLsSeasons();
+    renderLpSeason();
     fillLpStatsRange();
     if (!awCfg) loadAwardCfg().catch(e => console.warn("表彰スライドの設定", e));
     const ids = Object.keys(lpData.members);
@@ -5353,7 +5423,7 @@ body.ad-on{overflow:hidden}
       fillForm();
       renderAwards();
       renderRows();
-      try { alLp = await C.loadLpData(); } catch(e){ alLp = { members: {}, hist: {} }; }
+      try { alLp = await (C.loadLpCamp ? C.loadLpCamp() : C.loadLpData()); } catch(e){ alLp = { members: {}, hist: {} }; }
       try {
         const [sn, mb] = await Promise.all([C.loadSnapshot().catch(() => null), C.loadMembers().catch(() => null)]);
         alTRoles = C.loadTeacherRoleIds ? await C.loadTeacherRoleIds() : []; alMem = mb || {};
@@ -5540,7 +5610,7 @@ body.ad-on{overflow:hidden}
     async function boot(){
       if (booted) return; booted = true;
       try {
-        const [al, l, mb] = await Promise.all([C.loadAlbum().catch(() => null), C.loadLpData().catch(() => null), C.loadMembers().catch(() => null)]);
+        const [al, l, mb] = await Promise.all([C.loadAlbum().catch(() => null), (C.loadLpCamp ? C.loadLpCamp() : C.loadLpData()).catch(() => null), C.loadMembers().catch(() => null)]);
         saved = (al && al.mentors) || {}; lp = l || { members: {} }; mem = mb || {};
         roles = C.loadTeacherRoleIds ? await C.loadTeacherRoleIds().catch(() => []) : [];
       } catch(e){ lp = lp || { members: {} }; }
