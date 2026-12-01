@@ -74,7 +74,7 @@
 .mecert small{display:block;font-size:11px;color:#6D8699;font-weight:700;margin-top:1px}
 .mecert .go{font-size:11.5px;font-weight:900;color:#9A7426;margin-left:4px}
 .mecert .off{position:absolute;top:-9px;right:10px;font-size:10px;font-weight:900;padding:1px 8px;border-radius:99px;background:#C8372D;color:#fff}
-/* 証書ボタンが複数のとき（入学許可書・卒業証書・集合写真・きろく・寄せ書き）は2列に並べる */
+/* 証書ボタンが複数のとき（入学許可書・卒業証書・集合写真・きろく）は2列に並べる */
 .mecerts{margin-left:auto;display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:10px;flex:none}
 .mecerts .mecert{margin-left:0;padding:8px 14px 8px 8px;gap:10px}
 .mecerts .mecert .seal{width:38px;height:38px;font-size:11px}
@@ -123,7 +123,7 @@
       <div class="rank" id="meRank">—</div>
       <div class="roles" id="meRoles"></div>
     </div>
-    <!-- 証書のボタン（入学許可書／講師任命書・卒業証書／感謝状・集合写真・みんなのきろく・寄せ書き）
+    <!-- 証書のボタン（入学許可書／講師任命書・卒業証書／感謝状・集合写真・みんなのきろく）
          表示・非表示は 管理コンソール →「入学許可書」「卒業証書」の公開設定に合わせる -->
     <div class="mecerts" id="meCerts" style="display:none">
       <a class="mecert" id="meCert" href="admission.html" style="display:none">
@@ -425,7 +425,7 @@
         if (!adm.enabled) offTag($("meCert"));
         $("meCert").style.display = ""; shownN++;
       }
-      // ②〜⑤ 卒業証書まわり（卒業証書を「公開する」にしたら全員に。管理者には公開前も出す）
+      // ②〜④ 卒業証書まわり（卒業証書を「公開する」にしたら全員に。管理者には公開前も出す）
       const add = (href, seal, title, sub, cls, hidden) => {
         const a = document.createElement("a");
         a.className = "mecert " + (cls || ""); a.href = href;
@@ -442,8 +442,6 @@
         add("album.html#group", "集合<br>写真", (album.group && album.group.title) || "集合写真", "みんなで1枚に。保存もできます", "c-blue", hid);
         add("album.html#all", "合宿<br>記録", (album.all && album.all.title) || "みんなの合宿のきろく", "合宿のLP・試合数・VCなど", "c-green", hid);
       }
-      if (album && (album.yOpen || album.published || admin))
-        add("yosegaki.html", "寄せ<br>書き", "寄せ書き", album.yOpen ? "みんなにメッセージを書こう" : "みんなからのメッセージ", "c-green", !album.yOpen && !album.published);
       if (shownN) $("meCerts").style.display = "";
     }).catch(e => console.warn("入学許可書・卒業証書", e));
   }
