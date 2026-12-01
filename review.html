@@ -231,6 +231,14 @@ button.bdr:hover{background:var(--surface-2)}
   background:var(--surface);cursor:pointer;color:var(--ink);font-family:inherit}
 .uchip img{width:22px;height:22px;border-radius:50%;object-fit:cover;background:var(--surface-2)}
 .uchip small{color:var(--muted);font-weight:700}
+.bico{display:inline-flex;gap:2px;flex:none}
+.bico .ico{width:22px;height:22px;border-radius:6px;border-width:2px}
+.bico.sm .ico{width:18px;height:18px;border-radius:5px}
+.bico.sm .ico b{display:none}
+.cname{cursor:pointer;font-size:12px;opacity:.65;flex:none;padding:0 2px}
+.cname:hover{opacity:1}
+.auto{color:var(--muted)}
+.hero h2 .cname{font-size:16px}
 @media(max-width:640px){.bdr{grid-template-columns:minmax(0,1fr)}.bdh{display:none}.bds small{display:block}.bds{text-align:left}}
 
 /* みんなのランキング */
@@ -325,9 +333,9 @@ function toast(msg){const t=$('#toast2');t.textContent=msg;t.hidden=false;clearT
 const PRESET_TAGS=['テンポ','経済','レベル判断','ロール判断','アイテム','ポジショニング','ピボット','オーグメント選択','HP管理','スカウト','連勝','連敗'];
 const UI_KEYS=['lq','lnote','sq','sset','per','metric','kind','sort','minN','win','sub','aq','aset','asort','amin','akind','asort2','amin2'];
 const S={
-  view:'me', viewUid:ME, data:null, cache:{}, notes:{}, dict:{}, idx:null, sums:{}, lpm:{}, open:null, lob:{}, lobErr:{},
-  ui:{lq:'all',lnote:'all',ent:null,limit:30,sq:'auto',sset:'latest',per:50,metric:'pl',kind:'comp',sort:'n',minN:2,win:5,bdAll:false,sub:'stats',
-      aq:'rank',aset:'latest',asort:'avg',amin:3,akind:'comp',asort2:'n',amin2:3,openKey:''}
+  view:'me', viewUid:ME, data:null, cache:{}, notes:{}, dict:{}, idx:null, sums:{}, lpm:{}, open:null, lob:{}, lobErr:{}, comps:[], compIndex:{}, myComp:{}, boards:{},
+  ui:{lq:'all',lnote:'all',ent:null,limit:30,sq:'auto',sset:'latest',per:50,metric:'pl',kind:'board',sort:'n',minN:2,win:5,bdAll:false,sub:'stats',
+      aq:'rank',aset:'latest',asort:'avg',amin:3,akind:'board',asort2:'n',amin2:3,openKey:''}
 };
 
 /* ---- メモはこの端末に保存（IndexedDB → localStorage → メモリ） ---- */
@@ -406,8 +414,8 @@ const metric=()=>metricsAv().find(x=>x.k===S.ui.metric)||METRICS[0];
 const fmtM=(M,v)=>!isFinite(v)?'–':M.k==='lr'?stage(Math.round(v)):M.k==='pl'?(Number.isInteger(v)?v+'位':v.toFixed(2)):Number.isInteger(v)?String(v):v.toFixed(1);
 
 /* ================= 構成別集計 ================= */
-const KINDS_ALL=[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム'],['lv','最終レベル'],['hour','時間帯'],['dow','曜日'],['tag','タグ'],['rate','自己評価']];
-const KIND_AV={aug:'aug',item:'item',unit:'unit',trait:'trait',comp:'trait'};
+const KINDS_ALL=[['board','構成'],['comp','主特性'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム'],['lv','最終レベル'],['hour','時間帯'],['dow','曜日'],['tag','タグ'],['rate','自己評価']];
+const KIND_AV={aug:'aug',item:'item',unit:'unit',trait:'trait',comp:'trait',board:'unit'};
 const KINDS=()=>(isMine()?KINDS_ALL:KINDS_ALL.filter(k=>k[0]!=='tag'&&k[0]!=='rate')).filter(k=>!KIND_AV[k[0]]||AV[KIND_AV[k[0]]]!==false);
 const DOW='日月火水木金土';
 const ORDER={hour:['朝 6-11時','昼 12-17時','夜 18-23時','深夜 0-5時'],dow:['月曜','火曜','水曜','木曜','金曜','土曜','日曜']};
@@ -415,6 +423,7 @@ const hourB=ts=>{const h=new Date(ts).getHours();return h<6?'深夜 0-5時':h<12
 const iconKind=k=>['comp','aug','trait','unit','item'].includes(k);
 function keysOf(m,k){
   const p=me(m),n=(isMine()&&S.notes[m.id])||{};
+  if(k==='board'){const c=S.myComp[m.id];return c?[c.id]:[]}
   if(iconKind(k))return R.keysOf(p,k);
   switch(k){
     case 'lv':return ['Lv'+p.lv];
@@ -425,8 +434,32 @@ function keysOf(m,k){
   }
   return [];
 }
-const keyLabel=(k,key)=>iconKind(k)?nm(key):k==='tag'?'#'+key:key;
-const keyIco=(k,key)=>iconKind(k)?ico(key,k==='trait'||k==='comp'?'ti':k==='aug'?'ai':k==='item'?'':'c'+Math.min(6,ucost([key,1,0]))):'';
+const keyLabel=(k,key)=>k==='board'?compName(key):iconKind(k)?nm(key):k==='tag'?'#'+key:key;
+/* ---- 構成（盤面）：8割のコマが同じなら同じ構成。名前はだれかが付けると全員に出る ---- */
+function noteComps(r){r.comps.forEach(c=>{const o=S.compIndex[c.id];if(!o||c.named||!o.named)S.compIndex[c.id]=c})}
+function calcMyBoards(){
+  const list=mine(),r=R.clusterBoards(list.map(m=>({u:R.unitSet(m.me)})),S.comps);
+  noteComps(r);S.myComp={};list.forEach((m,i)=>{if(r.assign[i])S.myComp[m.id]=r.assign[i]});
+}
+const compUnits=c=>((c&&c.u)||[]).slice().sort((a,b)=>ucost([b,1,0])-ucost([a,1,0])||nm(a).localeCompare(nm(b),'ja'));
+function autoName(c){const u=compUnits(c);return u.length?u.slice(0,2).map(nm).join('・')+' 構成':'構成'}
+function compName(id){const c=S.compIndex[id];return c?(c.n||autoName(c)):'構成'}
+const isAuto=id=>{const c=S.compIndex[id];return !c||!c.n};
+const boardIco=id=>`<span class="bico">${compUnits(S.compIndex[id]).slice(0,4).map(u=>ico(u,'c'+Math.min(6,ucost([u,1,0])))).join('')}</span>`;
+const cnameBtn=id=>`<span class="cname" data-cname="${esc(id)}" title="この構成に名前をつける（みんなに表示されます）">✏️</span>`;
+async function renameComp(id){
+  const c=S.compIndex[id];if(!c)return;
+  const v=prompt('この構成の名前（みんなに表示されます）\n空にすると名前を外します',c.n||autoName(c).replace(/ 構成$/,''));
+  if(v==null)return;
+  try{
+    const saved=await C.saveReviewComp(id,c.u,v,session);
+    S.comps=S.comps.filter(x=>x.id!==id).concat(saved.n?[saved]:[]);
+    S.compIndex[id]=Object.assign({},c,{n:saved.n,named:!!saved.n});
+    toast(saved.n?'「'+saved.n+'」にしました（みんなに表示されます）':'名前を外しました');
+    render();
+  }catch(e){toast('保存できませんでした：'+e.message)}
+}
+const keyIco=(k,key)=>k==='board'?boardIco(key):iconKind(k)?ico(key,k==='trait'||k==='comp'?'ti':k==='aug'?'ai':k==='item'?'':'c'+Math.min(6,ucost([key,1,0]))):'';
 function breakdown(a,k){
   const map=new Map();
   a.forEach(m=>{const pl=me(m).pl;keysOf(m,k).forEach(key=>{let r=map.get(key);if(!r)map.set(key,r={key,n:0,sum:0,t4:0,w:0});r.n++;r.sum+=pl;if(pl<=4)r.t4++;if(pl===1)r.w++})});
@@ -534,7 +567,7 @@ function renderSheet(){
   const i=list.findIndex(x=>x.id===id),older=list[i+1],newer=list[i-1];
   const mt=mainTrait(p);
   const usedTags=[...new Set([...PRESET_TAGS,...Object.values(S.notes).flatMap(x=>x.tags||[])])];
-  calcAvail(mine());
+  calcAvail(mine());if(!S.myComp[id])calcMyBoards();
   const kv=[['lv','レベル',p.lv],['lr','生存',stage(p.lr)],['dmg','与ダメージ',p.dmg],['gold','残りG',p.gold],['elim','脱落させた',p.elim],['bv','盤面価値',boardVal(p)]]
     .filter(x=>AV[x[0]]!==false).map(x=>[x[1],x[2]]);
   const lobby=[Object.assign({},p,{me:1,mt:mt})].concat(m.lob||[]).sort((a,b)=>a.pl-b.pl);
@@ -546,7 +579,7 @@ function renderSheet(){
   </div>
   <div class="sh-body">
     <div class="hero"><span class="plb huge p${tier(p.pl)}">${p.pl}<small>位</small></span>
-      <div><h2>${mt?esc(nm(mt)):'構成'}${mt?` <span class="dim" style="font-size:.6em">主特性</span>`:''}</h2>
+      <div><h2>${S.myComp[m.id]?esc(compName(S.myComp[m.id].id))+' '+cnameBtn(S.myComp[m.id].id):mt?esc(nm(mt)):'構成'}</h2>${mt?`<p style="margin:2px 0 0">主特性 ${esc(nm(mt))}</p>`:''}
       <p>${dt(m.ts)} ・ ${esc(qLabel(m))} ・ ${esc(setLabel(m.set))}${m.ver?' ・ パッチ '+esc(m.ver):''} ・ 試合時間 ${mmss(m.len)}</p></div></div>
     <div class="kv">${kv.map(([k,v])=>`<div><span>${k}</span><b class="num">${esc(v)}</b></div>`).join('')}</div>
 
@@ -639,7 +672,7 @@ function statsHTML(){
   const lim=S.ui.bdAll?rows.length:25;
   const bdRows=rows.slice(0,lim).map(r=>{const df=r.avg-av,good=df<=0,w=Math.abs(df)/maxAbs*50;
     return `<button class="bdr" data-ent="${esc(k)}" data-key="${esc(r.key)}" title="この条件の試合を一覧で見る">
-      <span class="bdn">${keyIco(k,r.key)}<span>${esc(keyLabel(k,r.key))}</span></span>
+      <span class="bdn">${keyIco(k,r.key)}<span class="${k==='board'&&isAuto(r.key)?'auto':''}">${esc(keyLabel(k,r.key))}</span>${k==='board'?cnameBtn(r.key):''}</span>
       <span class="bds num"><span><small>回数</small>${r.n}</span><span><small>平均順位</small>${f2(r.avg)}</span><span><small>TOP4</small>${pct(r.t4/r.n)}</span><span><small>1位</small>${pct(r.w/r.n)}</span></span>
       <span class="dvw"><span class="dv"><i class="${good?'g':'b'}" style="width:${w}%"></i></span><span class="dvt num ${good?'up':'down'}">${Math.abs(df)<.005?'±':df<0?'−':'+'}${Math.abs(df).toFixed(2)}</span></span></button>`}).join('');
 
@@ -665,7 +698,7 @@ function statsHTML(){
 
 /* ================= 自分の統計（ほかの人の統計もここで） ================= */
 function renderMe(){
-  calcAvail(mine());
+  calcAvail(mine());calcMyBoards();
   const v=$('#v-me');
   if(!S.data){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';return}
   let h=headHTML();
@@ -704,8 +737,8 @@ async function runImport(){
   IMP.busy=true;IMP.log=[];IMP.p=0;renderMe();
   const log=s=>{IMP.log.push(s);if(IMP.log.length>200)IMP.log.shift();const el=$('#log');if(el){el.textContent=IMP.log.join('\n');el.scrollTop=el.scrollHeight}};
   try{
-    const r=await C.importReviewSelf(session,{cur:mine(),log,progress:p=>{IMP.p=p;const el=$('.prog i');if(el)el.style.width=Math.round(p*100)+'%'}});
-    S.data.matches=r.list;S.data.at=Date.now();S.cache[ME]=S.data;S.sums={};
+    const r=await C.importReviewSelf(session,{cur:mine(),v:S.data.v||0,log,progress:p=>{IMP.p=p;const el=$('.prog i');if(el)el.style.width=Math.round(p*100)+'%'}});
+    S.data.matches=r.list;S.data.at=Date.now();S.data.v=R.VER;S.cache[ME]=S.data;S.sums={};S.boards={};
     log(r.added?'完了：'+r.added+'試合を追加しました':'新しい試合はありませんでした');
     if(r.added)toast(r.added+'試合を取り込みました');
     const ids=R.idsOf(r.list);if([...ids].some(id=>!S.dict[id])){try{S.dict=Object.assign({},await C.loadReviewDict(),S.dict)}catch(e){}}
@@ -741,10 +774,21 @@ async function renderAll(){
   const people=Object.entries(sm).map(([uid,byq])=>Object.assign({uid},mergeQ(byq,q))).filter(p=>p.n>0);
   const tot=people.reduce((o,p)=>{['n','sum','t4','w'].forEach(k=>o[k]+=p[k]);return o},{n:0,sum:0,t4:0,w:0});
   const avAll=tot.n?tot.sum/tot.n:NaN;
+  // みんなの盤面 → 構成にまとめる（8割のコマが同じなら同じ構成）
+  let brd={};
+  try{if(!S.boards[st])S.boards[st]=await C.loadReviewBoards(st);brd=S.boards[st]}catch(e){brd={}}
+  const allB=[];Object.entries(brd).forEach(([uid,arr])=>arr.forEach(b=>{if(q==='all'||b.g===q)allB.push(Object.assign({uid},b))}));
+  const cl=R.clusterBoards(allB,S.comps);noteComps(cl);
+  const pTop={},bmap={};
+  allB.forEach((b,i)=>{const c=cl.assign[i];if(!c)return;
+    (pTop[b.uid]=pTop[b.uid]||{})[c.id]=(pTop[b.uid][c.id]||0)+1;
+    const o=bmap[c.id]=bmap[c.id]||{key:c.id,n:0,sum:0,t4:0,w:0,um:{}};o.n++;o.sum+=b.pl;if(b.pl<=4)o.t4++;if(b.pl===1)o.w++;
+    const u=o.um[b.uid]=o.um[b.uid]||[0,0];u[0]++;u[1]+=b.pl;});
   // 取れない項目は出さない（だれのデータにも入っていないもの）
   const AA={dmg:people.some(p=>p.dmg>0)};
   R.KINDS.forEach(k=>{AA[k]=people.some(p=>Object.keys(p[k]||{}).length)});
-  const akinds=[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム']].filter(x=>AA[x[0]]);
+  AA.board=allB.length>0;
+  const akinds=[['board','構成'],['comp','主特性'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム']].filter(x=>AA[x[0]]);
   if(!akinds.some(x=>x[0]===S.ui.akind)&&akinds.length)S.ui.akind=akinds[0][0];
   if(!AA.dmg&&S.ui.asort==='dmg')S.ui.asort='avg';
   const head=`<div class="bar">${chips('aq',['rank','all','normal','hyper','du'].map(k=>[k,QG[k]]),q)}</div>
@@ -756,9 +800,10 @@ async function renderAll(){
   const sortKey={avg:p=>p.sum/p.n,t4:p=>-p.t4/p.n,w:p=>-p.w/p.n,n:p=>-p.n,dmg:p=>-p.dmg/p.n}[S.ui.asort]||(p=>p.sum/p.n);
   const ranked=people.filter(p=>p.n>=minN).sort((a,b)=>sortKey(a)-sortKey(b)||b.n-a.n);
   const topComp=p=>{const e=Object.entries(p.comp).sort((a,b)=>b[1][0]-a[1][0])[0];return e?e[0]:''};
+  const topBoard=p=>{const e=Object.entries(pTop[p.uid]||{}).sort((a,b)=>b[1]-a[1])[0];return e?e[0]:''};
   let place=0,prev=null;
   const rkRows=ranked.map((p,i)=>{const k=sortKey(p);if(prev===null||Math.abs(k-prev)>1e-9){place=i+1;prev=k}
-    const tc=topComp(p);
+    const tc=topComp(p),tb=topBoard(p);
     return `<button class="rk ${p.uid===ME?'me':''} ${AA.dmg?'':'nodmg'}" data-user="${esc(p.uid)}">
       <span class="no ${place<=3?'m'+place:''}">${place}</span>
       <span class="pn">${avImg(p.uid)}<span>${esc(nameOf(p.uid))}</span>${p.uid===ME?'<span class="meb">あなた</span>':''}</span>
@@ -767,21 +812,22 @@ async function renderAll(){
       <span class="v num"><small>試合</small>${p.n}</span>
       <span class="v num hide-s">${pct(p.w/p.n)}</span>
       ${AA.dmg?`<span class="v num hide-s">${Math.round(p.dmg/p.n)}</span>`:''}
-      <span class="cm hide-s">${tc?ico(tc,'ti')+'<span>'+esc(nm(tc))+'</span>':''}</span></button>`}).join('');
+      <span class="cm hide-s">${tb?boardIco(tb).replace('class="bico"','class="bico sm"')+'<span>'+esc(compName(tb))+'</span>':tc?ico(tc,'ti')+'<span>'+esc(nm(tc))+'</span>':''}</span></button>`}).join('');
 
   // みんなの構成
   const k=S.ui.akind,map={};
-  people.forEach(p=>Object.entries(p[k]||{}).forEach(([key,r])=>{const o=map[key]=map[key]||{key,n:0,sum:0,t4:0,w:0,users:[]};o.n+=r[0];o.sum+=r[1];o.t4+=r[2];o.w+=r[3];o.users.push([p.uid,r[0],r[1]/r[0]])}));
+  if(k==='board')Object.values(bmap).forEach(o=>{map[o.key]=Object.assign(o,{users:Object.entries(o.um).map(([uid,u])=>[uid,u[0],u[1]/u[0]])})});
+  else people.forEach(p=>Object.entries(p[k]||{}).forEach(([key,r])=>{const o=map[key]=map[key]||{key,n:0,sum:0,t4:0,w:0,users:[]};o.n+=r[0];o.sum+=r[1];o.t4+=r[2];o.w+=r[3];o.users.push([p.uid,r[0],r[1]/r[0]])}));
   let rows=Object.values(map).map(r=>Object.assign(r,{avg:r.sum/r.n})).filter(r=>r.n>=S.ui.amin2);
   rows.sort(S.ui.asort2==='good'?(x,y)=>x.avg-y.avg||y.n-x.n:S.ui.asort2==='bad'?(x,y)=>y.avg-x.avg||y.n-x.n:S.ui.asort2==='u'?(x,y)=>y.users.length-x.users.length||y.n-x.n:(x,y)=>y.n-x.n||x.avg-y.avg);
   const maxAbs=Math.max(.5,...rows.map(r=>Math.abs(r.avg-avAll)));
   const lim=S.ui.abdAll?rows.length:25;
   const bd=rows.slice(0,lim).map(r=>{const df=r.avg-avAll,good=df<=0,w=Math.abs(df)/maxAbs*50,open=S.ui.openKey===k+'|'+r.key;
     return `<button class="bdr" data-akey="${esc(r.key)}" title="使った人を見る">
-      <span class="bdn">${keyIco(k,r.key)}<span>${esc(nm(r.key))}</span></span>
+      <span class="bdn">${keyIco(k,r.key)}<span class="${k==='board'&&isAuto(r.key)?'auto':''}">${esc(k==='board'?compName(r.key):nm(r.key))}</span>${k==='board'?cnameBtn(r.key):''}</span>
       <span class="bds c5 num"><span><small>回数</small>${r.n}</span><span><small>人数</small>${r.users.length}</span><span><small>平均順位</small>${f2(r.avg)}</span><span><small>TOP4</small>${pct(r.t4/r.n)}</span><span><small>1位</small>${pct(r.w/r.n)}</span></span>
       <span class="dvw"><span class="dv"><i class="${good?'g':'b'}" style="width:${w}%"></i></span><span class="dvt num ${good?'up':'down'}">${Math.abs(df)<.005?'±':df<0?'−':'+'}${Math.abs(df).toFixed(2)}</span></span></button>
-      ${open?`<div class="bdx">${r.users.sort((a,b)=>b[1]-a[1]).map(([uid,n,a])=>`<button class="uchip" data-user="${esc(uid)}">${avImg(uid)}${esc(nameOf(uid))}<small>${n}回・平均${f2(a)}</small></button>`).join('')}</div>`:''}`}).join('');
+      ${open?`<div class="bdx">${k==='board'?`<div class="units" style="width:100%;margin-bottom:4px">${compUnits(S.compIndex[r.key]).map(u=>`<span class="unit big">${ico(u,'c'+Math.min(6,ucost([u,1,0])))}<span class="un">${esc(nm(u))}</span></span>`).join('')}</div>`+(S.compIndex[r.key]&&S.compIndex[r.key].n?`<div class="hint" style="width:100%;margin:0 0 4px">名前：${esc(S.compIndex[r.key].n)}${(S.comps.find(x=>x.id===r.key)||{}).byName?'（'+esc(S.comps.find(x=>x.id===r.key).byName)+' さんが命名）':''}</div>`:''):''}${r.users.sort((a,b)=>b[1]-a[1]).map(([uid,n,a])=>`<button class="uchip" data-user="${esc(uid)}">${avImg(uid)}${esc(nameOf(uid))}<small>${n}回・平均${f2(a)}</small></button>`).join('')}</div>`:''}`}).join('');
 
   v.innerHTML=head+`
   <div class="kpis">
@@ -856,8 +902,9 @@ window.addEventListener('hashchange',route);
 
 /* ================= 操作 ================= */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-open],[data-set],[data-act],[data-ent],[data-rate],[data-tag],[data-go],[data-user],[data-akey]');if(!t)return;
+  const t=e.target.closest('[data-cname],[data-open],[data-set],[data-act],[data-ent],[data-rate],[data-tag],[data-go],[data-user],[data-akey]');if(!t)return;
   const ds=t.dataset;
+  if(ds.cname){e.stopPropagation();renameComp(ds.cname);return}
   if(ds.user){location.hash=ds.user===ME?'me':'u-'+ds.user;return}
   if(ds.open){openMatch(ds.open);return}
   if(ds.go){location.replace('#m-'+ds.go);return}
@@ -924,8 +971,9 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()})
   const [n,u]=await Promise.all(['notes:'+ME,'ui'].map(k=>KV.get(k).catch(()=>null)));
   if(n&&typeof n==='object')S.notes=n;
   if(u&&typeof u==='object')UI_KEYS.forEach(k=>{if(u[k]!=null)S.ui[k]=u[k]});
-  const [d,lp,cfg]=await Promise.all([C.loadReviewDict().catch(()=>({})),C.loadLpData().catch(()=>({members:{}})),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null]);
-  S.dict=d||{};S.lpm=(lp&&lp.members)||{};S.rcfg=cfg||{};
+  const [d,lp,cfg,cps]=await Promise.all([C.loadReviewDict().catch(()=>({})),C.loadLpData().catch(()=>({members:{}})),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null,
+    C.loadReviewComps().catch(()=>[])]);
+  S.dict=d||{};S.lpm=(lp&&lp.members)||{};S.rcfg=cfg||{};S.comps=(cps||[]).filter(c=>c.n);
   if(!location.hash)history.replaceState(null,'','#me');
   route();
 })();

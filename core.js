@@ -5827,7 +5827,61 @@
   }
   const iconUrl = p => p ? (/^https?:/.test(p) ? p : CD + "game/" + p) : "";
 
-  return { MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl };
+
+  /* ---- 構成（盤面）：8割のコマが同じなら同じ構成 ----
+     review_b<セット> … みんなの盤面 { users: { <uid>: "<JSON { p: 'TFT19_', b: [[キュー, 順位, 'Jinx,Vi,…'], …] }>" } }
+     review_comps    … 構成の名前（だれかが付けると全員に出る） { c: { <構成ID>: { u: [ユニットID…], n: 名前, by, byName, at } } } */
+  const VER = 2;                      // 保存の形の版（上がったら、新しい試合が無くても集計を書き直す）
+  const KEEP_BOARDS = 150;            // 1人・1セットあたり、新しい順にこの数だけ
+  const GCODE = { rank: "r", normal: "n", hyper: "h", du: "d", other: "o" };
+  const GNAME = { r: "rank", n: "normal", h: "hyper", d: "du", o: "other" };
+  const boardDoc = set => "review_b" + set;
+  // 盤面のユニット（同じユニットは1つ・召喚物などは除く・並べ替え済み）
+  const unitSet = p => Array.from(new Set(((p && p.un) || []).map(u => u[0]).filter(id => id && !/summon|dummy|golem|spawn/i.test(id)))).sort();
+  function boardsOf(list) {
+    const bySet = {};
+    list.forEach(m => { if (m.set != null && m.me) (bySet[m.set] = bySet[m.set] || []).push(m); });
+    const out = {};
+    Object.entries(bySet).forEach(([set, ms]) => {
+      ms = ms.slice().sort((a, b) => b.ts - a.ts).slice(0, KEEP_BOARDS);
+      const cnt = {};
+      ms.forEach(m => unitSet(m.me).forEach(id => { const k = (id.match(/^TFT\d+_/) || [""])[0]; cnt[k] = (cnt[k] || 0) + 1; }));
+      const p = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "";
+      out[set] = JSON.stringify({ p, b: ms.map(m => [GCODE[qg(m)] || "o", m.me.pl | 0,
+        unitSet(m.me).map(id => (p && id.indexOf(p) === 0) ? id.slice(p.length) : "~" + id).join(",")]) });
+    });
+    return out;
+  }
+  function parseBoards(str) {
+    try {
+      const j = typeof str === "string" ? JSON.parse(str) : str, p = j.p || "";
+      return (j.b || []).map(x => ({ g: GNAME[x[0]] || "other", pl: x[1] | 0,
+        u: String(x[2] || "").split(",").filter(Boolean).map(s => s[0] === "~" ? s.slice(1) : p + s).sort() }));
+    } catch (e) { return []; }
+  }
+  const boardSim = (a, b) => { const B = new Set(b); let s = 0; a.forEach(x => { if (B.has(x)) s++; }); return s / Math.max(a.length, b.length, 1); };
+  const compId = u => { let h = 0x811c9dc5; const s = u.join(","); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return "c" + h.toString(36); };
+  /* 盤面をまとめる。boards = [{ u: [ユニットID…] }]、named = [{ id, u, n }]（名前のある構成が先に候補になる）
+     いちばん多い盤面から順に、8割以上同じ構成があればそこへ、なければ新しい構成にする。戻り値 { comps, assign（boards と同じ順） } */
+  function clusterBoards(boards, named) {
+    const comps = (named || []).filter(c => c && c.n && Array.isArray(c.u) && c.u.length).map(c => ({ id: c.id, u: c.u.slice().sort(), n: c.n, named: true }));
+    const key = b => b.u.join(","), freq = {};
+    boards.forEach(b => { freq[key(b)] = (freq[key(b)] || 0) + 1; });
+    const order = boards.map((b, i) => i).sort((i, j) => (freq[key(boards[j])] - freq[key(boards[i])]) || (boards[j].u.length - boards[i].u.length) || (key(boards[i]) < key(boards[j]) ? -1 : 1));
+    const assign = new Array(boards.length).fill(null);
+    order.forEach(i => {
+      const u = boards[i].u;
+      if (u.length < 3) return;
+      let best = null, bs = 0;
+      comps.forEach(c => { const s = boardSim(u, c.u); if (s > bs || (s === bs && best && c.named && !best.named)) { bs = s; best = c; } });
+      if (best && bs >= 0.8) assign[i] = best;
+      else { const c = { id: compId(u), u: u.slice(), n: "", named: false }; comps.push(c); assign[i] = c; }
+    });
+    return { comps, assign };
+  }
+
+  return { MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl,
+    VER, boardDoc, unitSet, boardsOf, parseBoards, boardSim, compId, clusterBoards };
   })();
   window.ReviewCore = ReviewCore;
 
@@ -5842,7 +5896,7 @@
   // 1人ぶんの試合（新しい順）
   async function loadReviewUser(uid) {
     const d = await rvGet(RC().docOf(uid));
-    return { uid, name: (d && d.name) || "", riotId: (d && d.riotId) || "", puuid: (d && d.puuid) || "", at: (d && d.at) || 0, lastTs: (d && d.lastTs) || 0,
+    return { uid, name: (d && d.name) || "", riotId: (d && d.riotId) || "", puuid: (d && d.puuid) || "", at: (d && d.at) || 0, lastTs: (d && d.lastTs) || 0, v: (d && d.v) || 0,
       matches: RC().parseMatches(d && d.m) };
   }
   async function loadReviewIdx() {
@@ -5855,6 +5909,28 @@
     const out = {};
     Object.entries(d.users || {}).forEach(([uid, s]) => { try { out[uid] = JSON.parse(s); } catch (e) { } });
     return out;
+  }
+  // あるセットの、みんなの盤面 { <uid>: [{ g, pl, u }] }
+  async function loadReviewBoards(set) {
+    const d = (await rvGet(RC().boardDoc(set))) || {};
+    const out = {};
+    Object.entries(d.users || {}).forEach(([uid, s]) => { out[uid] = RC().parseBoards(s); });
+    return out;
+  }
+  // 構成の名前 [{ id, u, n, by, byName, at }]
+  async function loadReviewComps() {
+    const d = (await rvGet("review_comps")) || {};
+    return Object.entries(d.c || {}).map(([id, c]) => Object.assign({ id }, c || {})).filter(c => Array.isArray(c.u));
+  }
+  // 構成に名前をつける（だれでも。空にすると名前を外す）
+  async function saveReviewComp(id, units, name, session) {
+    const db = openDb();
+    if (!db) throw new Error("データベースにつながっていません");
+    const s = session || Session.get();
+    const c = { u: units.slice().sort(), n: String(name || "").trim().slice(0, 24), by: s && s.discord ? "u_" + s.discord.id : "",
+      byName: (s && s.discord && s.discord.name) || "", at: Date.now() };
+    await db.collection("lboard_index").doc("review_comps").set({ c: { [id]: c } }, { merge: true });
+    return Object.assign({ id }, c);
   }
   async function loadReviewDict() {
     const d = await rvGet("review_dict");
@@ -5880,7 +5956,7 @@
     const keep = new Set(R.keepIds(all));
     const list = all.filter(m => keep.has(m.id)).sort((a, b) => b.ts - a.ts);
     const ref = db.collection("lboard_index").doc(R.docOf(uid));
-    const base = { uid, name: info.name || "", riotId: info.riotId || "", puuid: info.puuid || "", at: Date.now(), lastTs: list.length ? list[0].ts : 0 };
+    const base = { uid, name: info.name || "", riotId: info.riotId || "", puuid: info.puuid || "", at: Date.now(), lastTs: list.length ? list[0].ts : 0, v: R.VER };
     if (list.length < all.length) {     // 古い試合を落とす → まるごと書き直す
       const m = {}; list.forEach(x => { m[x.id] = JSON.stringify(x); });
       await ref.set(Object.assign(base, { m }));
@@ -5891,6 +5967,9 @@
     const agg = R.aggregate(list);
     await Promise.all(Object.keys(agg).map(set =>
       db.collection("lboard_index").doc(R.sumDoc(set)).set({ users: { [uid]: JSON.stringify(agg[set]) }, at: Date.now() }, { merge: true })));
+    const bd = R.boardsOf(list);
+    await Promise.all(Object.keys(bd).map(set =>
+      db.collection("lboard_index").doc(R.boardDoc(set)).set({ users: { [uid]: bd[set] }, at: Date.now() }, { merge: true })));
     const sets = {}; Object.keys(agg).forEach(k => { sets[k] = true; });
     await db.collection("lboard_index").doc("review_idx").set({
       users: { [uid]: { name: base.name, riotId: base.riotId, n: list.length, at: base.at, lastTs: base.lastTs } }, sets, at: Date.now() }, { merge: true });
@@ -5955,7 +6034,8 @@
       if (opts.progress) opts.progress((i + 1) / todo.length);
       await new Promise(z => setTimeout(z, 120));
     }
-    const list = (add.length || !cur.length) ? await saveReviewUser(uid, info, cur, add) : cur;
+    // 新しい試合があるとき・まだ保存が無いとき・保存の形が古いとき（opts.v）に書く
+    const list = (add.length || !cur.length || (opts.v != null && opts.v !== RC().VER)) ? await saveReviewUser(uid, info, cur, add) : cur;
     return { added: add.length, list };
   }
   // 管理者：全員ぶんの取り込みを Bot にお願いする（1分以内に始まる）
@@ -6015,7 +6095,7 @@
     unitsOf, unitName, unitPlayers, unitOfPlayer,
     tableStandings, overallStandings,
     Riot, DiscordAuth, RiotConfig, Session,
-    loadReviewUser, loadReviewLobby, loadReviewIdx, loadReviewSum, loadReviewDict, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
+    loadReviewUser, loadReviewLobby, loadReviewIdx, loadReviewBoards, loadReviewComps, saveReviewComp, loadReviewSum, loadReviewDict, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
     rankLabel, rankColor, rankIcon, rankIconLabel, rankTiers,
     loadRankIcons, saveRankIcons, rankIconSet, rankIconOf, tierEmoji, normRankIcons
   };
