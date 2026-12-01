@@ -1873,7 +1873,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261201"></script>
+<script src="core.js?v=20261202b"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -4209,6 +4209,7 @@ body.ad-on{overflow:hidden}
       const fmt = new Date(at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
       if (!confirm((when === "at" ? fmt + " に" : "今すぐ") + "、" + (test ? "実験チャンネル" : "本番（連絡事項）") + "へランクアップのお祝いを投稿します。\n\n" +
         rows.map(r => "・" + r.name + "：" + (r.from ? (MP_JP[r.from] || r.from) + " → " : "") + (MP_JP[r.to] || r.to) + (r.division ? " " + r.division : "") + " " + r.lp + "LP").join("\n") + "\n\nよろしいですか？")) return;
+      if (!C.schedulePromote){ toast("core.js が古いままです。core.js を GitHub に上げて、強制リロード（Ctrl＋Shift＋R／スマホは再読み込み）してください"); return; }
       try {
         await C.schedulePromote(rows, at, test);
         toast(when === "at" ? "予約しました（" + fmt + "）" : "Botに頼みました（1分以内に出ます）");
