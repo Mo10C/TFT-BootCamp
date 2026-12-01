@@ -170,6 +170,12 @@ select.sel{border:1.5px solid var(--border-strong);background:var(--surface);col
 .lob .lr.me{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .lob .ln{flex:1;font-weight:900;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lob .ln small{color:var(--muted);font-weight:700;margin-left:4px}
+.lob .lr.lf{display:grid;gap:7px;padding:9px 11px}
+.lob .lh{display:flex;align-items:center;gap:8px;min-width:0}
+.lob .la{display:flex;gap:3px;flex:none}
+.lob .la .ico.ai{width:22px;height:22px}
+.lob .lf .trs .tchip{font-size:11px}
+@media(max-width:520px){.lob .la{display:none}}
 
 /* 分析 */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin-bottom:14px}
@@ -318,7 +324,7 @@ function toast(msg){const t=$('#toast2');t.textContent=msg;t.hidden=false;clearT
 const PRESET_TAGS=['テンポ','経済','レベル判断','ロール判断','アイテム','ポジショニング','ピボット','オーグメント選択','HP管理','スカウト','連勝','連敗'];
 const UI_KEYS=['lq','lnote','sq','sset','per','metric','kind','sort','minN','win','sub','aq','aset','asort','amin','akind','asort2','amin2'];
 const S={
-  view:'me', viewUid:ME, data:null, cache:{}, notes:{}, dict:{}, idx:null, sums:{}, lpm:{}, open:null,
+  view:'me', viewUid:ME, data:null, cache:{}, notes:{}, dict:{}, idx:null, sums:{}, lpm:{}, open:null, lob:{}, lobErr:{},
   ui:{lq:'all',lnote:'all',ent:null,limit:30,sq:'auto',sset:'latest',per:50,metric:'pl',kind:'comp',sort:'n',minN:2,win:5,bdAll:false,sub:'stats',
       aq:'rank',aset:'latest',asort:'avg',amin:3,akind:'comp',asort2:'n',amin2:3,openKey:''}
 };
@@ -542,13 +548,35 @@ function renderSheet(){
       <label class="fld"><span>メモ・次に試すこと</span><textarea data-note="memo" placeholder="例：このオーグメントなら○○構成へ">${esc(n.memo)}</textarea></label>
     </div>`:''}
 
-    <div class="blk lob"><h3>ロビー（8人）</h3>
-      ${lobby.map(q=>`<div class="lr ${q.me?'me':''}"><span class="plb p${tier(q.pl)}">${q.pl}</span>
+    <div class="blk lob" id="lobBox"><h3>ロビー（8人）</h3>
+      ${S.lob[id]?lobFullHTML(S.lob[id]):lobby.map(q=>`<div class="lr ${q.me?'me':''}"><span class="plb p${tier(q.pl)}">${q.pl}</span>
         <span class="ln">${esc(q.me?(S.data.riotId||q.n):q.n)}<small>Lv${q.lv}</small></span>
-        ${q.mt?`<span class="tchip st2">${ico(q.mt,'ti')}${esc(nm(q.mt))}</span>`:''}</div>`).join('')}
+        ${q.mt?`<span class="tchip st2">${ico(q.mt,'ti')}${esc(nm(q.mt))}</span>`:''}</div>`).join('')+
+        `<p class="hint" id="lobMsg">${S.lobErr[id]?'チャンピオンと特性を読み込めませんでした（'+esc(S.lobErr[id])+'）':'みんなのチャンピオンと特性を読み込んでいます…'}</p>`}
     </div>
   </div>`;
   $('#shIn').scrollTop=0;
+  if(!S.lob[id]&&!S.lobErr[id])loadLob(id);
+}
+/* ロビー：8人ぶんのチャンピオン・特性を Riot から読んで（保存はしない）、行ごとに出す */
+async function loadLob(id){
+  try{S.lob[id]=await C.loadReviewLobby(id)}catch(e){S.lobErr[id]=e.message}
+  if(S.open!==id)return;
+  const box=$('#lobBox');if(!box)return;
+  box.innerHTML='<h3>ロビー（8人）</h3>'+(S.lob[id]?lobFullHTML(S.lob[id]):box.innerHTML.replace(/<h3>.*?<\/h3>/,'').replace(/<p class="hint" id="lobMsg">[\s\S]*?<\/p>/,'<p class="hint">チャンピオンと特性を読み込めませんでした（'+esc(S.lobErr[id]||'')+'）</p>'));
+}
+function lobFullHTML(list){
+  const mePu=isMine()?session.riot.puuid:(S.data&&S.data.puuid);
+  const myPl=me(mine().find(x=>x.id===S.open)||{me:{}}).pl;
+  return list.map(q=>{const isMe=mePu?q.puuid===mePu:q.pl===myPl;const mt=mainTrait(q);
+    return `<div class="lr lf ${isMe?'me':''}">
+      <div class="lh"><span class="plb p${tier(q.pl)}">${q.pl}</span>
+        <span class="ln">${esc(q.n)}<small>Lv${q.lv}</small></span>
+        <span class="la">${q.aug.map(x=>ico(x,'ai')).join('')}</span>
+        ${mt?`<span class="tchip st${Math.min(4,(q.tr.find(t=>t[0]===mt)||[0,0,2])[2])}">${ico(mt,'ti')}${esc(nm(mt))}</span>`:''}</div>
+      <div class="trs">${topTraits(q,99).map(traitChip).join('')}</div>
+      <div class="units">${sortUnits(q.un).map(u=>unitHTML(u)).join('')}</div>
+    </div>`}).join('');
 }
 function noteFor(id){return S.notes[id]||(S.notes[id]={good:'',bad:'',memo:'',tags:[],rating:0,at:0})}
 let noteTimer=null;
@@ -718,6 +746,7 @@ async function runDict(){
     const res=await fetch(R.CD+'cdragon/tft/ja_jp.json');if(!res.ok)throw new Error('HTTP '+res.status);
     const j=await res.json();IMP.p=.8;
     const ids=R.idsOf(mine());
+    Object.values(S.lob).forEach(l=>l.forEach(q=>{q.aug.forEach(x=>ids.add(x));q.tr.forEach(t=>ids.add(t[0]));q.un.forEach(u=>{ids.add(u[0]);u[3].forEach(x=>ids.add(x))})}));
     if(S.view==='all')Object.values(S.sums).forEach(sm=>Object.values(sm).forEach(byq=>Object.values(byq).forEach(A=>R.KINDS.forEach(k=>Object.keys(A[k]||{}).forEach(x=>ids.add(x))))));
     const add=R.dictFrom(j,ids);
     Object.assign(S.dict,add);

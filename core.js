@@ -5842,7 +5842,7 @@
   // 1人ぶんの試合（新しい順）
   async function loadReviewUser(uid) {
     const d = await rvGet(RC().docOf(uid));
-    return { uid, name: (d && d.name) || "", riotId: (d && d.riotId) || "", at: (d && d.at) || 0, lastTs: (d && d.lastTs) || 0,
+    return { uid, name: (d && d.name) || "", riotId: (d && d.riotId) || "", puuid: (d && d.puuid) || "", at: (d && d.at) || 0, lastTs: (d && d.lastTs) || 0,
       matches: RC().parseMatches(d && d.m) };
   }
   async function loadReviewIdx() {
@@ -5898,26 +5898,45 @@
   }
   /* 自分の試合を Riot から取り込む（Worker の /matches・/match を使う）
      log(文字) で進み具合を出す。戻り値は { added, list } */
+  // Worker 経由で Riot に聞く（混んでいたら待ってやり直す）
+  async function rvCall(path, params, log) {
+    const cfg = effCfg();
+    if (!cfg.workerUrl) throw new Error("Worker URL が未設定です");
+    const u = new URL(cfg.workerUrl.replace(/\/$/, "") + path);
+    Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+    u.searchParams.set("region", cfg.region || "asia");
+    for (let i = 0; ; i++) {
+      const r = await fetch(u.toString());
+      if (r.status === 429 && i < 5) { const w = Math.min(60, 10 * 2 ** i); if (log) log("混み合っているので " + w + "秒まって、もう一度…"); await new Promise(z => setTimeout(z, w * 1000)); continue; }
+      if (!r.ok) {
+        if (r.status === 401 || r.status === 403) throw new Error("Riot APIキーの期限切れの可能性があります（管理者に連絡してください）");
+        throw new Error("API " + r.status);
+      }
+      return r.json();
+    }
+  }
+  /* 試合の詳しい画面の「ロビー（8人）」用：8人全員のチャンピオン・特性・オーグメントを Riot から読む（保存はしない）
+     戻り値 [{ puuid, n, pl, lv, aug, tr, un }]（順位順。tr・un の形は ReviewCore.compact の me と同じ） */
+  const lobCache = {};
+  async function loadReviewLobby(matchId) {
+    if (lobCache[matchId]) return lobCache[matchId];
+    const raw = await rvCall("/match", { matchId });
+    const parts = ((raw && raw.info) || {}).participants || [];
+    const out = parts.map(p => ({
+      puuid: p.puuid, n: p.riotIdGameName ? p.riotIdGameName + "#" + (p.riotIdTagline || "") : "プレイヤー",
+      pl: p.placement, lv: p.level,
+      aug: (p.augments || []).filter(x => typeof x === "string"),
+      tr: (p.traits || []).filter(t => t.style > 0).map(t => [t.name, t.num_units, t.style, t.tier_current, t.tier_total]),
+      un: (p.units || []).map(u => [u.character_id, u.tier || 1, u.rarity || 0, (u.itemNames || []).filter(x => typeof x === "string")])
+    })).sort((a, b) => a.pl - b.pl);
+    lobCache[matchId] = out;
+    return out;
+  }
   async function importReviewSelf(session, opts) {
     opts = opts || {};
     const log = opts.log || (() => {});
     if (!Session.isComplete(session)) throw new Error("ログインしてください");
-    const cfg = effCfg();
-    if (!cfg.workerUrl) throw new Error("Worker URL が未設定です");
-    const call = async (path, params) => {
-      const u = new URL(cfg.workerUrl.replace(/\/$/, "") + path);
-      Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
-      u.searchParams.set("region", cfg.region || "asia");
-      for (let i = 0; ; i++) {
-        const r = await fetch(u.toString());
-        if (r.status === 429 && i < 5) { const w = Math.min(60, 10 * 2 ** i); log("混み合っているので " + w + "秒まって、もう一度…"); await new Promise(z => setTimeout(z, w * 1000)); continue; }
-        if (!r.ok) {
-          if (r.status === 401 || r.status === 403) throw new Error("Riot APIキーの期限切れの可能性があります（管理者に連絡してください）");
-          throw new Error("API " + r.status);
-        }
-        return r.json();
-      }
-    };
+    const call = (path, params) => rvCall(path, params, log);
     const uid = "u_" + session.discord.id, puuid = session.riot.puuid;
     const info = { name: session.discord.name || session.riot.gameName, riotId: session.riot.gameName + "#" + session.riot.tagLine, puuid };
     const cur = opts.cur || (await loadReviewUser(uid)).matches;
@@ -5996,7 +6015,7 @@
     unitsOf, unitName, unitPlayers, unitOfPlayer,
     tableStandings, overallStandings,
     Riot, DiscordAuth, RiotConfig, Session,
-    loadReviewUser, loadReviewIdx, loadReviewSum, loadReviewDict, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
+    loadReviewUser, loadReviewLobby, loadReviewIdx, loadReviewSum, loadReviewDict, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
     rankLabel, rankColor, rankIcon, rankIconLabel, rankTiers,
     loadRankIcons, saveRankIcons, rankIconSet, rankIconOf, tierEmoji, normRankIcons
   };
