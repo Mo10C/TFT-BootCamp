@@ -604,7 +604,6 @@ function touchNote(){
 }
 
 /* ================= 分析 ================= */
-let trendRO=null,trendData=null;
 function statsHTML(){
   const {a,q,sets,st,ss}=statSet(),M=metric();
   const setOpts=[['latest',`最新セット${sets.length?`（${setLabel(sets[0])}）`:''}`],['all','全セット'],...sets.map(s=>[s,setLabel(s)])];
@@ -647,18 +646,11 @@ function statsHTML(){
   return head+`
   <div class="kpis">${kp.map(([l,b,s])=>`<div class="kpi"><span>${l}</span><b class="num">${b}</b><i>${s}</i></div>`).join('')}</div>
 
-  <div class="panel"><h2>指標の推移 <small>${N}試合・左が古い／右が新しい</small></h2>
-    <div class="bar">${chips('metric',metricsAv().map(m=>[m.k,m.l]),M.k)}</div>
-    <div class="fig" id="trend"><svg id="trendSvg" role="img" aria-label="${esc(M.l)}の推移"></svg><div class="tip" id="tip" hidden></div></div>
-    <div class="legend"><span>点の色＝その試合の順位：</span><span><i class="b1"></i>1位</span><span><i class="b2"></i>2位</span><span><i class="b3"></i>3位</span><span><i class="b4"></i>4位</span><span><i class="b5"></i>5〜8位</span><span><i class="ln2"></i>移動平均</span>
-      <span class="bar">${chips('win',[[3,'3戦'],[5,'5戦'],[10,'10戦']],S.ui.win)}</span></div>
-    ${M.k==='bv'?'<p class="hint">盤面価値＝各ユニットのコスト×（★1:1／★2:3／★3:9）の合計。</p>':''}
-    <p class="hint">${M.k==='pl'?'上ほど良い順位。点線より上がTOP4。':''}グラフをタップ（PCはクリック）すると、その試合を開けます。</p>
-  </div>
-
   <div class="grid2">
     <div class="panel"><h2>順位の分布</h2>${dist}</div>
-    <div class="panel"><h2>順位ごとの平均 <small>${esc(M2.l)}${M.k==='pl'?'（上の指標を切りかえると連動）':''}</small></h2>${bypl}</div>
+    <div class="panel"><h2>順位ごとの平均 <small>${esc(M2.l)}</small></h2>
+      <div class="bar">${chips('metric',metricsAv().filter(m=>m.k!=='pl').map(m=>[m.k,m.l]),M2.k)}</div>${bypl}
+      ${M2.k==='bv'?'<p class="hint">盤面価値＝各ユニットのコスト×（★1:1／★2:3／★3:9）の合計。</p>':''}</div>
   </div>
 
   <div class="panel"><h2>構成別の成績 <small>行をタップでその試合の一覧へ</small></h2>
@@ -670,74 +662,10 @@ function statsHTML(){
     ${rows.length>25?`<p><button class="btn wide" data-act="bdall">${S.ui.bdAll?'上位25件に戻す':`すべて表示（${rows.length}件）`}</button></p>`:''}
   </div>`;
 }
-function bindTrend(){
-  const {a}=statSet();
-  const svg=$('#trendSvg');if(!svg)return;
-  trendData={d:a.slice().reverse(),M:metric()};
-  trendRO=new ResizeObserver(()=>drawTrend());
-  trendRO.observe(svg);
-  svg.addEventListener('pointermove',onTrendPointer);
-  svg.addEventListener('pointerdown',onTrendPointer);
-  svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideTip()});
-  svg.addEventListener('click',()=>{if(lastPT==='mouse'&&curIdx>=0&&trendData.d[curIdx])openMatch(trendData.d[curIdx].id)});
-  curIdx=-1;
-}
-function nice(mn,mx,c){
-  if(mn===mx)mx=mn+1;
-  const s0=(mx-mn)/c,mag=10**Math.floor(Math.log10(s0)),st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=s0)||10*mag;
-  const lo=Math.floor(mn/st)*st,hi=Math.ceil(mx/st)*st,t=[];
-  for(let v=lo;v<=hi+st*1e-6;v+=st)t.push(+v.toFixed(6));
-  return [lo,hi,t];
-}
-function drawTrend(){
-  const svg=$('#trendSvg');if(!svg||!trendData)return;
-  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
-  const {d,M}=trendData,vals=d.map(m=>M.g(me(m))),n=vals.length,narrow=W<520;
-  const L=narrow?34:44,Rr=12,T=14,B=narrow?24:28,iw=W-L-Rr,ih=H-T-B;
-  let y0,y1,ticks;
-  if(M.k==='pl'){y0=1;y1=8;ticks=[1,2,4,6,8]}
-  else{[y0,y1,ticks]=nice(Math.min(0,...vals),Math.max(...vals),narrow?3:5)}
-  const X=i=>L+(n<=1?iw/2:i*iw/(n-1));
-  const Y=v=>M.k==='pl'?T+(v-1)/7*ih:T+ih-(v-y0)/((y1-y0)||1)*ih;
-  let s='';
-  ticks.forEach(t=>{s+=`<line class="gl" x1="${L}" x2="${W-Rr}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tk" x="${L-6}" y="${Y(t)+4}" text-anchor="end">${esc(M.k==='pl'?t+'位':M.k==='lr'?stage(Math.round(t)):t)}</text>`});
-  if(M.k==='pl')s+=`<line class="t4" x1="${L}" x2="${W-Rr}" y1="${Y(4.5)}" y2="${Y(4.5)}"/><text class="t4l" x="${L+4}" y="${Y(4.5)+14}">TOP4ライン</text>`;
-  const xi=[...new Set(narrow?[0,n-1]:[0,Math.floor((n-1)/2),n-1])].filter(i=>i>=0&&i<n);
-  xi.forEach((i,j)=>{const anc=n<=1?'middle':j===0?'start':j===xi.length-1?'end':'middle';s+=`<text class="tk" x="${X(i)}" y="${H-6}" text-anchor="${anc}">${md(d[i].ts)}</text>`});
-  if(n>1)s+=`<polyline class="raw" points="${vals.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
-  const w=S.ui.win;
-  if(n>=w){let pth='';for(let i=w-1;i<n;i++){const ma=avg(vals.slice(i-w+1,i+1));pth+=(i===w-1?'M':'L')+X(i).toFixed(1)+','+Y(ma).toFixed(1)}s+=`<path class="ma" d="${pth}"/>`}
-  const r=n>120?2.5:n>60?3:4;
-  vals.forEach((v,i)=>{s+=`<circle class="dot f${tier(me(d[i]).pl)}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${r}"/>`});
-  s+=`<line id="cx" class="cx" x1="0" x2="0" y1="${T}" y2="${T+ih}" visibility="hidden"/><circle id="cdot" class="hl" r="${r+3}" visibility="hidden"/>`;
-  svg.innerHTML=s;
-  svg._g={X,Y,vals,n,L,iw,W};
-}
-let lastPT='mouse',curIdx=-1;
-function onTrendPointer(e){
-  const svg=e.currentTarget,g=svg._g;if(!g||!g.n)return;
-  lastPT=e.pointerType||'mouse';
-  const rc=svg.getBoundingClientRect(),x=e.clientX-rc.left;
-  const i=Math.max(0,Math.min(g.n-1,Math.round(g.n<=1?0:(x-g.L)/(g.iw/(g.n-1)))));
-  const cx=$('#cx'),cd=$('#cdot');
-  cx.setAttribute('x1',g.X(i));cx.setAttribute('x2',g.X(i));cx.setAttribute('visibility','visible');
-  cd.setAttribute('cx',g.X(i));cd.setAttribute('cy',g.Y(g.vals[i]));cd.setAttribute('visibility','visible');
-  const m=trendData.d[i],p=me(m),M=trendData.M,mt=mainTrait(p),tip=$('#tip');
-  tip.innerHTML=`<div><b>${dt(m.ts)}</b> <span class="dim">${esc(qLabel(m))}</span></div>
-    <div><span class="plb p${tier(p.pl)}">${p.pl}</span> ${M.k==='pl'?'':`${esc(M.l)}：<b class="num">${esc(fmtM(M,g.vals[i]))}</b>`}</div>
-    <div class="dim">${mt?esc(nm(mt)):'—'}${hasNote(m.id)?' ・ メモあり':''}</div>
-    ${lastPT==='mouse'?'<div class="dim">クリックでこの試合を開く</div>':`<button class="btn sm" data-open="${esc(m.id)}">この試合を開く</button>`}`;
-  tip.style.pointerEvents=lastPT==='mouse'?'none':'auto';
-  curIdx=i;tip.hidden=false;
-  const tw=tip.offsetWidth,left=g.X(i)+14+tw>g.W?g.X(i)-14-tw:g.X(i)+14;
-  tip.style.left=Math.max(0,left)+'px';
-}
-function hideTip(){const t=$('#tip');if(t)t.hidden=true;['#cx','#cdot'].forEach(s=>{const el=$(s);if(el)el.setAttribute('visibility','hidden')})}
 
 /* ================= 自分の統計（ほかの人の統計もここで） ================= */
 function renderMe(){
   calcAvail(mine());
-  if(trendRO){trendRO.disconnect();trendRO=null}
   const v=$('#v-me');
   if(!S.data){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';return}
   let h=headHTML();
@@ -745,7 +673,6 @@ function renderMe(){
   else h+=subTabs()+(S.ui.sub==='list'?listHTML():statsHTML());
   if(isMine())h+=dictHTML();
   v.innerHTML=h;
-  if(mine().length&&S.ui.sub!=='list')bindTrend();
   const lg=$('#log');if(lg)lg.scrollTop=lg.scrollHeight;
 }
 // 日本語名が出ないとき（まだ Bot が名前を足していない新しいオーグメントなど）
@@ -941,7 +868,6 @@ document.addEventListener('click',e=>{
     if(ds.set==='kind')S.ui.bdAll=false;
     if(ds.set==='akind')S.ui.abdAll=false;
     saveUi();
-    if(ds.set==='win'&&S.view!=='all'){drawTrend();$$('[data-set="win"]').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return}
     render();return;
   }
   if(ds.ent){
