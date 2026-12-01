@@ -237,6 +237,7 @@ button.bdr:hover{background:var(--surface-2)}
 .rk{display:grid;grid-template-columns:26px minmax(0,1.3fr) repeat(5,minmax(0,.7fr)) minmax(0,1.2fr);gap:6px 10px;align-items:center;
   padding:8px 6px;border-bottom:1px solid var(--border);width:100%;text-align:left;background:none;border-inline:0;border-top:0;cursor:pointer;color:var(--ink);font-family:inherit}
 button.rk:hover{background:var(--surface-2)}
+@media(min-width:721px){.rk.nodmg{grid-template-columns:26px minmax(0,1.3fr) repeat(4,minmax(0,.7fr)) minmax(0,1.2fr)}}
 .rk.me{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .rk.head{font-size:10.5px;color:var(--muted);font-weight:900;cursor:default;border-bottom:1.5px solid var(--border-strong)}
 .rk .no{font:700 13px "Space Grotesk",sans-serif;color:var(--muted);text-align:right}
@@ -389,12 +390,25 @@ const METRICS=[
   {k:'items',l:'アイテム数',g:p=>p.un.reduce((s,u)=>s+u[3].length,0)},
   {k:'tr',l:'発動特性数',g:p=>p.tr.filter(t=>t[2]>0).length}
 ];
-const metric=()=>METRICS.find(x=>x.k===S.ui.metric)||METRICS[0];
+/* ★ Riot から数値が取れない項目（例：Set13 からのオーグメント）は、表示にも分析にも出さない。
+   いま見ている試合の中で、1回も値が入っていない（すべて空・0）項目を「取れない」とみなす */
+const AV={};
+function calcAvail(list){
+  const has=f=>list.some(m=>{try{const v=f(m.me);return v!=null&&v!==0&&!Number.isNaN(v)}catch(e){return false}});
+  METRICS.forEach(M=>{AV[M.k]=M.k==='pl'||has(M.g)});
+  AV.aug=list.some(m=>(m.me.aug||[]).length>0);
+  AV.item=list.some(m=>(m.me.un||[]).some(u=>(u[3]||[]).length));
+  AV.unit=list.some(m=>(m.me.un||[]).length);
+  AV.trait=list.some(m=>(m.me.tr||[]).length);
+}
+const metricsAv=()=>METRICS.filter(M=>AV[M.k]!==false);
+const metric=()=>metricsAv().find(x=>x.k===S.ui.metric)||METRICS[0];
 const fmtM=(M,v)=>!isFinite(v)?'–':M.k==='lr'?stage(Math.round(v)):M.k==='pl'?(Number.isInteger(v)?v+'位':v.toFixed(2)):Number.isInteger(v)?String(v):v.toFixed(1);
 
 /* ================= 構成別集計 ================= */
 const KINDS_ALL=[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム'],['lv','最終レベル'],['hour','時間帯'],['dow','曜日'],['tag','タグ'],['rate','自己評価']];
-const KINDS=()=>isMine()?KINDS_ALL:KINDS_ALL.filter(k=>k[0]!=='tag'&&k[0]!=='rate');
+const KIND_AV={aug:'aug',item:'item',unit:'unit',trait:'trait',comp:'trait'};
+const KINDS=()=>(isMine()?KINDS_ALL:KINDS_ALL.filter(k=>k[0]!=='tag'&&k[0]!=='rate')).filter(k=>!KIND_AV[k[0]]||AV[KIND_AV[k[0]]]!==false);
 const DOW='日月火水木金土';
 const ORDER={hour:['朝 6-11時','昼 12-17時','夜 18-23時','深夜 0-5時'],dow:['月曜','火曜','水曜','木曜','金曜','土曜','日曜']};
 const hourB=ts=>{const h=new Date(ts).getHours();return h<6?'深夜 0-5時':h<12?'朝 6-11時':h<18?'昼 12-17時':'夜 18-23時'};
@@ -493,7 +507,7 @@ function cardHTML(m){
     <span class="plb big p${tier(p.pl)}">${p.pl}<small>位</small></span>
     <span class="mb">
       <span class="mt"><span class="num">${dt(m.ts)}</span><span class="qt">${esc(qLabel(m))}</span><span>Lv${p.lv}</span><span>${stage(p.lr)}</span>${flag}</span>
-      <span class="augs">${p.aug.map(augChip).join('')||'<span class="dim">オーグメント情報なし</span>'}</span>
+      ${AV.aug?`<span class="augs">${p.aug.map(augChip).join('')||'<span class="dim">オーグメント情報なし</span>'}</span>`:''}
       <span class="trs">${topTraits(p,4).map(traitChip).join('')}</span>
       <span class="units">${sortUnits(p.un).map(u=>unitHTML(u)).join('')}</span>
     </span></button>`;
@@ -520,7 +534,9 @@ function renderSheet(){
   const i=list.findIndex(x=>x.id===id),older=list[i+1],newer=list[i-1];
   const mt=mainTrait(p);
   const usedTags=[...new Set([...PRESET_TAGS,...Object.values(S.notes).flatMap(x=>x.tags||[])])];
-  const kv=[['レベル',p.lv],['生存',stage(p.lr)],['与ダメージ',p.dmg],['残りG',p.gold],['脱落させた',p.elim],['盤面価値',boardVal(p)]];
+  calcAvail(mine());
+  const kv=[['lv','レベル',p.lv],['lr','生存',stage(p.lr)],['dmg','与ダメージ',p.dmg],['gold','残りG',p.gold],['elim','脱落させた',p.elim],['bv','盤面価値',boardVal(p)]]
+    .filter(x=>AV[x[0]]!==false).map(x=>[x[1],x[2]]);
   const lobby=[Object.assign({},p,{me:1,mt:mt})].concat(m.lob||[]).sort((a,b)=>a.pl-b.pl);
   $('#shIn').innerHTML=`
   <div class="sh-top">
@@ -534,7 +550,7 @@ function renderSheet(){
       <p>${dt(m.ts)} ・ ${esc(qLabel(m))} ・ ${esc(setLabel(m.set))}${m.ver?' ・ パッチ '+esc(m.ver):''} ・ 試合時間 ${mmss(m.len)}</p></div></div>
     <div class="kv">${kv.map(([k,v])=>`<div><span>${k}</span><b class="num">${esc(v)}</b></div>`).join('')}</div>
 
-    <div class="blk"><h3>オーグメント</h3>${p.aug.map(x=>`<div class="augrow">${ico(x,'ai')}<span>${esc(nm(x))}</span></div>`).join('')||'<p class="dim">この試合のオーグメント情報はありません</p>'}</div>
+    ${AV.aug?`<div class="blk"><h3>オーグメント</h3>${p.aug.map(x=>`<div class="augrow">${ico(x,'ai')}<span>${esc(nm(x))}</span></div>`).join('')||'<p class="dim">この試合のオーグメント情報はありません</p>'}</div>`:''}
     <div class="blk"><h3>特性</h3><div class="trs">${topTraits(p,99).map(traitChip).join('')||'<span class="dim">なし</span>'}</div></div>
     <div class="blk"><h3>最終盤面</h3><div class="board">${sortUnits(p.un).map(u=>unitHTML(u,true)).join('')}</div></div>
 
@@ -605,13 +621,13 @@ function statsHTML(){
     ['平均順位',f2(av),N>10?`直近10戦 ${f2(ra)} <span class="${d<=0?'up':'down'}">${d<=0?'▲':'▼'}${Math.abs(d).toFixed(2)}</span>`:'直近10戦の比較は11試合から'],
     ['TOP4率',pct(t4),N>10?`直近10戦 ${pct(t4r)}`:''],
     ['1位率',pct(w1),`${pls.filter(x=>x===1).length}回`],
-    ['平均与ダメージ',Math.round(avg(a.map(m=>me(m).dmg))),`平均Lv ${avg(a.map(m=>me(m).lv)).toFixed(1)}`]
+    AV.dmg?['平均与ダメージ',Math.round(avg(a.map(m=>me(m).dmg))),`平均Lv ${avg(a.map(m=>me(m).lv)).toFixed(1)}`]:['平均レベル',avg(a.map(m=>me(m).lv)).toFixed(1),'']
   ];
   if(isMine())kp.push(['振り返り記入率',pct(a.filter(m=>hasNote(m.id)).length/N),`未記入 ${a.filter(m=>!hasNote(m.id)).length}試合`]);
 
   const cnt=[1,2,3,4,5,6,7,8].map(k=>pls.filter(x=>x===k).length),cmax=Math.max(1,...cnt);
   const dist=cnt.map((c,i)=>`<div class="hr"><span>${i+1}位</span><span class="hb"><i class="b${tier(i+1)}" style="width:${c/cmax*100}%"></i></span><span class="hv num">${c}<small>${pct(c/N)}</small></span></div>`).join('');
-  const M2=M.k==='pl'?METRICS[2]:M;
+  const M2=M.k==='pl'?(metricsAv().find(x=>x.k==='dmg')||metricsAv().find(x=>x.k==='lv')||METRICS[0]):M;
   const byPl=[1,2,3,4,5,6,7,8].map(k=>{const xs=a.filter(m=>me(m).pl===k).map(m=>M2.g(me(m)));return xs.length?avg(xs):NaN});
   const bmax=Math.max(1e-9,...byPl.filter(isFinite));
   const bypl=byPl.map((x,i)=>`<div class="hr"><span>${i+1}位</span><span class="hb"><i class="b${tier(i+1)}" style="width:${isFinite(x)?Math.max(0,x)/bmax*100:0}%"></i></span><span class="hv num">${esc(fmtM(M2,x))}</span></div>`).join('');
@@ -632,7 +648,7 @@ function statsHTML(){
   <div class="kpis">${kp.map(([l,b,s])=>`<div class="kpi"><span>${l}</span><b class="num">${b}</b><i>${s}</i></div>`).join('')}</div>
 
   <div class="panel"><h2>指標の推移 <small>${N}試合・左が古い／右が新しい</small></h2>
-    <div class="bar">${chips('metric',METRICS.map(m=>[m.k,m.l]),M.k)}</div>
+    <div class="bar">${chips('metric',metricsAv().map(m=>[m.k,m.l]),M.k)}</div>
     <div class="fig" id="trend"><svg id="trendSvg" role="img" aria-label="${esc(M.l)}の推移"></svg><div class="tip" id="tip" hidden></div></div>
     <div class="legend"><span>点の色＝その試合の順位：</span><span><i class="b1"></i>1位</span><span><i class="b2"></i>2位</span><span><i class="b3"></i>3位</span><span><i class="b4"></i>4位</span><span><i class="b5"></i>5〜8位</span><span><i class="ln2"></i>移動平均</span>
       <span class="bar">${chips('win',[[3,'3戦'],[5,'5戦'],[10,'10戦']],S.ui.win)}</span></div>
@@ -720,6 +736,7 @@ function hideTip(){const t=$('#tip');if(t)t.hidden=true;['#cx','#cdot'].forEach(
 
 /* ================= 自分の統計（ほかの人の統計もここで） ================= */
 function renderMe(){
+  calcAvail(mine());
   if(trendRO){trendRO.disconnect();trendRO=null}
   const v=$('#v-me');
   if(!S.data){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';return}
@@ -797,6 +814,12 @@ async function renderAll(){
   const people=Object.entries(sm).map(([uid,byq])=>Object.assign({uid},mergeQ(byq,q))).filter(p=>p.n>0);
   const tot=people.reduce((o,p)=>{['n','sum','t4','w'].forEach(k=>o[k]+=p[k]);return o},{n:0,sum:0,t4:0,w:0});
   const avAll=tot.n?tot.sum/tot.n:NaN;
+  // 取れない項目は出さない（だれのデータにも入っていないもの）
+  const AA={dmg:people.some(p=>p.dmg>0)};
+  R.KINDS.forEach(k=>{AA[k]=people.some(p=>Object.keys(p[k]||{}).length)});
+  const akinds=[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム']].filter(x=>AA[x[0]]);
+  if(!akinds.some(x=>x[0]===S.ui.akind)&&akinds.length)S.ui.akind=akinds[0][0];
+  if(!AA.dmg&&S.ui.asort==='dmg')S.ui.asort='avg';
   const head=`<div class="bar">${chips('aq',['rank','all','normal','hyper','du'].map(k=>[k,QG[k]]),q)}</div>
     <div class="bar"><select id="asetSel" class="sel" aria-label="セット">${sets.map(s=>`<option value="${s}" ${String(s)===String(st)?'selected':''}>${esc(setLabel(s))}${s===sets[0]?'（最新）':''}</option>`).join('')}</select></div>`;
   if(!people.length){v.innerHTML=head+'<div class="panel"><p class="dim">このキュー・セットの試合はまだありません。</p></div>'+adminHTML();return}
@@ -809,14 +832,14 @@ async function renderAll(){
   let place=0,prev=null;
   const rkRows=ranked.map((p,i)=>{const k=sortKey(p);if(prev===null||Math.abs(k-prev)>1e-9){place=i+1;prev=k}
     const tc=topComp(p);
-    return `<button class="rk ${p.uid===ME?'me':''}" data-user="${esc(p.uid)}">
+    return `<button class="rk ${p.uid===ME?'me':''} ${AA.dmg?'':'nodmg'}" data-user="${esc(p.uid)}">
       <span class="no ${place<=3?'m'+place:''}">${place}</span>
       <span class="pn">${avImg(p.uid)}<span>${esc(nameOf(p.uid))}</span>${p.uid===ME?'<span class="meb">あなた</span>':''}</span>
       <span class="v num"><small>平均順位</small>${f2(p.sum/p.n)}</span>
       <span class="v num"><small>TOP4</small>${pct(p.t4/p.n)}</span>
       <span class="v num"><small>試合</small>${p.n}</span>
       <span class="v num hide-s">${pct(p.w/p.n)}</span>
-      <span class="v num hide-s">${Math.round(p.dmg/p.n)}</span>
+      ${AA.dmg?`<span class="v num hide-s">${Math.round(p.dmg/p.n)}</span>`:''}
       <span class="cm hide-s">${tc?ico(tc,'ti')+'<span>'+esc(nm(tc))+'</span>':''}</span></button>`}).join('');
 
   // みんなの構成
@@ -842,14 +865,14 @@ async function renderAll(){
   </div>
 
   <div class="panel"><h2>🏆 ランキング <small>名前をタップで、その人の統計へ</small></h2>
-    <div class="bar">${chips('asort',[['avg','平均順位'],['t4','TOP4率'],['w','1位率'],['n','試合数'],['dmg','与ダメージ']],S.ui.asort)}
+    <div class="bar">${chips('asort',[['avg','平均順位'],['t4','TOP4率'],['w','1位率'],['n','試合数']].concat(AA.dmg?[['dmg','与ダメージ']]:[]),S.ui.asort)}
       <span class="dim" style="font-size:11px;flex:none;margin-left:6px">最低試合数</span>${chips('amin',[[1,'1'],[3,'3'],[5,'5'],[10,'10'],[20,'20']],minN)}</div>
-    <div class="rk head"><span></span><span>名前</span><span class="v">平均順位</span><span class="v">TOP4</span><span class="v">試合</span><span class="v">1位</span><span class="v">与ダメ</span><span>よく使う構成</span></div>
+    <div class="rk head ${AA.dmg?'':'nodmg'}"><span></span><span>名前</span><span class="v">平均順位</span><span class="v">TOP4</span><span class="v">試合</span><span class="v">1位</span>${AA.dmg?'<span class="v">与ダメ</span>':''}<span>よく使う構成</span></div>
     ${rkRows||`<p class="dim">${minN}試合以上の人がまだいません（最低試合数を下げてみてください）</p>`}
   </div>
 
-  <div class="panel"><h2>🧩 みんなの構成・オーグメント <small>行をタップで使った人を表示</small></h2>
-    <div class="bar">${chips('akind',[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム']],k)}</div>
+  <div class="panel"><h2>🧩 みんなの構成${AA.aug?'・オーグメント':''} <small>行をタップで使った人を表示</small></h2>
+    <div class="bar">${chips('akind',akinds,k)}</div>
     <div class="bar">${chips('asort2',[['n','回数が多い順'],['u','使った人が多い順'],['good','平均順位が良い順'],['bad','悪い順']],S.ui.asort2)}
       <span class="dim" style="font-size:11px;flex:none;margin-left:6px">最低回数</span>${chips('amin2',[[1,'1'],[3,'3'],[5,'5'],[10,'10']],S.ui.amin2)}</div>
     <div class="bdr bdh"><span>名前</span><span class="bds c5"><span>回数</span><span>人数</span><span>平均順位</span><span>TOP4</span><span>1位</span></span><span>みんなの平均 ${f2(avAll)} との差</span></div>
