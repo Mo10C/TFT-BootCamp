@@ -356,7 +356,7 @@ body.viewer .pop{cursor:default}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=5.3"></script>
+<script src="core.js?v=20261202"></script>
 <script>
 (function(){
   const C = window.LBCore;
@@ -423,10 +423,15 @@ body.viewer .pop{cursor:default}
   /* ---- 自分のプロフィール表示 ---- */
   $("meAvatar").src = session.discord.avatar || "";
   $("meName").textContent = session.discord.name;
-  const drawMeRank = r => { $("meRank").innerHTML = C.rankIconLabel(r, { cls: "sm" }); $("meRank").style.color = C.rankColor(r); };
-  drawMeRank(session.riot.rank);
+  let meRk = session.riot.rank, meAt = session.riot.rankAt || session.loggedInAt || 0;
+  // ★ シーズン制（Set19〜）：前のシーズンに取ったランクは「ランクなし」
+  const drawMeRank = () => { const r = C.seasonRank ? C.seasonRank(meRk, meAt) : meRk;
+    $("meRank").innerHTML = C.rankIconLabel(r, { cls: "sm" }); $("meRank").style.color = C.rankColor(r); };
+  drawMeRank();
   // ★ 毎晩の集計（スナップショットと同じ）・手動集計で更新されたランクに、その場で描き直す
-  window.addEventListener("lb-rank-sync", e => { if (e.detail && e.detail.tier) drawMeRank(e.detail); });
+  window.addEventListener("lb-rank-sync", e => { if (e.detail && e.detail.tier){ meRk = e.detail; meAt = Date.now(); drawMeRank(); } });
+  window.addEventListener("lb-season-cut", drawMeRank);
+  if (C.refreshSeasonCut) C.refreshSeasonCut().catch(() => {});
   if (C.syncMyRank) C.syncMyRank(session).catch(() => {});
   $("logoutBtn").onclick = () => {
     if (!confirm("ログアウトしますか？（ボード上の登録は残ります）")) return;
