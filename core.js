@@ -4875,6 +4875,38 @@
     await db.collection("lboard_index").doc("rising").set({ enabled: n.enabled, total: n.total, daily: n.daily, top: n.top }, { merge: true });
     return n;
   }
+  /* 自動投稿のスイッチ（lboard_index/autopost）。Worker と Bot がこれを見て、オフの自動投稿は出さない
+     （管理画面の「今すぐ投稿」「テスト投稿」はオフでも出る）。保存が無いときは下の既定 */
+  const AUTOPOST_DEFAULT = { rankup: true, daily: true, total: false, schedule: false, snapshot: false, stamp: false };
+  const AUTOPOST_META = [
+    { k: "rankup",   name: "🎊 ランクアップ",            note: "毎晩23:45の集計で、ティアが上がった人" },
+    { k: "daily",    name: "📈 今日の急上昇（1日の爆盛り）", note: "毎晩23:50、その日に伸びた人の画像" },
+    { k: "total",    name: "🚀 急上昇プレイヤー（スタートから）", note: "毎晩23:50、基準日からの伸びの画像" },
+    { k: "schedule", name: "🗓 きょうの予定",            note: "毎朝9:00、予定表にその日の予定があるとき" },
+    { k: "snapshot", name: "📸 先生スナップショット",     note: "実施日の23:45の結果と表彰" },
+    { k: "stamp",    name: "🎫 スタンプカードのお祝い",    note: "ビンゴ・コンプリートした人" }
+  ];
+  function normAutoPost(raw) {
+    const o = {};
+    Object.keys(AUTOPOST_DEFAULT).forEach(k => { o[k] = raw && typeof raw[k] === "boolean" ? raw[k] : AUTOPOST_DEFAULT[k]; });
+    o.saved = !!raw;
+    return o;
+  }
+  async function loadAutoPost() {
+    const db = openDb();
+    if (!db) return normAutoPost(null);
+    const snap = await db.collection("lboard_index").doc("autopost").get();
+    return normAutoPost(snap.exists ? snap.data() : null);
+  }
+  async function saveAutoPost(c) {
+    if (!isAdmin()) throw new Error("この操作は管理者のみです");
+    const db = openDb();
+    if (!db) throw new Error("Firebase に接続していないため保存できません");
+    const n = normAutoPost(c), w = { updatedAt: Date.now() };
+    Object.keys(AUTOPOST_DEFAULT).forEach(k => { w[k] = n[k]; });
+    await db.collection("lboard_index").doc("autopost").set(w);
+    return normAutoPost(w);
+  }
   // 「今すぐ投稿」：Bot が1分以内に拾って投稿する（一時停止は無視）
   async function requestRisingPost(day, dummy) {
     if (!isAdmin()) throw new Error("この操作は管理者のみです");
@@ -5649,7 +5681,7 @@
     defaultSnapshot, normSnapshot, loadSnapshot, saveSnapshot,
     snapshotStandings, snapshotRound, snapshotDone,
     MSG_KEYS, MSG_META, defaultMessages, normMessages, loadMessages, saveMessages,
-    loadRising, saveRising, requestRisingPost, requestSnapshotImage, deleteSnapshotResults,
+    loadRising, saveRising, requestRisingPost, loadAutoPost, saveAutoPost, AUTOPOST_META, requestSnapshotImage, deleteSnapshotResults,
     loadPromoteImg, savePromoteImgMode, requestPromoteImage, loadBotCfg, saveBotCfg,
     LOL_ROLES, loadLol, saveLolPlayer, deleteLolPlayer, VALO_ROLES, loadValo, saveValoPlayer, deleteValoPlayer,
     fillTemplate, buildMessage, sampleMessageVars, MSG_CHANNELS, channelName,

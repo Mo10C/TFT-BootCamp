@@ -1144,6 +1144,14 @@ body.ad-on{overflow:hidden}
   <!-- ================= メッセージ ================= -->
   <div class="panel" id="p-msg">
     <div class="card">
+      <h2>🔔 自動投稿のオン・オフ</h2>
+      <div class="lead">チェックしたものだけ、毎日の自動投稿をします。オフにしても<b>「今すぐ投稿」「テスト投稿」は使えます</b>。<br>
+        卒業式の投稿は、ボタンを押したときだけ出ます（ここには入りません）。</div>
+      <div id="apList" style="display:grid;gap:6px;margin:6px 0 10px"></div>
+      <div class="row"><button class="mini grad" id="apSave">保存</button><span class="hint" id="apStat"></span></div>
+    </div>
+
+    <div class="card">
       <h2>Discordに投げる文面</h2>
       <div class="lead">
         自動で投稿されるメッセージの文章を、ここで自由に書き替えられます。<br>
@@ -4059,7 +4067,21 @@ body.ad-on{overflow:hidden}
       toast($("bcAll").checked ? "保存しました（Botの自動投稿もすべて実験チャンネルへ出ます）" : "保存しました"); } catch(e){ toast(e.message); }
   };
 
+  /* ---- 🔔 自動投稿のオン・オフ（lboard_index/autopost） ---- */
+  async function loadAutoPostCard(){
+    if (!C.loadAutoPost) return;
+    let c; try { c = await C.loadAutoPost(); } catch(e){ $("apStat").textContent = "読み込めませんでした: " + e.message; return; }
+    $("apList").innerHTML = C.AUTOPOST_META.map(x => '<label class="chk" style="display:flex;gap:8px;align-items:baseline"><input type="checkbox" data-ap="' + x.k + '"' + (c[x.k] ? " checked" : "") + "> <b>" + x.name +
+      '</b><span class="hint" style="margin:0">' + x.note + "</span></label>").join("");
+    $("apStat").textContent = c.saved ? "保存済み" : "まだ保存していません（いまの表示＝既定。ランクアップと今日の急上昇だけオン）";
+  }
+  $("apSave").onclick = async () => {
+    const o = {}; document.querySelectorAll("#apList [data-ap]").forEach(i => { o[i.dataset.ap] = i.checked; });
+    try { await C.saveAutoPost(o); $("apStat").textContent = "保存済み"; toast("自動投稿の設定を保存しました"); } catch(e){ toast(e.message); }
+  };
+
   async function loadMsgs(){
+    loadAutoPostCard();
     loadBotCfgCard();
     loadRisingCard();
     loadPromoteCard();

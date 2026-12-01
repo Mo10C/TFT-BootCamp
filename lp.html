@@ -229,7 +229,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
         <option value="day">前日からの伸び順</option>
         <option value="name">名前順</option>
       </select>
-      <button class="rbtn" id="grpBtn" title="生徒と、それ以外（先生・校長・副校長など）に分けて並べるか、ロールに関係なく全員をまとめて並べるかを切りかえます">ロールごと</button>
+      <button class="rbtn" id="grpBtn" style="display:none" title="生徒と、それ以外（先生・校長・副校長など）に分けて並べるか、ロールに関係なく全員をまとめて並べるかを切りかえます">ロールごと</button>
       <button class="rbtn" id="scaleBtn" title="全員のグラフの縦幅を同じLP数にそろえて、伸びの傾きを見比べられるようにします">縦をそろえる</button>
       <button class="rbtn" id="tableBtn">表で見る</button>
     </div>
@@ -299,8 +299,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
   let sameScale = false;    // 縦幅を全員そろえるか
   let sortBy = "lp";
   // 並べ方：roles＝ロールごと（生徒／それ以外の2つに分ける・既定）／all＝ロール関係なし（全員まとめて）
-  let groupMode = "roles";
-  try { if (localStorage.getItem("mcc-lp-group") === "all") groupMode = "all"; } catch(e){}
+  // ★ ロールに関係なく全員まとめて1つのランキングにする（生徒・先生で分けない）
+  let groupMode = "all";
   let order = [];           // 管理コンソールで並べ替えたロールの順
 
   const MIN_VSPAN = 150;    // これより狭くはしない（小さな揺れを誇張しないため）
@@ -465,7 +465,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       box.appendChild(buildRow(p, nInGroup, sameScale ? common : round50(spanOf(p.pts))));
     });
     // ロール情報がまだ入っていない人が居ると、全員「その他」に落ちる
-    if ($("roleWarn")) $("roleWarn").style.display = (order.length && noRole >= rows.length) ? "" : "none";
+    if ($("roleWarn")) $("roleWarn").style.display = (groupMode !== "all" && order.length && noRole >= rows.length) ? "" : "none";
 
     // 日付のものさし（グラフ列の真上）
     /* ★ 期間が短いと 左端／真ん中／右端 が同じ日付になり、文字が重なって見える。
