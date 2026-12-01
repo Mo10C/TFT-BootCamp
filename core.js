@@ -2831,7 +2831,7 @@
     let raw = null;
     if (db) { const snap = await db.collection("lboard_index").doc("promote").get(); raw = snap.exists ? snap.data() : null; }
     raw = raw || {};
-    const runs = Object.values(raw.runs || {}).filter(r => r && r.at).sort((a, b) => b.at - a.at);
+    const runs = Object.values(raw.runs || {}).filter(r => r && r.at && !r.manual).sort((a, b) => b.at - a.at);
     return { imageMode: ["both", "bot", "text"].indexOf(raw.imageMode) >= 0 ? raw.imageMode : "bot",
       imgRequestAt: raw.imgRequestAt || 0, imgHandledAt: raw.imgHandledAt || 0, imgLastResult: String(raw.imgLastResult || ""),
       last: runs[0] || null };
@@ -2847,6 +2847,41 @@
     const db = openDb();
     if (!db) throw new Error("Firebase に接続していないため使えません");
     await db.collection("lboard_index").doc("promote").set({ imgRequestAt: Date.now(), imgRequestDummy: !!dummy }, { merge: true });
+  }
+
+  /* ランクアップの手動通知（管理コンソール →「自動投稿」→「🎊 ランクアップを手動で通知」）
+     lboard_index/promote の runs.<m時刻> に manual:true で入れる。Bot（promote-poster.js）が at の時刻になったら「文字＋画像」で投稿する
+     rows = [{ id, name, from, to, division, lp }]、at = 投稿する時刻（ミリ秒）、test = 実験チャンネルへ */
+  async function schedulePromote(rows, at, test) {
+    if (!isAdmin()) throw new Error("この操作は管理者のみです");
+    const db = openDb();
+    if (!db) throw new Error("Firebase に接続していないため使えません");
+    rows = (rows || []).filter(r => r && r.to && r.name);
+    if (!rows.length) throw new Error("通知する人とランクを入れてください");
+    const s = Session.get(), now = Date.now();
+    at = Math.max(now, at || now);
+    const key = "m" + now;
+    const run = { at, day: dayKey(at), manual: true, test: !!test, createdAt: now,
+      by: s && s.discord ? "u_" + s.discord.id : "", byName: (s && s.discord && s.discord.name) || "",
+      rows: rows.map(r => ({ id: String(r.id || ""), name: String(r.name), from: String(r.from || ""), to: String(r.to),
+        division: String(r.division || ""), lp: r.lp | 0 })) };
+    await db.collection("lboard_index").doc("promote").set({ runs: { [key]: run } }, { merge: true });
+    return Object.assign({ key }, run);
+  }
+  // 予約を取り消す（まだ投稿していないものだけ）
+  async function cancelPromote(key) {
+    if (!isAdmin()) throw new Error("この操作は管理者のみです");
+    const db = openDb();
+    if (!db) throw new Error("Firebase に接続していないため使えません");
+    await db.collection("lboard_index").doc("promote").set({ runs: { [key]: { canceled: true, botAt: -1 } } }, { merge: true });
+  }
+  // 手動通知の一覧（新しい順）
+  async function loadPromoteManual() {
+    const db = openDb();
+    if (!db) return [];
+    const snap = await db.collection("lboard_index").doc("promote").get();
+    const runs = (snap.exists && snap.data().runs) || {};
+    return Object.entries(runs).filter(([, r]) => r && r.manual).map(([key, r]) => Object.assign({ key }, r)).sort((a, b) => b.at - a.at);
   }
 
   /* 結果の画像を、Bot（chc-vc-bot）に今すぐ投稿してもらう（テスト・出し直し用） */
@@ -6086,7 +6121,7 @@
     snapshotStandings, snapshotRound, snapshotDone,
     MSG_KEYS, MSG_META, defaultMessages, normMessages, loadMessages, saveMessages,
     loadRising, saveRising, requestRisingPost, loadAutoPost, saveAutoPost, AUTOPOST_META, requestSnapshotImage, deleteSnapshotResults,
-    loadPromoteImg, savePromoteImgMode, requestPromoteImage, loadBotCfg, saveBotCfg,
+    loadPromoteImg, savePromoteImgMode, requestPromoteImage, schedulePromote, cancelPromote, loadPromoteManual, loadBotCfg, saveBotCfg,
     LOL_ROLES, loadLol, saveLolPlayer, deleteLolPlayer, VALO_ROLES, loadValo, saveValoPlayer, deleteValoPlayer,
     fillTemplate, buildMessage, sampleMessageVars, MSG_CHANNELS, channelName,
     isPresent, presentList, presentUnits,

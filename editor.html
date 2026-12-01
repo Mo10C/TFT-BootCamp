@@ -1185,6 +1185,25 @@ body.ad-on{overflow:hidden}
       </div>
       <div class="hint" id="puStat" style="margin-top:8px;font-weight:700">—</div>
     </div>
+
+    <div class="card">
+      <h2>🎊 ランクアップを手動で通知</h2>
+      <div class="lead">好きな人・好きなランクで、ランクアップのお祝い（文字＋画像）を投稿します。時刻を決めて予約もできます。<br>
+        投稿するのは常駐Bot（chc-vc-bot）で、1分ごとに見ています。文面は「投稿の文面」の「ランクアップのお祝い」と同じです。<br>
+        ・自動投稿のオン・オフや一時停止に関係なく出ます　・画像の出し方の設定に関係なく「文字＋画像」で出ます</div>
+      <div id="mpRows"></div>
+      <div class="row"><button class="mini" id="mpAdd" type="button">＋ 人を足す</button>
+        <span class="hint">何人入れても、まとめて1回のお知らせになります（1人1枚の画像）</span></div>
+      <div class="row" style="margin-top:6px"><label>タイミング</label>
+        <label class="chk"><input type="radio" name="mpWhen" value="now" checked> 今すぐ（1分以内）</label>
+        <label class="chk"><input type="radio" name="mpWhen" value="at"> 日時を決める</label>
+        <input type="datetime-local" id="mpAt" step="60"></div>
+      <div class="row"><label>投稿先</label>
+        <select id="mpCh"><option value="main">本番（連絡事項）</option><option value="test">実験チャンネル（ためし）</option></select></div>
+      <div class="row"><button class="mini grad" id="mpGo" type="button">🎊 通知する</button></div>
+      <div class="hint" style="margin:10px 0 4px;font-weight:900">予約と、これまでの手動通知</div>
+      <div id="mpList" class="hint">—</div>
+    </div>
   </div>
 
   <!-- ================= LPの集計 ================= -->
@@ -4100,6 +4119,105 @@ body.ad-on{overflow:hidden}
       if (!confirm("最新のランクアップを、実験チャンネルに投稿します。よろしいですか？")) return;
       try { await C.requestPromoteImage(); toast("Botに頼みました。1分以内に投稿されます"); setTimeout(loadPromoteCard, 70000); } catch(e){ toast(e.message); }
     };
+  }
+
+  /* ---- 🎊 ランクアップを手動で通知 ---- */
+  const MP_TIERS = ["IRON","BRONZE","SILVER","GOLD","PLATINUM","EMERALD","DIAMOND","MASTER","GRANDMASTER","CHALLENGER"];
+  const MP_JP = { IRON:"アイアン", BRONZE:"ブロンズ", SILVER:"シルバー", GOLD:"ゴールド", PLATINUM:"プラチナ", EMERALD:"エメラルド", DIAMOND:"ダイヤモンド",
+    MASTER:"マスター", GRANDMASTER:"グランドマスター", CHALLENGER:"チャレンジャー" };
+  const MP_APEX = /^(MASTER|GRANDMASTER|CHALLENGER)$/;
+  const mpEsc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const mpTierOpts = (cur, withNone) => (withNone ? '<option value="">（なし）</option>' : "") + MP_TIERS.map(t => '<option value="' + t + '"' + (t === cur ? " selected" : "") + ">" + MP_JP[t] + "</option>").join("");
+  function mpMembers(){
+    const m = (lpData && lpData.members) || {};
+    return Object.entries(m).map(([id, x]) => ({ id, name: x.name || id, tier: x.tier || "", division: x.division || "", lp: x.lp | 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  }
+  function mpRowHtml(){
+    const ms = mpMembers();
+    return '<div class="row mpRow" style="gap:6px;flex-wrap:wrap;border:1px dashed var(--border);border-radius:12px;padding:8px 10px;margin:6px 0">' +
+      '<select class="mpWho" style="min-width:150px"><option value="">（人をえらぶ）</option>' + ms.map(m => '<option value="' + mpEsc(m.id) + '">' + mpEsc(m.name) + "</option>").join("") +
+        '<option value="__free">（名前を手で入れる）</option></select>' +
+      '<input type="text" class="mpName" placeholder="名前" style="width:120px;display:none">' +
+      '<select class="mpFrom" title="前のランク">' + mpTierOpts("", true) + "</select>" +
+      '<span class="hint" style="margin:0">→</span>' +
+      '<select class="mpTo" title="新しいランク">' + mpTierOpts("GOLD") + "</select>" +
+      '<select class="mpDiv" title="ディビジョン"><option>IV</option><option>III</option><option>II</option><option>I</option></select>' +
+      '<input type="number" class="mpLp" min="0" max="2000" value="0" style="width:72px" title="LP"><span class="hint" style="margin:0">LP</span>' +
+      '<button class="mini mpDel" type="button" title="この人を外す">✕</button></div>';
+  }
+  function mpBindRow(row){
+    const who = row.querySelector(".mpWho"), to = row.querySelector(".mpTo"), div = row.querySelector(".mpDiv");
+    const syncDiv = () => { div.style.display = MP_APEX.test(to.value) ? "none" : ""; };
+    who.onchange = () => {
+      row.querySelector(".mpName").style.display = who.value === "__free" ? "" : "none";
+      const m = mpMembers().find(x => x.id === who.value);
+      if (m && m.tier){   // いまのランクを入れておく（前のランクは1つ下のティア）
+        to.value = m.tier; div.value = m.division || "IV"; row.querySelector(".mpLp").value = m.lp | 0;
+        const i = MP_TIERS.indexOf(m.tier); row.querySelector(".mpFrom").value = i > 0 ? MP_TIERS[i - 1] : "";
+      }
+      syncDiv();
+    };
+    to.onchange = syncDiv;
+    row.querySelector(".mpDel").onclick = () => { if (document.querySelectorAll("#mpRows .mpRow").length > 1) row.remove(); };
+    syncDiv();
+  }
+  function mpAddRow(){
+    const box = $("mpRows"); if (!box) return;
+    box.insertAdjacentHTML("beforeend", mpRowHtml());
+    mpBindRow(box.lastElementChild);
+  }
+  async function mpLoadList(){
+    const el = $("mpList"); if (!el || !C.loadPromoteManual) return;
+    let list = [];
+    try { list = await C.loadPromoteManual(); } catch(e){ el.textContent = "読み込めませんでした：" + e.message; return; }
+    const fmt = t => new Date(t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const now = Date.now();
+    el.innerHTML = list.length ? list.slice(0, 12).map(r => {
+      const who = (r.rows || []).map(x => mpEsc(x.name) + "（" + (x.from ? (MP_JP[x.from] || x.from) + "→" : "") + (MP_JP[x.to] || x.to) + "）").join("、");
+      const st = r.canceled ? "🚫 取り消し" : r.botAt > 0 ? "✅ 投稿済み" : r.at > now ? "⏰ 予約" : "⏳ 投稿待ち";
+      return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px dashed var(--border)">' +
+        "<b>" + st + "</b><span>" + fmt(r.at) + "</span><span>" + who + "</span>" + (r.test ? '<span class="pill">実験チャンネル</span>' : "") +
+        (r.result ? '<span class="hint" style="margin:0">' + mpEsc(r.result) + "</span>" : "") +
+        (!r.canceled && !(r.botAt > 0) ? '<button class="mini mpCancel" type="button" data-key="' + mpEsc(r.key) + '">取り消す</button>' : "") + "</div>";
+    }).join("") : "まだありません";
+    el.querySelectorAll(".mpCancel").forEach(b => b.onclick = async () => {
+      if (!confirm("この通知を取り消しますか？")) return;
+      try { await C.cancelPromote(b.dataset.key); toast("取り消しました"); mpLoadList(); } catch(e){ toast(e.message); }
+    });
+  }
+  if ($("mpAdd")){
+    $("mpAdd").onclick = mpAddRow;
+    $("mpAt").onfocus = () => { document.querySelector('input[name="mpWhen"][value="at"]').checked = true; };
+    $("mpGo").onclick = async () => {
+      const rows = [...document.querySelectorAll("#mpRows .mpRow")].map(row => {
+        const who = row.querySelector(".mpWho").value, m = mpMembers().find(x => x.id === who);
+        const to = row.querySelector(".mpTo").value;
+        return { id: m ? m.id : "", name: m ? m.name : row.querySelector(".mpName").value.trim(), from: row.querySelector(".mpFrom").value, to,
+          division: MP_APEX.test(to) ? "" : row.querySelector(".mpDiv").value, lp: +row.querySelector(".mpLp").value || 0 };
+      }).filter(r => r.name);
+      if (!rows.length){ toast("通知する人をえらんでください"); return; }
+      const when = (document.querySelector('input[name="mpWhen"]:checked') || {}).value;
+      let at = Date.now();
+      if (when === "at"){
+        const v = $("mpAt").value;
+        if (!v){ toast("日時を入れてください"); return; }
+        at = new Date(v).getTime();
+        if (!(at > Date.now() - 60000)){ toast("過去の日時は選べません"); return; }
+      }
+      const test = $("mpCh").value === "test";
+      const fmt = new Date(at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      if (!confirm((when === "at" ? fmt + " に" : "今すぐ") + "、" + (test ? "実験チャンネル" : "本番（連絡事項）") + "へランクアップのお祝いを投稿します。\n\n" +
+        rows.map(r => "・" + r.name + "：" + (r.from ? (MP_JP[r.from] || r.from) + " → " : "") + (MP_JP[r.to] || r.to) + (r.division ? " " + r.division : "") + " " + r.lp + "LP").join("\n") + "\n\nよろしいですか？")) return;
+      try {
+        await C.schedulePromote(rows, at, test);
+        toast(when === "at" ? "予約しました（" + fmt + "）" : "Botに頼みました（1分以内に出ます）");
+        $("mpRows").innerHTML = ""; mpAddRow(); mpLoadList();
+      } catch(e){ toast(e.message); }
+    };
+    const mpTab = document.querySelector('[data-panel="p-auto"]');
+    if (mpTab) mpTab.addEventListener("click", () => { if (!document.querySelector("#mpRows .mpRow")) mpAddRow(); mpLoadList(); });
+    setTimeout(() => { if (!document.querySelector("#mpRows .mpRow")) mpAddRow(); if (document.querySelector("#p-auto.on")) mpLoadList(); }, 2500);
   }
 
   /* ---- 実験チャンネル ---- */
