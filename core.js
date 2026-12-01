@@ -28,6 +28,37 @@
   "use strict";
 
   const CFG = window.MCC_LB_CONFIG || {};
+
+  /* ★ ランクのシーズン（Set19〜）
+     管理画面で「新しいシーズンを始める」と、lboard_index/lp に season / seasonStart が入る。
+     その日の 23:40（集計 23:45 の直前）より前に取ったランクは前のシーズンのものなので、表示では「ランクなし」にする。
+     切りかえの時刻は localStorage にも覚えておく（ページを開いてすぐ描くところでも使えるように） */
+  const SEASON_CUT_LS = "mcc-lp-season-cut";
+  let seasonCut = 0;
+  try { seasonCut = Number(localStorage.getItem(SEASON_CUT_LS)) || 0; } catch (e) { }
+  function noteSeason(raw) {
+    const c = (raw && raw.season && /^\d{4}-\d{2}-\d{2}$/.test(raw.seasonStart || "")) ? Date.parse(raw.seasonStart + "T23:40:00+09:00") : 0;
+    if (c === seasonCut) return;
+    seasonCut = c;
+    try { localStorage.setItem(SEASON_CUT_LS, String(c)); } catch (e) { }
+    try { window.dispatchEvent(new CustomEvent("lb-season-cut", { detail: c })); } catch (e) { }
+  }
+  const inSeason = at => !seasonCut || (at || 0) >= seasonCut;
+  // 表示用：前のシーズンに取ったランクなら null（＝ランクなし）
+  const seasonRank = (rank, at) => (rank && rank.tier && inSeason(at)) ? rank : null;
+  // シーズンの切りかえ時刻を読み直す（HOMEなど、LPを読まないページ用。5分に1回まで）
+  async function refreshSeasonCut(force) {
+    const flag = "mcc-lp-season-chk";
+    try { if (!force && Date.now() - Number(localStorage.getItem(flag) || 0) < 5 * 60 * 1000) return seasonCut; } catch (e) { }
+    try {
+      const db = openDb();
+      if (!db) return seasonCut;
+      const s = await db.collection("lboard_index").doc("lp").get();
+      noteSeason(s.exists ? s.data() : null);
+      try { localStorage.setItem(flag, String(Date.now())); } catch (e) { }
+    } catch (e) { }
+    return seasonCut;
+  }
   const SEATS_PER_TABLE = 8;
   /* ★ ダブルアップ（2人1組）。1卓は 2人×4チーム。
      卓の「席」には、ソロなら選手ID、ダブルアップならチームIDが入ります。
@@ -1220,6 +1251,7 @@
         { id: "schedule", icon: "🗓", img: "assets/tile-schedule.png", name: "予定表",       desc: "校内イベント・対抗戦の日程をカレンダーで確認。", url: "schedule.html", tint: "leaf", enabled: true, soon: false, roleIds: [] },
         { id: "members",  icon: "👥", img: "assets/tile-members.png",  name: "メンバー紹介", desc: "校のメンバーのプロフィールとロール。",           url: "members.html",  tint: "leaf", enabled: true, soon: true,  roleIds: [] },
         { id: "lp",       icon: "📈", img: "assets/tile-lp.png",       name: "LPランキング", desc: "メンバーのランクとLPを一覧で比較。",             url: "lp.html",       tint: "leaf", enabled: true, soon: false, roleIds: [] },
+        { id: "review",   icon: "📝", img: "assets/tile-review.png",   name: "TFT振り返り",  desc: "自分の試合の統計と、みんなの統計。",             url: "review.html",   tint: "leaf", enabled: true, soon: false, roleIds: [] },
         { id: "boards",   icon: "🏆", img: "assets/tile-boards.png",   name: "大会",         desc: "リーダーボード。組卓・順位入力・全体順位。",     url: "boards.html",   tint: "leaf", enabled: true, soon: false, roleIds: [] },
 
         { id: "toolbox", icon: "🧰", img: "none", name: "ツール", desc: "練習やメモに使う道具をまとめてあります。",
@@ -1252,7 +1284,8 @@
     boards: "assets/tile-boards.png",
     schedule: "assets/tile-schedule.png",
     members: "assets/tile-members.png",
-    lp: "assets/tile-lp.png"
+    lp: "assets/tile-lp.png",
+    review: "assets/tile-review.png"
   };
 
   /* ★ ここで既定値を上書きしないこと。
@@ -1324,9 +1357,12 @@
   /* 保存済みのHOMEに「1回だけ」足すもの。保存すると addsVersion が書き込まれ、
      そのあと管理コンソールで消しても復活しない。
      ★ 新しく足したいものができたら、HOME_ADDS に追加して版を1つ上げる。 */
-  const HOME_ADDS_VERSION = 1;
+  const HOME_ADDS_VERSION = 2;
+  const REVIEW_TILE = { id: "review", icon: "📝", img: "assets/tile-review.png", name: "TFT振り返り", desc: "自分の試合の統計と、みんなの統計。", url: "review.html", tint: "leaf", enabled: true, soon: false, roleIds: [] };
   const HOME_ADDS = [
-    { v: 1, tile: "playground", child: { id: "nazo", icon: "🧩", name: "謎解き", desc: "4人1チームで挑む謎解き。", url: "nazo.html", external: false, roleIds: [] } }
+    { v: 1, tile: "playground", child: { id: "nazo", icon: "🧩", name: "謎解き", desc: "4人1チームで挑む謎解き。", url: "nazo.html", external: false, roleIds: [] } },
+    // タイルを足す：after のタイルの右に入れる（LPランキングの右。大会は下の段にずれる）
+    { v: 2, after: "lp", newTile: REVIEW_TILE }
   ];
 
   function normHomeConfig(h) {
@@ -1338,6 +1374,12 @@
     const addsV = (hasTiles && !oldLayout) ? (Number(h.addsVersion) || 0) : HOME_ADDS_VERSION;
     HOME_ADDS.forEach(a => {
       if (a.v <= addsV) return;
+      if (a.newTile) {
+        if (tiles.some(x => x.id === a.newTile.id || x.url === a.newTile.url)) return;
+        const i = tiles.findIndex(x => x.id === a.after);
+        tiles.splice(i >= 0 ? i + 1 : tiles.length, 0, normTile(a.newTile, tiles.length));
+        return;
+      }
       const t = tiles.find(x => x.id === a.tile);
       if (!t) return;
       const kids = t.children || [];
@@ -1610,7 +1652,7 @@
       const db = openDb();
       if (db) {
         const snap = await db.collection("lboard_index").doc(LP_DOC).get();
-        if (snap.exists){ const d = normLp(snap.data()); lpCollectFrom = d.collectFrom; lpSeasonOn = !!d.season; return d; }
+        if (snap.exists){ const raw = snap.data(); noteSeason(raw); const d = normLp(raw); lpCollectFrom = d.collectFrom; lpSeasonOn = !!d.season; return d; }
       } else {
         const raw = localStorage.getItem(LP_LS_KEY);
         if (raw){ const d = normLp(JSON.parse(raw)); lpCollectFrom = d.collectFrom; return d; }
@@ -2935,6 +2977,7 @@
           const [ls, ms] = await Promise.all([
             db.collection("lboard_index").doc(LP_DOC).get().catch(() => null),
             db.collection("lboard_index").doc(MEMBERS_DOC).get().catch(() => null)]);
+          if (ls && ls.exists) noteSeason(ls.data());
           lpm = (ls && ls.exists && ls.data().members) || {};
           mem = (ms && ms.exists && ms.data().members) || {};
         } else {
@@ -2945,6 +2988,7 @@
       const out = {};
       const put = (id, r, at) => {
         if (!id || !r || !r.tier || !at) return;
+        if (!inSeason(at)) return;   // 前のシーズンのランクは使わない
         if (out[id] && out[id].at >= at) return;
         out[id] = { rank: { tier: String(r.tier), division: String(r.division || ""), lp: r.lp | 0 }, at };
       };
@@ -2965,7 +3009,8 @@
     });
     return list;
   }
-  const latestRankOf = (id, fallback) => (latestRanks && latestRanks[id] ? latestRanks[id].rank : (fallback || null));
+  // シーズン制のときは、今シーズンに取ったランクが無ければ「ランクなし」（fallback＝古いランクは使わない）
+  const latestRankOf = (id, fallback) => (latestRanks && latestRanks[id] ? latestRanks[id].rank : (seasonCut ? null : (fallback || null)));
 
   /* 毎日の自動集計（Worker・23:45。先生スナップショットと同じタイミング）で更新された自分のランクを、
      ログイン中のセッションにも反映する。HOMEのプロフィール帯などはセッションのランクを表示している。
@@ -2988,11 +3033,12 @@
         db.collection("lboard_index").doc(LP_DOC).get().catch(() => null)]);
       mm = ms && ms.exists ? ((ms.data().members || {})[id] || null) : null;
       lm = ls && ls.exists ? ((ls.data().members || {})[id] || null) : null;
+      if (ls && ls.exists) noteSeason(ls.data());
     } catch (e) { return false; }
     try { localStorage.setItem(flag, String(Date.now())); } catch (e) { }   // 読めたときだけ間隔をあける
     const cands = [];
-    if (mm && mm.rank && mm.rank.tier && mm.rankAt) cands.push({ at: mm.rankAt, r: mm.rank });
-    if (lm && lm.tier && lm.rankAt) cands.push({ at: lm.rankAt, r: { tier: lm.tier, division: lm.division, lp: lm.lp } });
+    if (mm && mm.rank && mm.rank.tier && mm.rankAt && inSeason(mm.rankAt)) cands.push({ at: mm.rankAt, r: mm.rank });
+    if (lm && lm.tier && lm.rankAt && inSeason(lm.rankAt)) cands.push({ at: lm.rankAt, r: { tier: lm.tier, division: lm.division, lp: lm.lp } });
     if (!cands.length) return false;
     const best = cands.sort((a, b) => b.at - a.at)[0];
     const mine = session.riot.rankAt || session.loggedInAt || 0;
@@ -5643,6 +5689,265 @@
   /* 一覧表示用（管理画面のプレビューなど） */
   function rankTiers() { return Object.keys(TIER_ART); }
 
+  /* =============================================================
+     TFT振り返り（review.html）の試合の形・集計
+     ★ Bot（chc-vc-bot/rising-poster.js の「TFT振り返り」）にも同じ部品があるので、形を変えるときは両方そろえる
+  
+     Firestore（すべて lboard_index の中）
+       review_<uid>   … 1人ぶんの試合 { uid, name, riotId, puuid, at, lastTs, m: { <試合ID>: "<JSON>" } }
+                        試合は JSON 文字列で入れる（Firestore は「配列の中の配列」を保存できないため）
+       review_s<セット> … みんなの統計用の集計 { users: { <uid>: "<JSON: { <キュー>: 集計 }>" }, at }
+       review_idx     … 名簿 { users: { <uid>: { name, riotId, n, at, lastTs } }, sets: { "19": true }, at }
+       review_dict    … 日本語名とアイコン { d: "<JSON: { <id>: [名前, アイコンのパス, コスト] }>", at }
+       review_cfg     … 取り込みの状態 { requestAt, handledAt, lastAt, lastResult }
+     ============================================================= */
+  const ReviewCore = (function () {
+
+  const MAX_KEEP = 400;             // 1人ぶん、いちばん新しい試合からこの数だけ残す（1ドキュメント1MBまでのため）
+  const CD = "https://raw.communitydragon.org/latest/";
+  const QG = { rank: "ランク", normal: "ノーマル", hyper: "ハイパーロール", du: "ダブルアップ", other: "その他" };
+  const KINDS = ["comp", "aug", "trait", "unit", "item"];
+
+  const docOf = uid => "review_" + uid;
+  const sumDoc = set => "review_s" + set;
+
+  function qg(m) {
+    const q = +m.q, t = m.type || "";
+    if (q === 1100) return "rank";
+    if (q === 1130 || t === "turbo") return "hyper";
+    if (q === 1150 || q === 1160 || t === "pairs") return "du";
+    if (q === 1090) return "normal";
+    return "other";
+  }
+  const shortVer = v => { const x = String(v || "").match(/(\d+\.\d+)/); return x ? x[1] : ""; };
+  // 主特性：銀以上で発動している特性のうち、段階がいちばん高いもの
+  function mainTrait(p) {
+    const t = (p.tr || []).filter(t => t[2] > 0 && t[4] > 1).sort((a, b) => b[2] - a[2] || b[1] - a[1] || b[3] - a[3])[0];
+    return t ? t[0] : "";
+  }
+
+  /* Riot の試合データ → 保存用の小さな形
+     me  … 本人の詳しいデータ（順位・レベル・ダメージ・オーグメント・特性・盤面）
+     lob … ほかの7人は名前・順位・レベル・主特性だけ（容量を抑えるため） */
+  function compact(raw, puuid) {
+    const info = (raw && raw.info) || {}, parts = info.participants || [];
+    const mine = parts.find(p => p.puuid === puuid);
+    if (!mine) return null;
+    const tr = p => (p.traits || []).filter(t => t.style > 0).map(t => [t.name, t.num_units, t.style, t.tier_current, t.tier_total]);
+    const name = p => p.riotIdGameName ? p.riotIdGameName + "#" + (p.riotIdTagline || "") : "プレイヤー";
+    return {
+      id: raw.metadata && raw.metadata.match_id,
+      ts: info.game_datetime || 0, len: Math.round(info.game_length || 0),
+      ver: shortVer(info.game_version), set: info.tft_set_number, q: info.queue_id != null ? info.queue_id : info.queueId, type: info.tft_game_type || "",
+      me: {
+        n: name(mine), pl: mine.placement, lv: mine.level, lr: mine.last_round, dmg: mine.total_damage_to_players || 0,
+        gold: mine.gold_left || 0, elim: mine.players_eliminated || 0, te: Math.round(mine.time_eliminated || 0),
+        aug: (mine.augments || []).filter(x => typeof x === "string"),
+        tr: tr(mine),
+        un: (mine.units || []).map(u => [u.character_id, u.tier || 1, u.rarity || 0, (u.itemNames || []).filter(x => typeof x === "string")])
+      },
+      lob: parts.filter(p => p !== mine).map(p => ({ n: name(p), pl: p.placement, lv: p.level, mt: mainTrait({ tr: tr(p) }) }))
+        .sort((a, b) => a.pl - b.pl)
+    };
+  }
+
+  // 保存してある JSON 文字列の試合をまとめて読む（新しい順）
+  function parseMatches(mMap) {
+    const out = [];
+    Object.entries(mMap || {}).forEach(([id, s]) => {
+      try { const m = typeof s === "string" ? JSON.parse(s) : s; if (m && m.me) { m.id = m.id || id; out.push(m); } } catch (e) { }
+    });
+    return out.sort((a, b) => b.ts - a.ts);
+  }
+  // 残す試合（新しいほうから MAX_KEEP 件）
+  function keepIds(list) { return list.slice().sort((a, b) => b.ts - a.ts).slice(0, MAX_KEEP).map(m => m.id); }
+
+  // 集計のキー（構成・オーグメント・特性・ユニット・アイテム）
+  function keysOf(p, k) {
+    switch (k) {
+      case "comp": { const t = mainTrait(p); return t ? [t] : []; }
+      case "aug": return Array.from(new Set(p.aug || []));
+      case "trait": return Array.from(new Set((p.tr || []).filter(t => t[2] >= 2).map(t => t[0])));
+      case "unit": return Array.from(new Set((p.un || []).map(u => u[0])));
+      case "item": return Array.from(new Set((p.un || []).reduce((a, u) => a.concat(u[3] || []), [])));
+    }
+    return [];
+  }
+
+  /* みんなの統計用の集計（1人ぶん）
+     { <セット>: { <キュー>: { n, sum, t4, w, dmg, lv, comp:{id:[回数,順位の合計,TOP4,1位]}, aug:{}, trait:{}, unit:{}, item:{} } } } */
+  function aggregate(list) {
+    const out = {};
+    list.forEach(m => {
+      if (m.set == null || !m.me) return;
+      const s = String(m.set), g = qg(m), p = m.me, pl = p.pl | 0;
+      const S = out[s] = out[s] || {};
+      const A = S[g] = S[g] || { n: 0, sum: 0, t4: 0, w: 0, dmg: 0, lv: 0, comp: {}, aug: {}, trait: {}, unit: {}, item: {} };
+      A.n++; A.sum += pl; if (pl <= 4) A.t4++; if (pl === 1) A.w++; A.dmg += p.dmg || 0; A.lv += p.lv || 0;
+      KINDS.forEach(k => keysOf(p, k).forEach(key => {
+        const r = A[k][key] = A[k][key] || [0, 0, 0, 0];
+        r[0]++; r[1] += pl; if (pl <= 4) r[2]++; if (pl === 1) r[3]++;
+      }));
+    });
+    return out;
+  }
+  // 名前とアイコンが要る id（集計のキー＋ほかの人の主特性）
+  function idsOf(list) {
+    const s = new Set();
+    list.forEach(m => {
+      const p = m.me || {};
+      KINDS.forEach(k => keysOf(p, k).forEach(x => s.add(x)));
+      (p.tr || []).forEach(t => s.add(t[0]));
+      (m.lob || []).forEach(o => { if (o.mt) s.add(o.mt); });
+    });
+    return s;
+  }
+
+  /* CommunityDragon の日本語データ（ja_jp.json）から、ids の名前・アイコン・コストを取り出す
+     ids を省略すると全部。アイコンは "game/" より後ろのパスだけ（容量を抑えるため） */
+  function dictFrom(j, ids) {
+    const d = {};
+    const want = id => !ids || ids.has(id);
+    const icon = p => p ? String(p).toLowerCase().replace(/\.(tex|dds)$/, ".png") : "";
+    const put = (id, name, ic, cost) => {
+      if (!id || !name || !want(id)) return;
+      const old = d[id];
+      if (old && old[1] && !ic) return;
+      d[id] = [String(name), icon(ic), cost || 0];
+    };
+    (j.items || []).forEach(it => put(it.apiName, it.name, it.icon));
+    const sets = [];
+    if (j.sets) Object.values(j.sets).forEach(s => sets.push(s));
+    if (Array.isArray(j.setData)) j.setData.forEach(s => sets.push(s));
+    sets.forEach(s => {
+      (s.champions || []).forEach(c => put(c.apiName, c.name, c.squareIcon || c.tileIcon || c.icon, c.cost));
+      (s.traits || []).forEach(t => put(t.apiName, t.name, t.icon));
+    });
+    return d;
+  }
+  const iconUrl = p => p ? (/^https?:/.test(p) ? p : CD + "game/" + p) : "";
+
+  return { MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl };
+  })();
+  window.ReviewCore = ReviewCore;
+
+  /* ---- TFT振り返り：Firestore の読み書きと、自分の試合の取り込み ---- */
+  const RC = () => ReviewCore;
+  async function rvGet(doc) {
+    const db = openDb();
+    if (!db) return null;
+    const snap = await db.collection("lboard_index").doc(doc).get();
+    return snap.exists ? snap.data() : null;
+  }
+  // 1人ぶんの試合（新しい順）
+  async function loadReviewUser(uid) {
+    const d = await rvGet(RC().docOf(uid));
+    return { uid, name: (d && d.name) || "", riotId: (d && d.riotId) || "", at: (d && d.at) || 0, lastTs: (d && d.lastTs) || 0,
+      matches: RC().parseMatches(d && d.m) };
+  }
+  async function loadReviewIdx() {
+    const d = (await rvGet("review_idx")) || {};
+    return { users: d.users || {}, sets: Object.keys(d.sets || {}).map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a), at: d.at || 0 };
+  }
+  // あるセットの、みんなの集計 { <uid>: { <キュー>: 集計 } }
+  async function loadReviewSum(set) {
+    const d = (await rvGet(RC().sumDoc(set))) || {};
+    const out = {};
+    Object.entries(d.users || {}).forEach(([uid, s]) => { try { out[uid] = JSON.parse(s); } catch (e) { } });
+    return out;
+  }
+  async function loadReviewDict() {
+    const d = await rvGet("review_dict");
+    try { return d && d.d ? JSON.parse(d.d) : {}; } catch (e) { return {}; }
+  }
+  // 日本語名を足す（だれかが日本語データを読んだら、みんなのぶんにも足しておく）
+  async function addReviewDict(add) {
+    const db = openDb();
+    if (!db || !add || !Object.keys(add).length) return;
+    const cur = await loadReviewDict();
+    let n = 0;
+    Object.entries(add).forEach(([k, v]) => { if (!cur[k] || (!cur[k][1] && v[1])) { cur[k] = v; n++; } });
+    if (n) await db.collection("lboard_index").doc("review_dict").set({ d: JSON.stringify(cur), at: Date.now() });
+    return n;
+  }
+  /* 1人ぶんの試合を保存して、みんなの集計（review_s<セット>）と名簿（review_idx）も更新する
+     add … 新しく取った試合（compact の形）。cur … いま保存してある試合 */
+  async function saveReviewUser(uid, info, cur, add) {
+    const db = openDb();
+    if (!db) throw new Error("データベースにつながっていません");
+    const R = RC();
+    const all = cur.concat(add).filter((m, i, a) => a.findIndex(x => x.id === m.id) === i);
+    const keep = new Set(R.keepIds(all));
+    const list = all.filter(m => keep.has(m.id)).sort((a, b) => b.ts - a.ts);
+    const ref = db.collection("lboard_index").doc(R.docOf(uid));
+    const base = { uid, name: info.name || "", riotId: info.riotId || "", puuid: info.puuid || "", at: Date.now(), lastTs: list.length ? list[0].ts : 0 };
+    if (list.length < all.length) {     // 古い試合を落とす → まるごと書き直す
+      const m = {}; list.forEach(x => { m[x.id] = JSON.stringify(x); });
+      await ref.set(Object.assign(base, { m }));
+    } else {
+      const m = {}; add.forEach(x => { m[x.id] = JSON.stringify(x); });
+      await ref.set(Object.assign(base, { m }), { merge: true });
+    }
+    const agg = R.aggregate(list);
+    await Promise.all(Object.keys(agg).map(set =>
+      db.collection("lboard_index").doc(R.sumDoc(set)).set({ users: { [uid]: JSON.stringify(agg[set]) }, at: Date.now() }, { merge: true })));
+    const sets = {}; Object.keys(agg).forEach(k => { sets[k] = true; });
+    await db.collection("lboard_index").doc("review_idx").set({
+      users: { [uid]: { name: base.name, riotId: base.riotId, n: list.length, at: base.at, lastTs: base.lastTs } }, sets, at: Date.now() }, { merge: true });
+    return list;
+  }
+  /* 自分の試合を Riot から取り込む（Worker の /matches・/match を使う）
+     log(文字) で進み具合を出す。戻り値は { added, list } */
+  async function importReviewSelf(session, opts) {
+    opts = opts || {};
+    const log = opts.log || (() => {});
+    if (!Session.isComplete(session)) throw new Error("ログインしてください");
+    const cfg = effCfg();
+    if (!cfg.workerUrl) throw new Error("Worker URL が未設定です");
+    const call = async (path, params) => {
+      const u = new URL(cfg.workerUrl.replace(/\/$/, "") + path);
+      Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+      u.searchParams.set("region", cfg.region || "asia");
+      for (let i = 0; ; i++) {
+        const r = await fetch(u.toString());
+        if (r.status === 429 && i < 5) { const w = Math.min(60, 10 * 2 ** i); log("混み合っているので " + w + "秒まって、もう一度…"); await new Promise(z => setTimeout(z, w * 1000)); continue; }
+        if (!r.ok) {
+          if (r.status === 401 || r.status === 403) throw new Error("Riot APIキーの期限切れの可能性があります（管理者に連絡してください）");
+          throw new Error("API " + r.status);
+        }
+        return r.json();
+      }
+    };
+    const uid = "u_" + session.discord.id, puuid = session.riot.puuid;
+    const info = { name: session.discord.name || session.riot.gameName, riotId: session.riot.gameName + "#" + session.riot.tagLine, puuid };
+    const cur = opts.cur || (await loadReviewUser(uid)).matches;
+    const have = new Set(cur.map(m => m.id));
+    log("試合のリストを読んでいます…");
+    const ids = await call("/matches", { puuid, count: opts.count || 20 });
+    if (!Array.isArray(ids)) throw new Error("試合のリストを読めませんでした");
+    const todo = ids.filter(x => !have.has(x));
+    log(ids.length + "試合のうち、新しい試合 " + todo.length + "件");
+    const add = [];
+    for (let i = 0; i < todo.length; i++) {
+      try {
+        const c = RC().compact(await call("/match", { matchId: todo[i] }), puuid);
+        if (c && c.id) { add.push(c); log("✓ " + new Date(c.ts).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) + "　" + c.me.pl + "位"); }
+      } catch (e) { log("✗ " + todo[i] + "：" + e.message); }
+      if (opts.progress) opts.progress((i + 1) / todo.length);
+      await new Promise(z => setTimeout(z, 120));
+    }
+    const list = (add.length || !cur.length) ? await saveReviewUser(uid, info, cur, add) : cur;
+    return { added: add.length, list };
+  }
+  // 管理者：全員ぶんの取り込みを Bot にお願いする（1分以内に始まる）
+  async function requestReviewAll() {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const db = openDb();
+    if (!db) throw new Error("データベースにつながっていません");
+    await db.collection("lboard_index").doc("review_cfg").set({ requestAt: Date.now() }, { merge: true });
+  }
+  async function loadReviewCfg() { return (await rvGet("review_cfg")) || {}; }
+
   /* ---- 公開 ---- */
   window.LBCore = {
     VERSION: "5.3",           // 各ページはこれを見て core.js が古くないか判定する
@@ -5662,7 +5967,7 @@
     lpAwardStats, lpAwardRank, LP_AWARD_KINDS, AWARD_SRCS, awardPeriod, loadAwardData, awardList, vcCoachSec, coachTokens, vcTeacherChannels, loadAwardShow, saveAwardShow, loadAwardPrizeImgs, saveAwardPrizeImg, awardPrizeKey, awardPrizeKeys, normAwardShow, defaultAwardShow, lpaLabel,
     lpRange, daysBetween, syncLpRoles,
     lpGroupOrder, lpGroupIndex, lpSectionLabel, saveLpGroups,
-    loadMembers, registerMember, syncMyRank, loadLatestRanks, applyLatestRanks, latestRankOf, updateGlobalMember, removeGlobalMember,
+    loadMembers, registerMember, syncMyRank, seasonRank, refreshSeasonCut, inSeason, loadLatestRanks, applyLatestRanks, latestRankOf, updateGlobalMember, removeGlobalMember,
     PROFILE_THEMES, PROFILE_PATTERNS,
     PROFILE_MAX_FREE, PROFILE_MAX_GALLERY, PROFILE_MAX_BYTES,
     PROFILE_REQUIRED, PROFILE_CATS, missingRequired, tacticsUrlFor,
@@ -5691,6 +5996,7 @@
     unitsOf, unitName, unitPlayers, unitOfPlayer,
     tableStandings, overallStandings,
     Riot, DiscordAuth, RiotConfig, Session,
+    loadReviewUser, loadReviewIdx, loadReviewSum, loadReviewDict, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
     rankLabel, rankColor, rankIcon, rankIconLabel, rankTiers,
     loadRankIcons, saveRankIcons, rankIconSet, rankIconOf, tierEmoji, normRankIcons
   };

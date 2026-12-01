@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TFT振り返り ｜ クラウドハッシュテイル校 TOOLS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#7CA455">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=5.3">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+/* TFT振り返り：学校のページ（LPランキングなど）と同じ、白いカード＋黄緑の見た目 */
+.rv{
+  --p1:#E2AE2E; --p2:#A9B4C0; --p3:#C98A50; --p4:#7CA455; --p5:#A3ADB7;
+  --good:#3F8A4E; --bad:#C8503F; --vio:#8A63C9;
+  --c1:#9AA5B1; --c2:#3FAE5E; --c3:#3B82D6; --c4:#A86BDB; --c5:#E0A126; --c6:#E2566B;
+  --track:color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.num{font-family:"Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.dim{color:var(--muted)}
+[hidden]{display:none!important}
+
+/* 大きいタブ（自分の統計／みんなの統計） */
+.rvtabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.rvtab{display:flex;align-items:center;justify-content:center;gap:10px;padding:13px 10px;border-radius:16px;cursor:pointer;
+  background:var(--surface);border:1.5px solid var(--border);box-shadow:var(--shadow-soft);color:var(--muted);
+  font:900 15px "Zen Kaku Gothic New",sans-serif;text-decoration:none;transition:transform .1s}
+.rvtab:hover{transform:translateY(-1px)}
+.rvtab .e{font-size:20px}
+.rvtab small{display:block;font-size:10.5px;font-weight:700;opacity:.85}
+.rvtab.on{background:var(--grad);color:#fff;border-color:transparent}
+
+.panel{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;box-shadow:var(--shadow-soft);
+  padding:15px 16px;margin-bottom:14px}
+.panel>h2{font-size:15px;font-weight:900;margin:0 0 10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.panel>h2 small{font-size:11px;font-weight:700;color:var(--muted)}
+.spacer{flex:1}
+
+/* チップ（LPランキングの .rbtn と同じ） */
+.bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;margin-bottom:8px;scrollbar-width:none;align-items:center}
+.bar::-webkit-scrollbar{display:none}
+.pill{flex:none;border:1.5px solid var(--border-strong);background:var(--surface);border-radius:999px;
+  padding:5px 12px;font-size:11.5px;font-weight:900;color:var(--muted);white-space:nowrap;cursor:pointer;font-family:inherit}
+.pill.on{background:var(--grad);color:#fff;border-color:transparent}
+select.sel{border:1.5px solid var(--border-strong);background:var(--surface);color:var(--ink);border-radius:999px;
+  padding:5px 10px;font-size:11.5px;font-weight:900;font-family:inherit;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:12px;cursor:pointer;
+  border:1.5px solid var(--border-strong);background:var(--surface);color:var(--ink);font:900 12.5px "Zen Kaku Gothic New",sans-serif;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn.go{background:var(--grad);color:#fff;border-color:transparent}
+.btn.sm{padding:5px 10px;font-size:11.5px;border-radius:10px}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+.hint{font-size:11.5px;color:var(--muted);margin:8px 0 0;line-height:1.7}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.empty{text-align:center;padding:34px 12px;color:var(--muted);line-height:1.9}
+.empty h3{font-size:18px;color:var(--ink);margin:0 0 6px}
+
+/* 自分の統計の上の帯（取り込みの状態） */
+.who{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.who img.av{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--border);background:var(--surface-2)}
+.who .nm{font-size:16px;font-weight:900}
+.who .sub{font-size:11px;color:var(--muted)}
+.sync{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prog{height:6px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;width:0;background:var(--grad);transition:width .2s}
+.log{margin:8px 0 0;max-height:120px;overflow:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;
+  padding:7px 10px;font:11px/1.6 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap}
+.back{font-size:12px;font-weight:900;color:var(--accent);text-decoration:none;cursor:pointer}
+
+/* 順位バッジ・アイコン */
+.plb{display:inline-flex;align-items:baseline;justify-content:center;width:28px;height:28px;border-radius:8px;flex:none;
+  font:700 16px/28px "Space Grotesk",sans-serif;color:#fff;background:var(--p5)}
+.plb small{font-size:.5em;margin-left:1px}
+.plb.p1{background:var(--p1)}.plb.p2{background:var(--p2)}.plb.p3{background:var(--p3)}.plb.p4{background:var(--p4)}
+.plb.big{width:52px;height:60px;font-size:32px;line-height:60px;border-radius:14px}
+.plb.huge{width:72px;height:84px;font-size:50px;line-height:84px;border-radius:18px}
+.ico{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;flex:none;background:var(--surface-2);
+  border:2px solid var(--border);overflow:hidden;border-radius:7px}
+.ico b{font-size:9px;font-weight:700;color:var(--muted);line-height:1;padding:1px;text-align:center}
+.ico img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ico.ai{width:26px;height:26px;border-radius:7px;background:#2B3440;border-color:#2B3440}
+.ico.ti{width:20px;height:20px;border:0;background:#2B3440;border-radius:50%}
+.ico.ti b{font-size:8px;color:#fff}
+.ico.ti img{object-fit:contain;padding:2px}
+.ico.it{width:13px;height:13px;border:1px solid var(--border-strong);border-radius:3px}
+.ico.it b{display:none}
+.c1{border-color:var(--c1)!important}.c2{border-color:var(--c2)!important}.c3{border-color:var(--c3)!important}
+.c4{border-color:var(--c4)!important}.c5{border-color:var(--c5)!important}.c6{border-color:var(--c6)!important}
+.unit{display:inline-flex;flex-direction:column;align-items:center;gap:1px;width:34px}
+.unit>.ico{width:34px;height:34px}
+.stars{font-size:9px;line-height:1;height:10px;letter-spacing:-1px}
+.s1{color:#B0794A}.s2{color:#8C9AAA}.s3{color:var(--p1)}.s4{color:#C46BD6}
+.its{display:flex;gap:1px;height:13px}
+.unit.big{width:62px}
+.unit.big>.ico{width:54px;height:54px;border-width:3px;border-radius:11px}
+.unit.big .ico.it{width:18px;height:18px}
+.unit.big .its{height:18px}
+.unit.big .stars{font-size:13px;height:14px}
+.unit .un{font-size:10.5px;line-height:1.25;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tchip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:1px 8px 1px 2px;border:1.5px solid;border-radius:99px;white-space:nowrap}
+.tchip b{font:700 12px "Space Grotesk",sans-serif}
+.st1{background:color-mix(in srgb,#B0794A 12%,var(--surface));border-color:#C99A6E}
+.st2{background:color-mix(in srgb,#8C9AAA 14%,var(--surface));border-color:#A9B4C0}
+.st3{background:color-mix(in srgb,#E2AE2E 16%,var(--surface));border-color:#E2AE2E}
+.st4{background:linear-gradient(120deg,#F2D7F6,#D6EEF6,#F6EDC9);border-color:#C46BD6;color:#3A2B4A}
+
+/* 試合の一覧 */
+.mlist{display:grid;gap:10px}
+.mcard{display:flex;gap:12px;width:100%;text-align:left;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;
+  box-shadow:var(--shadow-soft);padding:12px;align-items:flex-start;cursor:pointer;font-family:inherit;color:var(--ink)}
+.mcard:hover{border-color:var(--accent)}
+.mb{display:flex;flex-direction:column;gap:7px;flex:1;min-width:0}
+.mt{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11.5px;color:var(--muted);align-items:center}
+.qt{border:1.5px solid var(--border-strong);border-radius:99px;padding:0 7px;font-size:10.5px;font-weight:900;color:var(--ink)}
+.todo{color:#C2861A;font-weight:900}
+.ok{color:var(--good);font-weight:900}
+.augs,.trs,.units{display:flex;flex-wrap:wrap;gap:5px}
+.units{gap:6px 4px}
+.aug{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;max-width:100%;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:99px;padding:2px 9px 2px 2px}
+.aug>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:10em}
+.count{font-size:11.5px;color:var(--muted);margin:2px 0 8px}
+
+/* 試合の詳しい画面 */
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(20,30,20,.45);display:flex;justify-content:center}
+.sh-in{width:min(860px,100%);height:100%;overflow-y:auto;background:var(--bg,var(--surface-2));overscroll-behavior:contain}
+.sh-top{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;background:var(--surface);border-bottom:1px solid var(--border);
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.sh-top .sp{flex:1}
+.sh-body{padding:16px 16px calc(48px + env(safe-area-inset-bottom))}
+.hero{display:flex;gap:16px;align-items:center;margin-bottom:14px}
+.hero h2{font-size:clamp(20px,4.5vw,26px);font-weight:900;margin:0}
+.hero p{margin:4px 0 0;color:var(--muted);font-size:11.5px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(min-width:640px){.kv{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.kv div{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:7px 10px}
+.kv span{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+.kv b{font:700 19px/1.2 "Space Grotesk",sans-serif}
+.blk{margin-top:18px}
+.blk>h3{font-size:14px;font-weight:900;margin:0 0 9px;border-left:4px solid var(--accent);padding-left:8px}
+.augrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--border);font-weight:700;font-size:13px}
+.augrow .ico.ai{width:36px;height:36px}
+.board{display:flex;flex-wrap:wrap;gap:12px 8px}
+.note{background:var(--surface);border:1.5px solid var(--accent);border-radius:16px;box-shadow:var(--shadow-soft);padding:14px}
+.note h3{display:flex;align-items:center;gap:8px}
+.saved{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted)}
+.rate{display:flex;gap:4px;margin-bottom:12px;align-items:center}
+.rate button{width:40px;height:40px;font-size:22px;line-height:1;background:var(--surface-2);border:1.5px solid var(--border);border-radius:10px;color:var(--border-strong);cursor:pointer}
+.rate button.on{color:var(--p1);border-color:var(--p1)}
+.rate span{margin-left:6px;font-size:11.5px;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tg{padding:4px 10px;border:1.5px solid var(--border);background:var(--surface-2);border-radius:99px;font-size:11.5px;font-weight:900;color:var(--muted);cursor:pointer;font-family:inherit}
+.tg.on{border-color:var(--vio);color:var(--vio);background:color-mix(in srgb,var(--vio) 10%,var(--surface))}
+.newtag{display:flex;gap:6px;margin-top:8px}
+.newtag input{flex:1}
+.fld{display:block;margin-top:12px}
+.fld>span{display:block;font-weight:900;font-size:12.5px;margin-bottom:4px}
+.fld.g>span{color:var(--good)}.fld.b>span{color:var(--bad)}
+.note textarea,.note input[type=text]{width:100%;box-sizing:border-box;border:1.5px solid var(--border-strong);border-radius:10px;background:var(--surface-2);
+  color:var(--ink);padding:9px 10px;font:14px/1.6 "Zen Kaku Gothic New",sans-serif}
+.note textarea{min-height:76px;resize:vertical}
+.lob .lr{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:6px}
+.lob .lr.me{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.lob .ln{flex:1;font-weight:900;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lob .ln small{color:var(--muted);font-weight:700;margin-left:4px}
+
+/* 分析 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;box-shadow:var(--shadow-soft);padding:10px 13px}
+.kpi>span{font-size:11px;color:var(--muted);font-weight:900}
+.kpi b{display:block;font:700 clamp(24px,5vw,30px)/1.15 "Space Grotesk",sans-serif}
+.kpi i{font-style:normal;font-size:11px;color:var(--muted)}
+.up{color:var(--good)!important}.down{color:var(--bad)!important}
+.fig{position:relative;height:280px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:pointer}
+svg .gl{stroke:var(--track);stroke-width:1}
+svg .tk{fill:var(--muted);font:10.5px "Zen Kaku Gothic New",sans-serif}
+svg .t4{stroke:var(--p4);stroke-dasharray:4 4;stroke-width:1.5;opacity:.85}
+svg .t4l{fill:var(--p4);font:900 10.5px "Zen Kaku Gothic New",sans-serif}
+svg .raw{fill:none;stroke:color-mix(in srgb,var(--ink) 22%,transparent);stroke-width:1.5}
+svg .ma{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+svg .dot{stroke:var(--surface);stroke-width:2}
+svg .f1{fill:var(--p1)}svg .f2{fill:var(--p2)}svg .f3{fill:var(--p3)}svg .f4{fill:var(--p4)}svg .f5{fill:var(--p5)}
+svg .cx{stroke:var(--ink);stroke-width:1;opacity:.45}
+svg .hl{fill:none;stroke:var(--ink);stroke-width:2}
+.tip{position:absolute;top:6px;z-index:3;background:var(--surface);border:1.5px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow-soft);
+  padding:8px 10px;font-size:11.5px;width:210px;display:grid;gap:4px}
+.tip .plb{width:22px;height:22px;font-size:13px;line-height:22px;border-radius:6px;vertical-align:middle}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);margin-top:10px;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px;border-radius:3px}
+.legend .ln2{width:18px;height:3px;background:var(--ink);vertical-align:3px}
+.legend .bar{margin:0 0 0 auto;padding:0}
+.grid2{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.hr{display:grid;grid-template-columns:3em minmax(0,1fr) 5.8em;align-items:center;gap:8px;margin:6px 0;font-size:12px}
+.hb{height:18px;background:var(--track);position:relative;border-radius:6px;overflow:hidden}
+.hb i{position:absolute;left:0;top:0;bottom:0;border-radius:0 6px 6px 0;min-width:2px}
+.hv{text-align:right;white-space:nowrap}
+.hv small{color:var(--muted);margin-left:4px}
+.b1{background:var(--p1)}.b2{background:var(--p2)}.b3{background:var(--p3)}.b4{background:var(--p4)}.b5{background:var(--p5)}
+.bdr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.7fr) minmax(110px,1.1fr);gap:4px 14px;align-items:center;padding:8px 6px;
+  border-bottom:1px solid var(--border);cursor:pointer;width:100%;text-align:left;background:none;border-inline:0;border-top:0;color:var(--ink);font-family:inherit}
+button.bdr:hover{background:var(--surface-2)}
+.bdh{font-size:10.5px;color:var(--muted);font-weight:900;cursor:default;border-bottom:1.5px solid var(--border-strong)}
+.bdn{display:flex;align-items:center;gap:8px;font-weight:900;font-size:13px}
+.bdn>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:right;font-size:13px}
+.bds.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.bds small{display:none;font-size:10px;color:var(--muted)}
+.dvw{display:flex;align-items:center;gap:6px}
+.dv{flex:1;height:12px;position:relative;background:var(--track);border-radius:6px}
+.dv::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--muted)}
+.dv i{position:absolute;top:0;bottom:0}
+.dv i.g{background:var(--good);left:50%;border-radius:0 6px 6px 0}
+.dv i.b{background:var(--bad);right:50%;border-radius:6px 0 0 6px}
+.dvt{width:3.6em;text-align:right;font-size:11.5px;white-space:nowrap}
+.bdx{padding:6px 8px 12px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px}
+.uchip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--border);border-radius:99px;padding:2px 10px 2px 2px;font-size:11.5px;font-weight:900;
+  background:var(--surface);cursor:pointer;color:var(--ink);font-family:inherit}
+.uchip img{width:22px;height:22px;border-radius:50%;object-fit:cover;background:var(--surface-2)}
+.uchip small{color:var(--muted);font-weight:700}
+@media(max-width:640px){.bdr{grid-template-columns:minmax(0,1fr)}.bdh{display:none}.bds small{display:block}.bds{text-align:left}}
+
+/* みんなのランキング */
+.rk{display:grid;grid-template-columns:26px minmax(0,1.3fr) repeat(5,minmax(0,.7fr)) minmax(0,1.2fr);gap:6px 10px;align-items:center;
+  padding:8px 6px;border-bottom:1px solid var(--border);width:100%;text-align:left;background:none;border-inline:0;border-top:0;cursor:pointer;color:var(--ink);font-family:inherit}
+button.rk:hover{background:var(--surface-2)}
+.rk.me{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.rk.head{font-size:10.5px;color:var(--muted);font-weight:900;cursor:default;border-bottom:1.5px solid var(--border-strong)}
+.rk .no{font:700 13px "Space Grotesk",sans-serif;color:var(--muted);text-align:right}
+.rk .no.m1{color:var(--p1)}.rk .no.m2{color:var(--p2)}.rk .no.m3{color:var(--p3)}
+.rk .pn{display:flex;align-items:center;gap:8px;font-weight:900;font-size:13px;min-width:0}
+.rk .pn img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;background:var(--surface-2)}
+.rk .pn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .v{text-align:right;font-size:13px}
+.rk .v small{display:none;font-size:10px;color:var(--muted)}
+.rk .cm{display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;min-width:0}
+.rk .cm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meb{font-size:9.5px;font-weight:900;color:#fff;background:var(--accent);border-radius:99px;padding:1px 6px;flex:none}
+@media(max-width:720px){
+  .rk{grid-template-columns:20px minmax(0,1.7fr) repeat(3,minmax(0,.75fr));gap:6px 6px}
+  .rk .hide-s,.rk .meb{display:none}
+  .rk .pn img{width:24px;height:24px}
+  .rk .v small{display:block}
+  .rk.head{display:none}
+}
+.toast2{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;background:var(--ink);color:var(--surface);
+  border-radius:12px;padding:9px 16px;font-weight:900;font-size:12.5px;max-width:90vw}
+</style>
+</head>
+<body>
+<div class="wrap rv">
+
+  <div class="top">
+    <div class="brand">
+      <div class="brandmark"><img src="assets/tile-review.png" alt="TFT振り返り" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+      <div>
+        <h1>TFT振り返り</h1>
+        <div class="sub">クラウドハッシュテイル校 TOOLS</div>
+      </div>
+    </div>
+    <span class="badge" id="roleBadge">—</span>
+    <div class="spacer"></div>
+    <a class="iconbtn" href="home.html">🏠 HOME</a>
+    <a class="iconbtn" id="editorLink" href="editor.html" style="display:none">⚙️ 管理</a>
+    <button class="iconbtn" id="themeBtn">🌙</button>
+  </div>
+
+  <nav class="rvtabs">
+    <a class="rvtab" href="#me" data-tab="me"><span class="e">🙋</span><span>自分の統計<small>試合の記録・振り返りメモ・分析</small></span></a>
+    <a class="rvtab" href="#all" data-tab="all"><span class="e">👥</span><span>みんなの統計<small>ランキング・みんなの構成</small></span></a>
+  </nav>
+
+  <section id="v-me"><div class="panel"><div class="empty">読み込み中…</div></div></section>
+  <section id="v-all" hidden></section>
+</div>
+<div id="sheet" class="sheet rv" hidden><div class="sh-in" id="shIn"></div></div>
+<div id="toast2" class="toast2" hidden></div>
+
+<script src="config.js"></script>
+<script src="core.js?v=20261202"></script>
+<script src="home-common.js?v=20261202"></script>
+<script>
+(function(){
+'use strict';
+const C = window.LBCore, R = window.ReviewCore;
+if (!C || !C.loadReviewUser || !R){
+  document.body.innerHTML = '<div style="max-width:560px;margin:16vh auto;padding:30px;text-align:center;font-family:sans-serif;line-height:1.9">' +
+    '<b style="color:#D3860A">⚠️ core.js が古いバージョンです</b><br><br>新しいものに差し替えて、強制リロード（Ctrl/⌘ + Shift + R）してください。</div>';
+  return;
+}
+const session = C.Session.require();
+if (!session) return;
+const ctx = window.MCCHome.boot(session);
+const ME = "u_" + session.discord.id;
+const IS_ADMIN = C.isAdmin(session);
+
+/* ================= 基本 ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+const f2=v=>isFinite(v)?v.toFixed(2):'–';
+const pct=v=>isFinite(v)?Math.round(v*100)+'%':'–';
+const pad2=n=>String(n).padStart(2,'0');
+const dt=ts=>{const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
+const md=ts=>{const d=new Date(ts);return `${d.getMonth()+1}/${d.getDate()}`};
+const mmss=s=>`${Math.floor(s/60)}:${pad2(Math.round(s%60))}`;
+const tier=pl=>Math.min(Math.max(pl||8,1),5);
+function toast(msg){const t=$('#toast2');t.textContent=msg;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,2600)}
+
+const PRESET_TAGS=['テンポ','経済','レベル判断','ロール判断','アイテム','ポジショニング','ピボット','オーグメント選択','HP管理','スカウト','連勝','連敗'];
+const UI_KEYS=['lq','lnote','sq','sset','per','metric','kind','sort','minN','win','sub','aq','aset','asort','amin','akind','asort2','amin2'];
+const S={
+  view:'me', viewUid:ME, data:null, cache:{}, notes:{}, dict:{}, idx:null, sums:{}, lpm:{}, open:null,
+  ui:{lq:'all',lnote:'all',ent:null,limit:30,sq:'auto',sset:'latest',per:50,metric:'pl',kind:'comp',sort:'n',minN:2,win:5,bdAll:false,sub:'stats',
+      aq:'rank',aset:'latest',asort:'avg',amin:3,akind:'comp',asort2:'n',amin2:3,openKey:''}
+};
+
+/* ---- メモはこの端末に保存（IndexedDB → localStorage → メモリ） ---- */
+const KV=(()=>{
+  let dbp=null;const mem={};
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('chc-review',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+  async function get(k){
+    try{const db=await open();return await new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+    catch(e){try{const v=localStorage.getItem('chcrv:'+k);return v?JSON.parse(v):mem[k]}catch(_){return mem[k]}}
+  }
+  async function set(k,v){
+    mem[k]=v;
+    try{const db=await open();await new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)})}
+    catch(e){try{localStorage.setItem('chcrv:'+k,JSON.stringify(v))}catch(_){}}
+  }
+  return {get,set};
+})();
+const saveNotes=()=>KV.set('notes:'+ME,S.notes);
+const saveUi=()=>KV.set('ui',Object.fromEntries(UI_KEYS.map(k=>[k,S.ui[k]])));
+
+/* ================= 名前・アイコン ================= */
+function pretty(id){
+  return String(id||'').replace(/^TFT\d*_?/i,'').replace(/^Set\d+_/i,'').replace(/^(Augment|Item|Trait)_/i,'')
+    .replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').trim()||String(id||'?');
+}
+const nm=id=>{const e=S.dict[id];return e&&e[0]?e[0]:pretty(id)};
+function ico(id,cls){
+  const e=S.dict[id],name=e&&e[0]?e[0]:pretty(id),src=e&&e[1]?R.iconUrl(e[1]):'';
+  return `<span class="ico ${cls||''}" title="${esc(name)}"><b>${esc(name.slice(0,2))}</b>${src?`<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
+}
+
+/* ================= 試合データ ================= */
+const QG={all:'すべて',rank:'ランク',normal:'ノーマル',hyper:'ハイパーロール',du:'ダブルアップ',other:'その他'};
+const qg=R.qg;
+const qLabel=m=>{const g=qg(m);return g==='other'?'キュー'+m.q:QG[g]};
+const setLabel=s=>'Set '+s;
+const me=m=>m.me;
+const COSTR={0:1,1:2,2:3,3:4,4:4,5:5,6:5,7:5,8:6,9:6};
+const ucost=u=>{const e=S.dict[u[0]];return (e&&e[2])||COSTR[u[2]]||1};
+const stage=r=>!r?'–':r<=4?'1-'+r:(Math.floor((r-5)/7)+2)+'-'+((r-5)%7+1);
+const boardVal=p=>p.un.reduce((s,u)=>s+ucost(u)*[1,3,9,27][Math.min(4,u[1]||1)-1],0);
+const topTraits=(p,n)=>p.tr.filter(t=>t[2]>0).sort((a,b)=>b[2]-a[2]||b[1]-a[1]).slice(0,n);
+const mainTrait=p=>R.mainTrait(p)||null;
+const sortUnits=un=>un.slice().sort((a,b)=>ucost(a)-ucost(b)||a[1]-b[1]);
+const isMine=()=>S.viewUid===ME;
+const mine=()=>(S.data&&S.data.matches)||[];
+const hasNote=id=>{const n=S.notes[id];return !!(isMine()&&n&&(n.good||n.bad||n.memo||n.rating||(n.tags&&n.tags.length)))};
+
+/* ================= 指標 ================= */
+const METRICS=[
+  {k:'pl',l:'順位',g:p=>p.pl},
+  {k:'lv',l:'最終レベル',g:p=>p.lv},
+  {k:'dmg',l:'与ダメージ',g:p=>p.dmg},
+  {k:'lr',l:'生存ラウンド',g:p=>p.lr},
+  {k:'bv',l:'盤面価値',g:boardVal},
+  {k:'gold',l:'残りゴールド',g:p=>p.gold},
+  {k:'elim',l:'脱落させた数',g:p=>p.elim},
+  {k:'te',l:'生存時間(分)',g:p=>p.te/60},
+  {k:'st3',l:'★3ユニット数',g:p=>p.un.filter(u=>u[1]>=3).length},
+  {k:'items',l:'アイテム数',g:p=>p.un.reduce((s,u)=>s+u[3].length,0)},
+  {k:'tr',l:'発動特性数',g:p=>p.tr.filter(t=>t[2]>0).length}
+];
+const metric=()=>METRICS.find(x=>x.k===S.ui.metric)||METRICS[0];
+const fmtM=(M,v)=>!isFinite(v)?'–':M.k==='lr'?stage(Math.round(v)):M.k==='pl'?(Number.isInteger(v)?v+'位':v.toFixed(2)):Number.isInteger(v)?String(v):v.toFixed(1);
+
+/* ================= 構成別集計 ================= */
+const KINDS_ALL=[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム'],['lv','最終レベル'],['hour','時間帯'],['dow','曜日'],['tag','タグ'],['rate','自己評価']];
+const KINDS=()=>isMine()?KINDS_ALL:KINDS_ALL.filter(k=>k[0]!=='tag'&&k[0]!=='rate');
+const DOW='日月火水木金土';
+const ORDER={hour:['朝 6-11時','昼 12-17時','夜 18-23時','深夜 0-5時'],dow:['月曜','火曜','水曜','木曜','金曜','土曜','日曜']};
+const hourB=ts=>{const h=new Date(ts).getHours();return h<6?'深夜 0-5時':h<12?'朝 6-11時':h<18?'昼 12-17時':'夜 18-23時'};
+const iconKind=k=>['comp','aug','trait','unit','item'].includes(k);
+function keysOf(m,k){
+  const p=me(m),n=(isMine()&&S.notes[m.id])||{};
+  if(iconKind(k))return R.keysOf(p,k);
+  switch(k){
+    case 'lv':return ['Lv'+p.lv];
+    case 'hour':return [hourB(m.ts)];
+    case 'dow':return [DOW[new Date(m.ts).getDay()]+'曜'];
+    case 'tag':return (n.tags||[]).slice();
+    case 'rate':return n.rating?['★'+n.rating]:[];
+  }
+  return [];
+}
+const keyLabel=(k,key)=>iconKind(k)?nm(key):k==='tag'?'#'+key:key;
+const keyIco=(k,key)=>iconKind(k)?ico(key,k==='trait'||k==='comp'?'ti':k==='aug'?'ai':k==='item'?'':'c'+Math.min(6,ucost([key,1,0]))):'';
+function breakdown(a,k){
+  const map=new Map();
+  a.forEach(m=>{const pl=me(m).pl;keysOf(m,k).forEach(key=>{let r=map.get(key);if(!r)map.set(key,r={key,n:0,sum:0,t4:0,w:0});r.n++;r.sum+=pl;if(pl<=4)r.t4++;if(pl===1)r.w++})});
+  return [...map.values()].map(r=>Object.assign(r,{avg:r.sum/r.n}));
+}
+function natural(k,x,y){
+  if(k==='lv'||k==='rate')return parseInt(x.key.replace(/\D/g,''))-parseInt(y.key.replace(/\D/g,''));
+  return ORDER[k].indexOf(x.key)-ORDER[k].indexOf(y.key);
+}
+
+/* ================= 絞り込み ================= */
+function statSet(){
+  let a=mine();
+  const q=S.ui.sq==='auto'?(a.some(m=>qg(m)==='rank')?'rank':'all'):S.ui.sq;
+  if(q!=='all')a=a.filter(m=>qg(m)===q);
+  const sets=[...new Set(a.map(m=>m.set))].filter(s=>s!=null).sort((x,y)=>y-x);
+  let ss=S.ui.sset;if(ss!=='latest'&&ss!=='all'&&!sets.some(s=>String(s)===String(ss)))ss='latest';
+  const st=ss==='latest'?sets[0]:ss;
+  if(st!=='all'&&st!=null)a=a.filter(m=>String(m.set)===String(st));
+  if(S.ui.per)a=a.slice(0,S.ui.per);
+  return {a,q,sets,st,ss};
+}
+function listSet(){
+  let a=mine();
+  if(S.ui.lq!=='all')a=a.filter(m=>qg(m)===S.ui.lq);
+  if(isMine()){
+    if(S.ui.lnote==='todo')a=a.filter(m=>!hasNote(m.id));
+    else if(S.ui.lnote==='done')a=a.filter(m=>hasNote(m.id));
+  }
+  if(S.ui.ent)a=a.filter(m=>keysOf(m,S.ui.ent.kind).includes(S.ui.ent.key));
+  return a;
+}
+
+/* ================= 部品 ================= */
+const chips=(name,opts,cur)=>opts.map(([v,l])=>`<button class="pill ${String(v)===String(cur)?'on':''}" data-set="${name}" data-v="${esc(v)}">${esc(l)}</button>`).join('');
+function unitHTML(u,big){
+  const c=Math.min(6,ucost(u)),t=Math.min(4,u[1]||1);
+  return `<span class="unit ${big?'big':''}"><span class="stars s${t}">${'★'.repeat(t)}</span>${ico(u[0],'c'+c)}<span class="its">${u[3].map(i=>ico(i,'it')).join('')}</span>${big?`<span class="un">${esc(nm(u[0]))}</span>`:''}</span>`;
+}
+const traitChip=t=>`<span class="tchip st${Math.min(4,t[2])}">${ico(t[0],'ti')}<b>${t[1]}</b>${esc(nm(t[0]))}</span>`;
+const augChip=x=>`<span class="aug">${ico(x,'ai')}<span>${esc(nm(x))}</span></span>`;
+const avatarOf=uid=>{const m=S.lpm[uid];return (m&&m.avatar)||''};
+const nameOf=uid=>{const u=S.idx&&S.idx.users[uid];return (S.lpm[uid]&&S.lpm[uid].name)||(u&&u.name)||'—'};
+const avImg=uid=>{const a=avatarOf(uid);return a?`<img src="${esc(a)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:'<img alt="">'};
+
+/* ================= 自分の統計：上の帯 ================= */
+const IMP={busy:false,log:[],p:0};
+function headHTML(){
+  const d=S.data||{},n=mine().length;
+  if(!isMine()){
+    return `<div class="panel"><div class="who">${avImg(S.viewUid).replace('<img','<img class="av"')}
+      <div><div class="nm">${esc(nameOf(S.viewUid))} さんの統計</div><div class="sub">${esc(d.riotId||'')} ・ ${n}試合${d.at?' ・ 最終取り込み '+dt(d.at):''}</div></div>
+      <span class="spacer"></span><a class="back" href="#all">← みんなの統計にもどる</a></div>
+      <p class="hint">ほかの人の振り返りメモは見られません（メモは本人の端末だけに保存されます）。</p></div>`;
+  }
+  return `<div class="panel"><div class="who">${session.discord.avatar?`<img class="av" src="${esc(session.discord.avatar)}" alt="">`:''}
+    <div><div class="nm">${esc(session.discord.name||'あなた')}</div><div class="sub">${esc(session.riot.gameName+'#'+session.riot.tagLine)} ・ ${n}試合</div></div>
+    <span class="spacer"></span>
+    <button class="btn go sm" data-act="import" ${IMP.busy?'disabled':''}>${IMP.busy?'取り込み中…':'🔄 新しい試合を取り込む'}</button></div>
+    <div class="sync">${IMP.busy?'':d.at?'最終取り込み '+dt(d.at)+'（毎晩23:45のLP集計のあとにも自動で取り込みます）':'まだ取り込んでいません'}</div>
+    ${IMP.busy||IMP.log.length?`<div class="prog"><i style="width:${Math.round(IMP.p*100)}%"></i></div><pre class="log" id="log">${esc(IMP.log.join('\n'))}</pre>`:''}
+  </div>`;
+}
+function subTabs(){
+  return `<div class="bar">${chips('sub',[['stats','📊 分析'],['list','🗂 試合の一覧'+(isMine()?'・メモ':'')]],S.ui.sub)}</div>`;
+}
+function emptyHTML(){
+  if(!isMine())return `<div class="panel"><div class="empty"><h3>まだ試合がありません</h3>毎晩23:45のLP集計のあとに自動で取り込まれます。</div></div>`;
+  return `<div class="panel"><div class="empty"><h3>まだ試合がありません</h3>上の「🔄 新しい試合を取り込む」を押すと、直近の試合を Riot から読み込みます。<br>
+    （毎晩23:45のLP集計のあとにも、みんなのぶんを自動で取り込みます）</div></div>`;
+}
+
+/* ================= 試合の一覧 ================= */
+function cardHTML(m){
+  const p=me(m),n=S.notes[m.id]||{};
+  const flag=isMine()?(hasNote(m.id)?`<span class="ok">${n.rating?'★'.repeat(n.rating):'メモあり'}</span>`:'<span class="todo">未記入</span>'):'';
+  return `<button class="mcard" data-open="${esc(m.id)}">
+    <span class="plb big p${tier(p.pl)}">${p.pl}<small>位</small></span>
+    <span class="mb">
+      <span class="mt"><span class="num">${dt(m.ts)}</span><span class="qt">${esc(qLabel(m))}</span><span>Lv${p.lv}</span><span>${stage(p.lr)}</span>${flag}</span>
+      <span class="augs">${p.aug.map(augChip).join('')||'<span class="dim">オーグメント情報なし</span>'}</span>
+      <span class="trs">${topTraits(p,4).map(traitChip).join('')}</span>
+      <span class="units">${sortUnits(p.un).map(u=>unitHTML(u)).join('')}</span>
+    </span></button>`;
+}
+function listHTML(){
+  const all=mine();
+  const a=listSet(),shown=a.slice(0,S.ui.limit),todo=all.filter(m=>!hasNote(m.id)).length;
+  const ent=S.ui.ent?`<button class="pill on" data-act="clear-ent">${esc((KINDS_ALL.find(k=>k[0]===S.ui.ent.kind)||['',''])[1])}：${esc(keyLabel(S.ui.ent.kind,S.ui.ent.key))} ✕</button>`:'';
+  return `<div class="bar">${chips('lq',['all','rank','normal','hyper','du'].map(k=>[k,QG[k]]),S.ui.lq)}</div>
+    <div class="bar">${isMine()?chips('lnote',[['all','メモ：すべて'],['todo','未記入 '+todo],['done','記入済み']],S.ui.lnote):''}${ent}</div>
+    <p class="count">${a.length}試合${a.length?'（新しい順・タップで詳しく'+(isMine()?'・メモ':'')+'）':''}</p>
+    <div class="mlist">${shown.map(cardHTML).join('')||'<p class="dim">条件に合う試合がありません</p>'}</div>
+    ${a.length>shown.length?`<p><button class="btn wide" data-act="more">さらに表示（残り${a.length-shown.length}試合）</button></p>`:''}`;
+}
+
+/* ================= 試合の詳しい画面＋メモ ================= */
+function openMatch(id){S.sheetFromApp=true;location.hash='m-'+id}
+function closeSheet(){if(S.sheetFromApp&&history.length>1){S.sheetFromApp=false;history.back()}else location.hash=isMine()?'me':'u-'+S.viewUid}
+function renderSheet(){
+  const id=S.open,m=mine().find(x=>x.id===id);
+  if(!m){location.replace('#'+(isMine()?'me':'u-'+S.viewUid));return}
+  const p=me(m),n=S.notes[id]||{good:'',bad:'',memo:'',tags:[],rating:0};
+  let list=listSet();if(!list.some(x=>x.id===id))list=mine();
+  const i=list.findIndex(x=>x.id===id),older=list[i+1],newer=list[i-1];
+  const mt=mainTrait(p);
+  const usedTags=[...new Set([...PRESET_TAGS,...Object.values(S.notes).flatMap(x=>x.tags||[])])];
+  const kv=[['レベル',p.lv],['生存',stage(p.lr)],['与ダメージ',p.dmg],['残りG',p.gold],['脱落させた',p.elim],['盤面価値',boardVal(p)]];
+  const lobby=[Object.assign({},p,{me:1,mt:mt})].concat(m.lob||[]).sort((a,b)=>a.pl-b.pl);
+  $('#shIn').innerHTML=`
+  <div class="sh-top">
+    <button class="btn sm" data-act="close">← もどる</button><span class="sp"></span>
+    <button class="btn sm" ${older?`data-go="${esc(older.id)}"`:'disabled'}>◀ 前の試合</button>
+    <button class="btn sm" ${newer?`data-go="${esc(newer.id)}"`:'disabled'}>次の試合 ▶</button>
+  </div>
+  <div class="sh-body">
+    <div class="hero"><span class="plb huge p${tier(p.pl)}">${p.pl}<small>位</small></span>
+      <div><h2>${mt?esc(nm(mt)):'構成'}${mt?` <span class="dim" style="font-size:.6em">主特性</span>`:''}</h2>
+      <p>${dt(m.ts)} ・ ${esc(qLabel(m))} ・ ${esc(setLabel(m.set))}${m.ver?' ・ パッチ '+esc(m.ver):''} ・ 試合時間 ${mmss(m.len)}</p></div></div>
+    <div class="kv">${kv.map(([k,v])=>`<div><span>${k}</span><b class="num">${esc(v)}</b></div>`).join('')}</div>
+
+    <div class="blk"><h3>オーグメント</h3>${p.aug.map(x=>`<div class="augrow">${ico(x,'ai')}<span>${esc(nm(x))}</span></div>`).join('')||'<p class="dim">この試合のオーグメント情報はありません</p>'}</div>
+    <div class="blk"><h3>特性</h3><div class="trs">${topTraits(p,99).map(traitChip).join('')||'<span class="dim">なし</span>'}</div></div>
+    <div class="blk"><h3>最終盤面</h3><div class="board">${sortUnits(p.un).map(u=>unitHTML(u,true)).join('')}</div></div>
+
+    ${isMine()?`<div class="blk note" id="noteBox">
+      <h3>振り返り<span class="saved" id="saved">${n.at?'保存済み':'入力すると自動で保存（この端末に）'}</span></h3>
+      <div class="rate" role="group" aria-label="自己評価">${[1,2,3,4,5].map(r=>`<button data-rate="${r}" class="${r<=n.rating?'on':''}" aria-label="自己評価${r}">★</button>`).join('')}<span>自己評価（判断の質）</span></div>
+      <div class="tags" id="tagBox">${usedTags.map(t=>`<button class="tg ${(n.tags||[]).includes(t)?'on':''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}</div>
+      <div class="newtag"><input type="text" id="newTag" placeholder="タグを追加（例：2-1ロール）" maxlength="20"><button class="btn sm" data-act="addtag">追加</button></div>
+      <label class="fld g"><span>良かった点</span><textarea data-note="good" placeholder="例：3-2で連敗を切ってHPを残せた">${esc(n.good)}</textarea></label>
+      <label class="fld b"><span>反省点</span><textarea data-note="bad" placeholder="例：4-1でレベル8を急ぐべきだった">${esc(n.bad)}</textarea></label>
+      <label class="fld"><span>メモ・次に試すこと</span><textarea data-note="memo" placeholder="例：このオーグメントなら○○構成へ">${esc(n.memo)}</textarea></label>
+    </div>`:''}
+
+    <div class="blk lob"><h3>ロビー（8人）</h3>
+      ${lobby.map(q=>`<div class="lr ${q.me?'me':''}"><span class="plb p${tier(q.pl)}">${q.pl}</span>
+        <span class="ln">${esc(q.me?(S.data.riotId||q.n):q.n)}<small>Lv${q.lv}</small></span>
+        ${q.mt?`<span class="tchip st2">${ico(q.mt,'ti')}${esc(nm(q.mt))}</span>`:''}</div>`).join('')}
+    </div>
+  </div>`;
+  $('#shIn').scrollTop=0;
+}
+function noteFor(id){return S.notes[id]||(S.notes[id]={good:'',bad:'',memo:'',tags:[],rating:0,at:0})}
+let noteTimer=null;
+function touchNote(){
+  const n=S.notes[S.open];if(n)n.at=Date.now();
+  const s=$('#saved');if(s)s.textContent='保存中…';
+  clearTimeout(noteTimer);
+  noteTimer=setTimeout(async()=>{await saveNotes();const d=new Date(),s2=$('#saved');if(s2)s2.textContent=`保存しました ${pad2(d.getHours())}:${pad2(d.getMinutes())}`},400);
+}
+
+/* ================= 分析 ================= */
+let trendRO=null,trendData=null;
+function statsHTML(){
+  const {a,q,sets,st,ss}=statSet(),M=metric();
+  const setOpts=[['latest',`最新セット${sets.length?`（${setLabel(sets[0])}）`:''}`],['all','全セット'],...sets.map(s=>[s,setLabel(s)])];
+  const head=`<div class="bar">${chips('sq',['all','rank','normal','hyper','du'].map(k=>[k,QG[k]]),q)}</div>
+    <div class="bar"><select id="setSel" class="sel" aria-label="セット">${setOpts.map(([k,l])=>`<option value="${esc(k)}" ${String(k)===String(ss)?'selected':''}>${esc(l)}</option>`).join('')}</select>
+      ${chips('per',[[20,'直近20'],[50,'直近50'],[100,'直近100'],[0,'全期間']],S.ui.per)}</div>`;
+  if(!a.length)return head+'<div class="panel"><p class="dim">条件に合う試合がありません。キューやセットを変えてください。</p></div>';
+
+  const N=a.length,pls=a.map(m=>me(m).pl),av=avg(pls),rec=pls.slice(0,10),ra=avg(rec),d=ra-av;
+  const t4=pls.filter(x=>x<=4).length/N,w1=pls.filter(x=>x===1).length/N;
+  const t4r=rec.filter(x=>x<=4).length/rec.length;
+  const kp=[
+    ['試合数',N,`${esc(QG[q])} ・ ${st==null||st==='all'?'全セット':esc(setLabel(st))}`],
+    ['平均順位',f2(av),N>10?`直近10戦 ${f2(ra)} <span class="${d<=0?'up':'down'}">${d<=0?'▲':'▼'}${Math.abs(d).toFixed(2)}</span>`:'直近10戦の比較は11試合から'],
+    ['TOP4率',pct(t4),N>10?`直近10戦 ${pct(t4r)}`:''],
+    ['1位率',pct(w1),`${pls.filter(x=>x===1).length}回`],
+    ['平均与ダメージ',Math.round(avg(a.map(m=>me(m).dmg))),`平均Lv ${avg(a.map(m=>me(m).lv)).toFixed(1)}`]
+  ];
+  if(isMine())kp.push(['振り返り記入率',pct(a.filter(m=>hasNote(m.id)).length/N),`未記入 ${a.filter(m=>!hasNote(m.id)).length}試合`]);
+
+  const cnt=[1,2,3,4,5,6,7,8].map(k=>pls.filter(x=>x===k).length),cmax=Math.max(1,...cnt);
+  const dist=cnt.map((c,i)=>`<div class="hr"><span>${i+1}位</span><span class="hb"><i class="b${tier(i+1)}" style="width:${c/cmax*100}%"></i></span><span class="hv num">${c}<small>${pct(c/N)}</small></span></div>`).join('');
+  const M2=M.k==='pl'?METRICS[2]:M;
+  const byPl=[1,2,3,4,5,6,7,8].map(k=>{const xs=a.filter(m=>me(m).pl===k).map(m=>M2.g(me(m)));return xs.length?avg(xs):NaN});
+  const bmax=Math.max(1e-9,...byPl.filter(isFinite));
+  const bypl=byPl.map((x,i)=>`<div class="hr"><span>${i+1}位</span><span class="hb"><i class="b${tier(i+1)}" style="width:${isFinite(x)?Math.max(0,x)/bmax*100:0}%"></i></span><span class="hv num">${esc(fmtM(M2,x))}</span></div>`).join('');
+
+  const k=KINDS().some(x=>x[0]===S.ui.kind)?S.ui.kind:'comp';
+  let rows=breakdown(a,k).filter(r=>r.n>=S.ui.minN);
+  const nat=['lv','hour','dow','rate'].includes(k);
+  rows.sort(S.ui.sort==='good'?(x,y)=>x.avg-y.avg||y.n-x.n:S.ui.sort==='bad'?(x,y)=>y.avg-x.avg||y.n-x.n:nat?(x,y)=>natural(k,x,y):(x,y)=>y.n-x.n||x.avg-y.avg);
+  const maxAbs=Math.max(.5,...rows.map(r=>Math.abs(r.avg-av)));
+  const lim=S.ui.bdAll?rows.length:25;
+  const bdRows=rows.slice(0,lim).map(r=>{const df=r.avg-av,good=df<=0,w=Math.abs(df)/maxAbs*50;
+    return `<button class="bdr" data-ent="${esc(k)}" data-key="${esc(r.key)}" title="この条件の試合を一覧で見る">
+      <span class="bdn">${keyIco(k,r.key)}<span>${esc(keyLabel(k,r.key))}</span></span>
+      <span class="bds num"><span><small>回数</small>${r.n}</span><span><small>平均順位</small>${f2(r.avg)}</span><span><small>TOP4</small>${pct(r.t4/r.n)}</span><span><small>1位</small>${pct(r.w/r.n)}</span></span>
+      <span class="dvw"><span class="dv"><i class="${good?'g':'b'}" style="width:${w}%"></i></span><span class="dvt num ${good?'up':'down'}">${Math.abs(df)<.005?'±':df<0?'−':'+'}${Math.abs(df).toFixed(2)}</span></span></button>`}).join('');
+
+  return head+`
+  <div class="kpis">${kp.map(([l,b,s])=>`<div class="kpi"><span>${l}</span><b class="num">${b}</b><i>${s}</i></div>`).join('')}</div>
+
+  <div class="panel"><h2>指標の推移 <small>${N}試合・左が古い／右が新しい</small></h2>
+    <div class="bar">${chips('metric',METRICS.map(m=>[m.k,m.l]),M.k)}</div>
+    <div class="fig" id="trend"><svg id="trendSvg" role="img" aria-label="${esc(M.l)}の推移"></svg><div class="tip" id="tip" hidden></div></div>
+    <div class="legend"><span>点の色＝その試合の順位：</span><span><i class="b1"></i>1位</span><span><i class="b2"></i>2位</span><span><i class="b3"></i>3位</span><span><i class="b4"></i>4位</span><span><i class="b5"></i>5〜8位</span><span><i class="ln2"></i>移動平均</span>
+      <span class="bar">${chips('win',[[3,'3戦'],[5,'5戦'],[10,'10戦']],S.ui.win)}</span></div>
+    ${M.k==='bv'?'<p class="hint">盤面価値＝各ユニットのコスト×（★1:1／★2:3／★3:9）の合計。</p>':''}
+    <p class="hint">${M.k==='pl'?'上ほど良い順位。点線より上がTOP4。':''}グラフをタップ（PCはクリック）すると、その試合を開けます。</p>
+  </div>
+
+  <div class="grid2">
+    <div class="panel"><h2>順位の分布</h2>${dist}</div>
+    <div class="panel"><h2>順位ごとの平均 <small>${esc(M2.l)}${M.k==='pl'?'（上の指標を切りかえると連動）':''}</small></h2>${bypl}</div>
+  </div>
+
+  <div class="panel"><h2>構成別の成績 <small>行をタップでその試合の一覧へ</small></h2>
+    <div class="bar">${chips('kind',KINDS(),k)}</div>
+    <div class="bar">${chips('sort',[['n',nat?'並び順':'回数が多い順'],['good','平均順位が良い順'],['bad','悪い順']],S.ui.sort)}
+      <span class="dim" style="font-size:11px;flex:none;margin-left:6px">最低回数</span>${chips('minN',[[1,'1'],[2,'2'],[3,'3'],[5,'5']],S.ui.minN)}</div>
+    <div class="bdr bdh"><span>名前</span><span class="bds"><span>回数</span><span>平均順位</span><span>TOP4</span><span>1位</span></span><span>全体平均 ${f2(av)} との差</span></div>
+    ${bdRows||`<p class="dim">${k==='tag'||k==='rate'?'メモでタグ・自己評価をつけるとここに集計されます。':'該当なし（最低回数を下げてみてください）'}</p>`}
+    ${rows.length>25?`<p><button class="btn wide" data-act="bdall">${S.ui.bdAll?'上位25件に戻す':`すべて表示（${rows.length}件）`}</button></p>`:''}
+  </div>`;
+}
+function bindTrend(){
+  const {a}=statSet();
+  const svg=$('#trendSvg');if(!svg)return;
+  trendData={d:a.slice().reverse(),M:metric()};
+  trendRO=new ResizeObserver(()=>drawTrend());
+  trendRO.observe(svg);
+  svg.addEventListener('pointermove',onTrendPointer);
+  svg.addEventListener('pointerdown',onTrendPointer);
+  svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideTip()});
+  svg.addEventListener('click',()=>{if(lastPT==='mouse'&&curIdx>=0&&trendData.d[curIdx])openMatch(trendData.d[curIdx].id)});
+  curIdx=-1;
+}
+function nice(mn,mx,c){
+  if(mn===mx)mx=mn+1;
+  const s0=(mx-mn)/c,mag=10**Math.floor(Math.log10(s0)),st=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=s0)||10*mag;
+  const lo=Math.floor(mn/st)*st,hi=Math.ceil(mx/st)*st,t=[];
+  for(let v=lo;v<=hi+st*1e-6;v+=st)t.push(+v.toFixed(6));
+  return [lo,hi,t];
+}
+function drawTrend(){
+  const svg=$('#trendSvg');if(!svg||!trendData)return;
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const {d,M}=trendData,vals=d.map(m=>M.g(me(m))),n=vals.length,narrow=W<520;
+  const L=narrow?34:44,Rr=12,T=14,B=narrow?24:28,iw=W-L-Rr,ih=H-T-B;
+  let y0,y1,ticks;
+  if(M.k==='pl'){y0=1;y1=8;ticks=[1,2,4,6,8]}
+  else{[y0,y1,ticks]=nice(Math.min(0,...vals),Math.max(...vals),narrow?3:5)}
+  const X=i=>L+(n<=1?iw/2:i*iw/(n-1));
+  const Y=v=>M.k==='pl'?T+(v-1)/7*ih:T+ih-(v-y0)/((y1-y0)||1)*ih;
+  let s='';
+  ticks.forEach(t=>{s+=`<line class="gl" x1="${L}" x2="${W-Rr}" y1="${Y(t)}" y2="${Y(t)}"/><text class="tk" x="${L-6}" y="${Y(t)+4}" text-anchor="end">${esc(M.k==='pl'?t+'位':M.k==='lr'?stage(Math.round(t)):t)}</text>`});
+  if(M.k==='pl')s+=`<line class="t4" x1="${L}" x2="${W-Rr}" y1="${Y(4.5)}" y2="${Y(4.5)}"/><text class="t4l" x="${L+4}" y="${Y(4.5)+14}">TOP4ライン</text>`;
+  const xi=[...new Set(narrow?[0,n-1]:[0,Math.floor((n-1)/2),n-1])].filter(i=>i>=0&&i<n);
+  xi.forEach((i,j)=>{const anc=n<=1?'middle':j===0?'start':j===xi.length-1?'end':'middle';s+=`<text class="tk" x="${X(i)}" y="${H-6}" text-anchor="${anc}">${md(d[i].ts)}</text>`});
+  if(n>1)s+=`<polyline class="raw" points="${vals.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/>`;
+  const w=S.ui.win;
+  if(n>=w){let pth='';for(let i=w-1;i<n;i++){const ma=avg(vals.slice(i-w+1,i+1));pth+=(i===w-1?'M':'L')+X(i).toFixed(1)+','+Y(ma).toFixed(1)}s+=`<path class="ma" d="${pth}"/>`}
+  const r=n>120?2.5:n>60?3:4;
+  vals.forEach((v,i)=>{s+=`<circle class="dot f${tier(me(d[i]).pl)}" cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${r}"/>`});
+  s+=`<line id="cx" class="cx" x1="0" x2="0" y1="${T}" y2="${T+ih}" visibility="hidden"/><circle id="cdot" class="hl" r="${r+3}" visibility="hidden"/>`;
+  svg.innerHTML=s;
+  svg._g={X,Y,vals,n,L,iw,W};
+}
+let lastPT='mouse',curIdx=-1;
+function onTrendPointer(e){
+  const svg=e.currentTarget,g=svg._g;if(!g||!g.n)return;
+  lastPT=e.pointerType||'mouse';
+  const rc=svg.getBoundingClientRect(),x=e.clientX-rc.left;
+  const i=Math.max(0,Math.min(g.n-1,Math.round(g.n<=1?0:(x-g.L)/(g.iw/(g.n-1)))));
+  const cx=$('#cx'),cd=$('#cdot');
+  cx.setAttribute('x1',g.X(i));cx.setAttribute('x2',g.X(i));cx.setAttribute('visibility','visible');
+  cd.setAttribute('cx',g.X(i));cd.setAttribute('cy',g.Y(g.vals[i]));cd.setAttribute('visibility','visible');
+  const m=trendData.d[i],p=me(m),M=trendData.M,mt=mainTrait(p),tip=$('#tip');
+  tip.innerHTML=`<div><b>${dt(m.ts)}</b> <span class="dim">${esc(qLabel(m))}</span></div>
+    <div><span class="plb p${tier(p.pl)}">${p.pl}</span> ${M.k==='pl'?'':`${esc(M.l)}：<b class="num">${esc(fmtM(M,g.vals[i]))}</b>`}</div>
+    <div class="dim">${mt?esc(nm(mt)):'—'}${hasNote(m.id)?' ・ メモあり':''}</div>
+    ${lastPT==='mouse'?'<div class="dim">クリックでこの試合を開く</div>':`<button class="btn sm" data-open="${esc(m.id)}">この試合を開く</button>`}`;
+  tip.style.pointerEvents=lastPT==='mouse'?'none':'auto';
+  curIdx=i;tip.hidden=false;
+  const tw=tip.offsetWidth,left=g.X(i)+14+tw>g.W?g.X(i)-14-tw:g.X(i)+14;
+  tip.style.left=Math.max(0,left)+'px';
+}
+function hideTip(){const t=$('#tip');if(t)t.hidden=true;['#cx','#cdot'].forEach(s=>{const el=$(s);if(el)el.setAttribute('visibility','hidden')})}
+
+/* ================= 自分の統計（ほかの人の統計もここで） ================= */
+function renderMe(){
+  if(trendRO){trendRO.disconnect();trendRO=null}
+  const v=$('#v-me');
+  if(!S.data){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';return}
+  let h=headHTML();
+  if(!mine().length)h+=emptyHTML();
+  else h+=subTabs()+(S.ui.sub==='list'?listHTML():statsHTML());
+  if(isMine())h+=dictHTML();
+  v.innerHTML=h;
+  if(mine().length&&S.ui.sub!=='list')bindTrend();
+  const lg=$('#log');if(lg)lg.scrollTop=lg.scrollHeight;
+}
+// 日本語名が出ないとき（まだ Bot が名前を足していない新しいオーグメントなど）
+function dictHTML(){
+  const ids=R.idsOf(mine()),miss=[...ids].filter(id=>!S.dict[id]).length;
+  if(!miss)return '';
+  return `<div class="panel"><h2>🈳 日本語名が出ていないものがあります <small>${miss}件</small></h2>
+    <p class="hint" style="margin-top:0">毎晩の自動取り込みのときに足されます。すぐ見たいときは、ここで日本語データ（約30MB）を読み込めます。読み込んだ名前は、みんなのぶんにも足されます。</p>
+    <button class="btn" data-act="dict">日本語データを読み込む</button></div>`;
+}
+async function runDict(){
+  if(IMP.busy)return;
+  IMP.busy=true;IMP.log=['日本語データを読み込んでいます（CommunityDragon・約30MB）…'];IMP.p=.1;renderMe();
+  try{
+    const res=await fetch(R.CD+'cdragon/tft/ja_jp.json');if(!res.ok)throw new Error('HTTP '+res.status);
+    const j=await res.json();IMP.p=.8;
+    const ids=R.idsOf(mine());
+    if(S.view==='all')Object.values(S.sums).forEach(sm=>Object.values(sm).forEach(byq=>Object.values(byq).forEach(A=>R.KINDS.forEach(k=>Object.keys(A[k]||{}).forEach(x=>ids.add(x))))));
+    const add=R.dictFrom(j,ids);
+    Object.assign(S.dict,add);
+    try{await C.addReviewDict(add)}catch(e){console.warn(e)}
+    IMP.log.push('日本語名を '+Object.keys(add).length+'件 読み込みました');toast('日本語名を読み込みました');
+  }catch(e){IMP.log.push('読み込めませんでした：'+e.message)}
+  IMP.busy=false;IMP.p=1;render();
+}
+async function runImport(){
+  if(IMP.busy||!isMine())return;
+  IMP.busy=true;IMP.log=[];IMP.p=0;renderMe();
+  const log=s=>{IMP.log.push(s);if(IMP.log.length>200)IMP.log.shift();const el=$('#log');if(el){el.textContent=IMP.log.join('\n');el.scrollTop=el.scrollHeight}};
+  try{
+    const r=await C.importReviewSelf(session,{cur:mine(),log,progress:p=>{IMP.p=p;const el=$('.prog i');if(el)el.style.width=Math.round(p*100)+'%'}});
+    S.data.matches=r.list;S.data.at=Date.now();S.cache[ME]=S.data;S.sums={};
+    log(r.added?'完了：'+r.added+'試合を追加しました':'新しい試合はありませんでした');
+    if(r.added)toast(r.added+'試合を取り込みました');
+    const ids=R.idsOf(r.list);if([...ids].some(id=>!S.dict[id])){try{S.dict=Object.assign({},await C.loadReviewDict(),S.dict)}catch(e){}}
+  }catch(e){log('エラー：'+e.message);toast('取り込めませんでした')}
+  IMP.busy=false;IMP.p=1;
+  render();
+  setTimeout(()=>{if(!IMP.busy){IMP.log=[];if(S.view==='me')renderMe()}},6000);
+}
+
+/* ================= みんなの統計 ================= */
+async function sumOf(set){
+  if(!S.sums[set])S.sums[set]=await C.loadReviewSum(set);
+  return S.sums[set];
+}
+function mergeQ(byq,q){
+  const out={n:0,sum:0,t4:0,w:0,dmg:0,lv:0,comp:{},aug:{},trait:{},unit:{},item:{}};
+  Object.entries(byq||{}).forEach(([g,A])=>{
+    if(q!=='all'&&g!==q)return;
+    ['n','sum','t4','w','dmg','lv'].forEach(k=>out[k]+=A[k]||0);
+    R.KINDS.forEach(k=>Object.entries(A[k]||{}).forEach(([key,r])=>{const o=out[k][key]=out[k][key]||[0,0,0,0];for(let i=0;i<4;i++)o[i]+=r[i]||0}));
+  });
+  return out;
+}
+async function renderAll(){
+  const v=$('#v-all');
+  if(!S.idx){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';try{S.idx=await C.loadReviewIdx()}catch(e){S.idx={users:{},sets:[]}}}
+  const sets=S.idx.sets;
+  if(!sets.length){v.innerHTML=`<div class="panel"><div class="empty"><h3>まだだれの試合もありません</h3>毎晩23:45のLP集計のあとに、LPランキングのみんなの試合を自動で取り込みます。<br>「自分の統計」で自分の試合を取り込むと、ここにも出ます。</div>${adminHTML()}</div>`;return}
+  let st=S.ui.aset==='latest'||!sets.some(s=>String(s)===String(S.ui.aset))?sets[0]:S.ui.aset;
+  let sm;
+  try{sm=await sumOf(st)}catch(e){v.innerHTML='<div class="panel"><div class="empty">読み込めませんでした：'+esc(e.message)+'</div></div>';return}
+  const q=S.ui.aq;
+  const people=Object.entries(sm).map(([uid,byq])=>Object.assign({uid},mergeQ(byq,q))).filter(p=>p.n>0);
+  const tot=people.reduce((o,p)=>{['n','sum','t4','w'].forEach(k=>o[k]+=p[k]);return o},{n:0,sum:0,t4:0,w:0});
+  const avAll=tot.n?tot.sum/tot.n:NaN;
+  const head=`<div class="bar">${chips('aq',['rank','all','normal','hyper','du'].map(k=>[k,QG[k]]),q)}</div>
+    <div class="bar"><select id="asetSel" class="sel" aria-label="セット">${sets.map(s=>`<option value="${s}" ${String(s)===String(st)?'selected':''}>${esc(setLabel(s))}${s===sets[0]?'（最新）':''}</option>`).join('')}</select></div>`;
+  if(!people.length){v.innerHTML=head+'<div class="panel"><p class="dim">このキュー・セットの試合はまだありません。</p></div>'+adminHTML();return}
+
+  // ランキング
+  const minN=S.ui.amin;
+  const sortKey={avg:p=>p.sum/p.n,t4:p=>-p.t4/p.n,w:p=>-p.w/p.n,n:p=>-p.n,dmg:p=>-p.dmg/p.n}[S.ui.asort]||(p=>p.sum/p.n);
+  const ranked=people.filter(p=>p.n>=minN).sort((a,b)=>sortKey(a)-sortKey(b)||b.n-a.n);
+  const topComp=p=>{const e=Object.entries(p.comp).sort((a,b)=>b[1][0]-a[1][0])[0];return e?e[0]:''};
+  let place=0,prev=null;
+  const rkRows=ranked.map((p,i)=>{const k=sortKey(p);if(prev===null||Math.abs(k-prev)>1e-9){place=i+1;prev=k}
+    const tc=topComp(p);
+    return `<button class="rk ${p.uid===ME?'me':''}" data-user="${esc(p.uid)}">
+      <span class="no ${place<=3?'m'+place:''}">${place}</span>
+      <span class="pn">${avImg(p.uid)}<span>${esc(nameOf(p.uid))}</span>${p.uid===ME?'<span class="meb">あなた</span>':''}</span>
+      <span class="v num"><small>平均順位</small>${f2(p.sum/p.n)}</span>
+      <span class="v num"><small>TOP4</small>${pct(p.t4/p.n)}</span>
+      <span class="v num"><small>試合</small>${p.n}</span>
+      <span class="v num hide-s">${pct(p.w/p.n)}</span>
+      <span class="v num hide-s">${Math.round(p.dmg/p.n)}</span>
+      <span class="cm hide-s">${tc?ico(tc,'ti')+'<span>'+esc(nm(tc))+'</span>':''}</span></button>`}).join('');
+
+  // みんなの構成
+  const k=S.ui.akind,map={};
+  people.forEach(p=>Object.entries(p[k]||{}).forEach(([key,r])=>{const o=map[key]=map[key]||{key,n:0,sum:0,t4:0,w:0,users:[]};o.n+=r[0];o.sum+=r[1];o.t4+=r[2];o.w+=r[3];o.users.push([p.uid,r[0],r[1]/r[0]])}));
+  let rows=Object.values(map).map(r=>Object.assign(r,{avg:r.sum/r.n})).filter(r=>r.n>=S.ui.amin2);
+  rows.sort(S.ui.asort2==='good'?(x,y)=>x.avg-y.avg||y.n-x.n:S.ui.asort2==='bad'?(x,y)=>y.avg-x.avg||y.n-x.n:S.ui.asort2==='u'?(x,y)=>y.users.length-x.users.length||y.n-x.n:(x,y)=>y.n-x.n||x.avg-y.avg);
+  const maxAbs=Math.max(.5,...rows.map(r=>Math.abs(r.avg-avAll)));
+  const lim=S.ui.abdAll?rows.length:25;
+  const bd=rows.slice(0,lim).map(r=>{const df=r.avg-avAll,good=df<=0,w=Math.abs(df)/maxAbs*50,open=S.ui.openKey===k+'|'+r.key;
+    return `<button class="bdr" data-akey="${esc(r.key)}" title="使った人を見る">
+      <span class="bdn">${keyIco(k,r.key)}<span>${esc(nm(r.key))}</span></span>
+      <span class="bds c5 num"><span><small>回数</small>${r.n}</span><span><small>人数</small>${r.users.length}</span><span><small>平均順位</small>${f2(r.avg)}</span><span><small>TOP4</small>${pct(r.t4/r.n)}</span><span><small>1位</small>${pct(r.w/r.n)}</span></span>
+      <span class="dvw"><span class="dv"><i class="${good?'g':'b'}" style="width:${w}%"></i></span><span class="dvt num ${good?'up':'down'}">${Math.abs(df)<.005?'±':df<0?'−':'+'}${Math.abs(df).toFixed(2)}</span></span></button>
+      ${open?`<div class="bdx">${r.users.sort((a,b)=>b[1]-a[1]).map(([uid,n,a])=>`<button class="uchip" data-user="${esc(uid)}">${avImg(uid)}${esc(nameOf(uid))}<small>${n}回・平均${f2(a)}</small></button>`).join('')}</div>`:''}`}).join('');
+
+  v.innerHTML=head+`
+  <div class="kpis">
+    <div class="kpi"><span>参加した人</span><b class="num">${people.length}</b><i>${esc(QG[q])} ・ ${esc(setLabel(st))}</i></div>
+    <div class="kpi"><span>みんなの試合数</span><b class="num">${tot.n}</b><i>1人あたり ${(tot.n/people.length).toFixed(1)}試合</i></div>
+    <div class="kpi"><span>みんなの平均順位</span><b class="num">${f2(avAll)}</b><i>TOP4率 ${pct(tot.t4/tot.n)}</i></div>
+    <div class="kpi"><span>1位の回数</span><b class="num">${tot.w}</b><i>1位率 ${pct(tot.w/tot.n)}</i></div>
+  </div>
+
+  <div class="panel"><h2>🏆 ランキング <small>名前をタップで、その人の統計へ</small></h2>
+    <div class="bar">${chips('asort',[['avg','平均順位'],['t4','TOP4率'],['w','1位率'],['n','試合数'],['dmg','与ダメージ']],S.ui.asort)}
+      <span class="dim" style="font-size:11px;flex:none;margin-left:6px">最低試合数</span>${chips('amin',[[1,'1'],[3,'3'],[5,'5'],[10,'10'],[20,'20']],minN)}</div>
+    <div class="rk head"><span></span><span>名前</span><span class="v">平均順位</span><span class="v">TOP4</span><span class="v">試合</span><span class="v">1位</span><span class="v">与ダメ</span><span>よく使う構成</span></div>
+    ${rkRows||`<p class="dim">${minN}試合以上の人がまだいません（最低試合数を下げてみてください）</p>`}
+  </div>
+
+  <div class="panel"><h2>🧩 みんなの構成・オーグメント <small>行をタップで使った人を表示</small></h2>
+    <div class="bar">${chips('akind',[['comp','構成(主特性)'],['aug','オーグメント'],['trait','特性(銀以上)'],['unit','ユニット'],['item','アイテム']],k)}</div>
+    <div class="bar">${chips('asort2',[['n','回数が多い順'],['u','使った人が多い順'],['good','平均順位が良い順'],['bad','悪い順']],S.ui.asort2)}
+      <span class="dim" style="font-size:11px;flex:none;margin-left:6px">最低回数</span>${chips('amin2',[[1,'1'],[3,'3'],[5,'5'],[10,'10']],S.ui.amin2)}</div>
+    <div class="bdr bdh"><span>名前</span><span class="bds c5"><span>回数</span><span>人数</span><span>平均順位</span><span>TOP4</span><span>1位</span></span><span>みんなの平均 ${f2(avAll)} との差</span></div>
+    ${bd||'<p class="dim">該当なし（最低回数を下げてみてください）</p>'}
+    ${rows.length>25?`<p><button class="btn wide" data-act="abdall">${S.ui.abdAll?'上位25件に戻す':`すべて表示（${rows.length}件）`}</button></p>`:''}
+  </div>
+  ${[...new Set(rows.slice(0,lim).map(r=>r.key))].some(id=>!S.dict[id])?`<div class="panel"><p class="hint" style="margin-top:0">日本語名が出ていないものは、毎晩の自動取り込みで足されます。</p><button class="btn sm" data-act="dict">いま日本語データを読み込む（約30MB）</button></div>`:''}
+  ${adminHTML()}`;
+}
+function adminHTML(){
+  if(!IS_ADMIN)return '';
+  const c=S.rcfg||{};
+  return `<div class="panel"><h2>🛠 管理者</h2>
+    <div class="row"><button class="btn sm" data-act="reqall">全員ぶん今すぐ取り込む（Bot）</button>
+    <span class="hint" style="margin:0">${c.running?'取り込み中…':c.lastAt?'前回 '+dt(c.lastAt)+'：'+esc(c.lastResult||''):'まだ動いていません'}</span></div>
+    <p class="hint">Bot（chc-vc-bot）が1分以内に始めます。LPランキングの名簿の全員ぶん。人数が多いと数分〜数十分かかります（Riotの回数制限のため）。</p></div>`;
+}
+
+/* ================= ルーティング・描画 ================= */
+function render(){
+  // ほかの人の統計を見ているときは「みんなの統計」側を光らせる
+  const onAll=S.view==='all'||S.view==='user';
+  $$('.rvtab').forEach(a=>a.classList.toggle('on',(a.dataset.tab==='all')===onAll));
+  $('#v-me').hidden=S.view==='all';$('#v-all').hidden=S.view!=='all';
+  if(S.view==='all')renderAll();else renderMe();
+}
+async function loadUser(uid){
+  if(S.cache[uid])return S.cache[uid];
+  const d=await C.loadReviewUser(uid);
+  S.cache[uid]=d;return d;
+}
+async function route(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(h.startsWith('m-')){
+    const first=!S.open;S.open=h.slice(2);
+    if(first)render();
+    $('#sheet').hidden=false;document.body.style.overflow='hidden';renderSheet();return;
+  }
+  if(S.open){S.open=null;$('#sheet').hidden=true;document.body.style.overflow='';S.sheetFromApp=false}
+  const prev=S.view+'|'+S.viewUid;
+  if(h==='all'){S.view='all'}
+  else if(h.startsWith('u-')&&h.slice(2)!==ME){S.view='user';const uid=h.slice(2);if(S.viewUid!==uid){S.viewUid=uid;S.data=null;S.ui.ent=null}}
+  else{S.view='me';if(S.viewUid!==ME){S.viewUid=ME;S.data=null;S.ui.ent=null}}
+  render();
+  if(prev!==S.view+'|'+S.viewUid)window.scrollTo(0,0);
+  if(S.view!=='all'&&!S.data){
+    try{S.data=await loadUser(S.viewUid)}catch(e){S.data={matches:[]};toast('読み込めませんでした：'+e.message)}
+    render();
+    // 自分：30分以上たっていたら、開いたときに新しい試合を取り込む
+    if(isMine()&&(!S.data.at||Date.now()-S.data.at>30*60*1000))runImport();
+  }
+}
+window.addEventListener('hashchange',route);
+
+/* ================= 操作 ================= */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-open],[data-set],[data-act],[data-ent],[data-rate],[data-tag],[data-go],[data-user],[data-akey]');if(!t)return;
+  const ds=t.dataset;
+  if(ds.user){location.hash=ds.user===ME?'me':'u-'+ds.user;return}
+  if(ds.open){openMatch(ds.open);return}
+  if(ds.go){location.replace('#m-'+ds.go);return}
+  if(ds.akey!=null){const key=S.ui.akind+'|'+ds.akey;S.ui.openKey=S.ui.openKey===key?'':key;renderAll();return}
+  if(ds.set){
+    const v=/^\d+$/.test(ds.v)?+ds.v:ds.v;S.ui[ds.set]=v;
+    if(ds.set==='lq'||ds.set==='lnote')S.ui.limit=30;
+    if(ds.set==='kind')S.ui.bdAll=false;
+    if(ds.set==='akind')S.ui.abdAll=false;
+    saveUi();
+    if(ds.set==='win'&&S.view!=='all'){drawTrend();$$('[data-set="win"]').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));return}
+    render();return;
+  }
+  if(ds.ent){
+    const st=statSet();S.ui.ent={kind:ds.ent,key:ds.key};S.ui.lq=st.q;S.ui.lnote='all';S.ui.limit=30;S.ui.sub='list';saveUi();renderMe();window.scrollTo(0,0);return;
+  }
+  if(ds.rate){
+    const n=noteFor(S.open),r=+ds.rate;n.rating=n.rating===r?0:r;
+    $$('[data-rate]').forEach(b=>b.classList.toggle('on',+b.dataset.rate<=n.rating));touchNote();return;
+  }
+  if(ds.tag){
+    const n=noteFor(S.open),tg=ds.tag;n.tags=n.tags||[];
+    n.tags=n.tags.includes(tg)?n.tags.filter(x=>x!==tg):[...n.tags,tg];t.classList.toggle('on',n.tags.includes(tg));touchNote();return;
+  }
+  switch(ds.act){
+    case 'close':closeSheet();break;
+    case 'more':S.ui.limit+=30;renderMe();break;
+    case 'clear-ent':S.ui.ent=null;renderMe();break;
+    case 'bdall':S.ui.bdAll=!S.ui.bdAll;renderMe();break;
+    case 'abdall':S.ui.abdAll=!S.ui.abdAll;renderAll();break;
+    case 'import':runImport();break;
+    case 'dict':runDict();break;
+    case 'addtag':addTag();break;
+    case 'reqall':C.requestReviewAll().then(()=>{toast('Botにお願いしました（1分以内に始まります）');S.rcfg=Object.assign({},S.rcfg,{running:true});renderAll()},err=>toast(err.message));break;
+  }
+});
+function addTag(){
+  const inp=$('#newTag');if(!inp)return;const v=inp.value.trim().replace(/^#/,'');if(!v)return;
+  const n=noteFor(S.open);n.tags=n.tags||[];if(!n.tags.includes(v))n.tags.push(v);
+  const box=$('#tagBox');
+  if(!box.querySelector(`[data-tag="${CSS.escape(v)}"]`))box.insertAdjacentHTML('beforeend',`<button class="tg on" data-tag="${esc(v)}">#${esc(v)}</button>`);
+  else box.querySelector(`[data-tag="${CSS.escape(v)}"]`).classList.add('on');
+  inp.value='';touchNote();
+}
+document.addEventListener('input',e=>{
+  const f=e.target.dataset&&e.target.dataset.note;
+  if(f&&S.open&&isMine()){noteFor(S.open)[f]=e.target.value;touchNote()}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.id==='newTag'){e.preventDefault();addTag()}
+  if(e.key==='Escape'&&S.open)closeSheet();
+  if(S.open&&!/^(TEXTAREA|INPUT)$/.test(e.target.tagName)&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+    const b=$$('[data-go]').find(x=>e.key==='ArrowLeft'?x.textContent.includes('前'):x.textContent.includes('次'));if(b)b.click();
+  }
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id,v=e.target.value;
+  if(id==='setSel'){S.ui.sset=/^\d+$/.test(v)?+v:v;saveUi();renderMe()}
+  else if(id==='asetSel'){S.ui.aset=+v;S.ui.openKey='';saveUi();renderAll()}
+});
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+
+/* ================= 起動 ================= */
+(async()=>{
+  const [n,u]=await Promise.all(['notes:'+ME,'ui'].map(k=>KV.get(k).catch(()=>null)));
+  if(n&&typeof n==='object')S.notes=n;
+  if(u&&typeof u==='object')UI_KEYS.forEach(k=>{if(u[k]!=null)S.ui[k]=u[k]});
+  const [d,lp,cfg]=await Promise.all([C.loadReviewDict().catch(()=>({})),C.loadLpData().catch(()=>({members:{}})),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null]);
+  S.dict=d||{};S.lpm=(lp&&lp.members)||{};S.rcfg=cfg||{};
+  if(!location.hash)history.replaceState(null,'','#me');
+  route();
+})();
+})();
+</script>
+</body>
+</html>
