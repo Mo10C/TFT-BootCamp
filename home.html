@@ -74,7 +74,21 @@
 .mecert small{display:block;font-size:11px;color:#6D8699;font-weight:700;margin-top:1px}
 .mecert .go{font-size:11.5px;font-weight:900;color:#9A7426;margin-left:4px}
 .mecert .off{position:absolute;top:-9px;right:10px;font-size:10px;font-weight:900;padding:1px 8px;border-radius:99px;background:#C8372D;color:#fff}
-@media (max-width:620px){ .mecert{margin:10px 0 0;width:100%} }
+/* 証書ボタンが複数のとき（入学許可書・卒業証書・集合写真・きろく・寄せ書き）は2列に並べる */
+.mecerts{margin-left:auto;display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:10px;flex:none}
+.mecerts .mecert{margin-left:0;padding:8px 14px 8px 8px;gap:10px}
+.mecerts .mecert .seal{width:38px;height:38px;font-size:11px}
+.mecerts .mecert b{font-size:13.5px}
+.mecerts .mecert small{font-size:10.5px}
+.mecerts .mecert .go{margin-left:auto}
+.mecerts:has(> .mecert:only-child){grid-template-columns:auto}
+.mecert.c-green .seal{border-color:#3F8A4E;color:#3F8A4E}
+.mecert.c-blue .seal{border-color:#2F6FA8;color:#2F6FA8}
+.mecert.c-gold .seal{border-color:#B07A1C;color:#B07A1C}
+@media (max-width:620px){ .mecert{margin:10px 0 0;width:100%}
+  .mecerts{margin:10px 0 0;width:100%;grid-template-columns:1fr 1fr}
+  .mecerts .mecert{margin:0;width:auto}
+  .mecerts .mecert .go{display:none} }
 @media (prefers-reduced-motion:reduce){
   .kids{animation:none}
   .kid:hover{transform:none}
@@ -109,12 +123,15 @@
       <div class="rank" id="meRank">—</div>
       <div class="roles" id="meRoles"></div>
     </div>
-    <!-- 入学許可書（表示・非表示は 管理コンソール →「入学許可書」） -->
-    <a class="mecert" id="meCert" href="admission.html" style="display:none">
-      <span class="seal" id="meCertSeal">入学<br>許可</span>
-      <span><b id="meCertTitle">入学許可書</b><small id="meCertSub">画像を保存してXに投稿しよう</small></span>
-      <span class="go">開く →</span>
-    </a>
+    <!-- 証書のボタン（入学許可書／講師任命書・卒業証書／感謝状・集合写真・みんなのきろく・寄せ書き）
+         表示・非表示は 管理コンソール →「入学許可書」「卒業証書」の公開設定に合わせる -->
+    <div class="mecerts" id="meCerts" style="display:none">
+      <a class="mecert" id="meCert" href="admission.html" style="display:none">
+        <span class="seal" id="meCertSeal">入学<br>許可</span>
+        <span><b id="meCertTitle">入学許可書</b><small id="meCertSub">画像を保存してXに投稿しよう</small></span>
+        <span class="go">開く →</span>
+      </a>
+    </div>
   </div>
 
   <!-- メニュー -->
@@ -132,8 +149,8 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=5.3"></script>
-<script src="home-common.js?v=5.3"></script>
+<script src="core.js?v=20261202"></script>
+<script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
   const C = window.LBCore;
@@ -391,24 +408,44 @@
      先生ロールの人には「講師任命書」として出す。 */
   if (typeof C.loadAdmission === "function"){
     const ME = "u_" + session.discord.id;
-    Promise.all([C.loadAdmission(), C.loadMembers ? C.loadMembers().catch(() => null) : null,
+    Promise.all([C.loadAdmission().catch(() => null), C.loadMembers ? C.loadMembers().catch(() => null) : null,
                  C.loadAlbum ? C.loadAlbum().catch(() => null) : null]).then(([adm, mem, album]) => {
-      if (!adm || adm.homeBtn === false) return;
       const admin = C.isAdmin(session);
-      if (!adm.enabled && !admin) return;
       // 講師：講師のロールを持っている（セッション・名簿のどちらか）か、卒業証書で担当の生徒が決まっている人
-      const roles = adm.teacherRoleIds || [];
+      const roles = (adm && adm.teacherRoleIds) || [];
       const teacher = C.isTeacherOf(session.discord, roles) || C.isTeacherOf((mem || {})[ME], roles) ||
         Object.values((album && album.mentors) || {}).indexOf(ME) >= 0;
-      $("meCertTitle").textContent = teacher ? (adm.tTitle || "講師任命書") : "入学許可書";
-      $("meCertSeal").innerHTML = teacher ? "講師<br>任命" : "入学<br>許可";
-      if (!adm.enabled){
-        const off = document.createElement("span");
-        off.className = "off"; off.textContent = "非公開（管理者にだけ表示）";
-        $("meCert").appendChild(off);
+      const offTag = el => { const off = document.createElement("span");
+        off.className = "off"; off.textContent = "非公開（管理者にだけ表示）"; el.appendChild(off); };
+      let shownN = 0;
+      // ① 入学許可書／講師任命書（「公開」と「HOMEに出す」が両方オン。管理者には公開前も出す）
+      if (adm && adm.homeBtn !== false && (adm.enabled || admin)){
+        $("meCertTitle").textContent = teacher ? (adm.tTitle || "講師任命書") : "入学許可書";
+        $("meCertSeal").innerHTML = teacher ? "講師<br>任命" : "入学<br>許可";
+        if (!adm.enabled) offTag($("meCert"));
+        $("meCert").style.display = ""; shownN++;
       }
-      $("meCert").style.display = "";
-    }).catch(e => console.warn("入学許可書", e));
+      // ②〜⑤ 卒業証書まわり（卒業証書を「公開する」にしたら全員に。管理者には公開前も出す）
+      const add = (href, seal, title, sub, cls, hidden) => {
+        const a = document.createElement("a");
+        a.className = "mecert " + (cls || ""); a.href = href;
+        a.innerHTML = '<span class="seal">' + seal + "</span><span><b></b><small></small></span>" + '<span class="go">開く →</span>';
+        a.querySelector("b").textContent = title; a.querySelector("small").textContent = sub;
+        if (hidden) offTag(a);
+        $("meCerts").appendChild(a); shownN++;
+      };
+      if (album && (album.published || admin)){
+        const hid = !album.published;
+        add("album.html?id=" + encodeURIComponent(ME), teacher ? "感謝<br>状" : "卒業<br>証書",
+          teacher ? (album.tTitle || "感謝状") : (album.title || "卒業証書"),
+          teacher ? "担当の生徒の記録と感謝のことば" : "自分の合宿のきろくと先生のひとこと", "c-gold", hid);
+        add("album.html#group", "集合<br>写真", (album.group && album.group.title) || "集合写真", "みんなで1枚に。保存もできます", "c-blue", hid);
+        add("album.html#all", "合宿<br>記録", (album.all && album.all.title) || "みんなの合宿のきろく", "合宿のLP・試合数・VCなど", "c-green", hid);
+      }
+      if (album && (album.yOpen || album.published || admin))
+        add("yosegaki.html", "寄せ<br>書き", "寄せ書き", album.yOpen ? "みんなにメッセージを書こう" : "みんなからのメッセージ", "c-green", !album.yOpen && !album.published);
+      if (shownN) $("meCerts").style.display = "";
+    }).catch(e => console.warn("入学許可書・卒業証書", e));
   }
 
   let shown = C.cachedHomeConfig() || C.defaultHomeConfig();

@@ -244,7 +244,7 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
 
 <script src="config.js"></script>
 <script src="core.js?v=20261201"></script>
-<script src="home-common.js?v=5.3"></script>
+<script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
   "use strict";
@@ -552,7 +552,7 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
       : '<div class="panel"><div class="empty">この期間の記録がまだありません。<br>' +
         "LPの記録が始まると、ここに1人ずつページができます。</div></div>");
     document.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { sortBy = b.dataset.sort; viewList(); });
-    bindWhole();
+    bindWhole(); setTimeout(jumpHash, 0);
     document.title = D.album.title + " ｜ クラウドハッシュテイル校";
   }
 
@@ -1043,10 +1043,19 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
     const save = (blob, name) => { if (!blob) return; const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
       a.download = name + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
     let gb = null, ab = null;
-    renderInto("grpImg", makeGroupImage, D.album.group.title).then(b => { gb = b; });
-    renderInto("allImg", makeAllImage, D.album.all.title).then(b => { ab = b; });
+    renderInto("grpImg", makeGroupImage, D.album.group.title).then(b => { gb = b; jumpHash(); });
+    renderInto("allImg", makeAllImage, D.album.all.title).then(b => { ab = b; jumpHash(); });
     if ($("saveGrp")) $("saveGrp").onclick = () => save(gb, D.album.group.title || "集合写真");
     if ($("saveAll")) $("saveAll").onclick = () => save(ab, D.album.all.title || "みんなの合宿のきろく");
+  }
+  /* HOME の「集合写真」「みんなの合宿のきろく」ボタン（album.html#group / #all）から来たら、その画像までスクロール。
+     画像ができると上の高さが変わるので、できるたびに合わせ直す（自分でスクロールしたらやめる） */
+  let hashJump = /^#(group|all)$/.test(location.hash) ? location.hash.slice(1) : "", userScrolled = false;
+  ["wheel", "touchmove", "keydown"].forEach(ev => window.addEventListener(ev, () => { userScrolled = true; }, { passive: true }));
+  function jumpHash(){
+    if (!hashJump || userScrolled) return;
+    const el = $(hashJump === "group" ? "grpImg" : "allImg");
+    if (el) el.scrollIntoView({ block: "start" });
   }
   // 管理コンソールのプレビュー（embed=all / embed=group）
   function viewWhole(){
