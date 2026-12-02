@@ -2876,6 +2876,14 @@
     await db.collection("lboard_index").doc("promote").set({ runs: { [key]: { canceled: true, botAt: -1 } } }, { merge: true });
   }
   // 手動通知の一覧（新しい順）
+  // ランクアップの記録をぜんぶ（自動・手動。新しい順）
+  async function loadPromoteRuns() {
+    const db = openDb();
+    if (!db) return [];
+    const snap = await db.collection("lboard_index").doc("promote").get();
+    const runs = (snap.exists && snap.data().runs) || {};
+    return Object.entries(runs).filter(([, r]) => r && r.at).map(([key, r]) => Object.assign({ key }, r)).sort((a, b) => b.at - a.at);
+  }
   async function loadPromoteManual() {
     const db = openDb();
     if (!db) return [];
@@ -6144,7 +6152,7 @@
     snapshotStandings, snapshotRound, snapshotDone,
     MSG_KEYS, MSG_META, defaultMessages, normMessages, loadMessages, saveMessages,
     loadRising, saveRising, requestRisingPost, loadAutoPost, saveAutoPost, AUTOPOST_META, requestSnapshotImage, deleteSnapshotResults,
-    loadPromoteImg, savePromoteImgMode, requestPromoteImage, schedulePromote, cancelPromote, loadPromoteManual, loadBotCfg, saveBotCfg,
+    loadPromoteImg, savePromoteImgMode, requestPromoteImage, schedulePromote, cancelPromote, loadPromoteManual, loadPromoteRuns, loadBotCfg, saveBotCfg,
     LOL_ROLES, loadLol, saveLolPlayer, deleteLolPlayer, VALO_ROLES, loadValo, saveValoPlayer, deleteValoPlayer,
     fillTemplate, buildMessage, sampleMessageVars, MSG_CHANNELS, channelName,
     isPresent, presentList, presentUnits,

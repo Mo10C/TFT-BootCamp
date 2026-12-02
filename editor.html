@@ -1193,6 +1193,7 @@ body.ad-on{overflow:hidden}
         ・自動投稿のオン・オフや一時停止に関係なく出ます　・画像の出し方の設定に関係なく「文字＋画像」で出ます</div>
       <div id="mpRows"></div>
       <div class="row"><button class="mini" id="mpAdd" type="button">＋ 人を足す</button>
+        <button class="mini" id="mpFirst" type="button" title="今シーズンにランクが付いたのに、まだランクアップの通知が出ていない人を、「アンランク → いまのランク」で入れます">📣 今シーズン初ランクの人をまとめて入れる</button>
         <span class="hint">何人入れても、まとめて1回のお知らせになります（1人1枚の画像）</span></div>
       <div class="row" style="margin-top:6px"><label>タイミング</label>
         <label class="chk"><input type="radio" name="mpWhen" value="now" checked> 今すぐ（1分以内）</label>
@@ -1873,7 +1874,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261202b"></script>
+<script src="core.js?v=20261203"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -4162,6 +4163,30 @@ body.ad-on{overflow:hidden}
     row.querySelector(".mpDel").onclick = () => { if (document.querySelectorAll("#mpRows .mpRow").length > 1) row.remove(); };
     syncDiv();
   }
+  /* 今シーズンにランクが付いたのに、まだ通知していない人を「アンランク → いまのランク」で並べる
+     （初日の23:45の集計が古い Worker で動いて、自動の通知が出なかったとき用） */
+  async function mpFillFirst(){
+    if (!lpData || !lpData.season){ toast("新しいシーズン（Set19〜）を始めてから使えます"); return; }
+    let runs = [];
+    try { runs = C.loadPromoteRuns ? await C.loadPromoteRuns() : []; } catch(e){}
+    const since = lpData.seasonStart ? Date.parse(lpData.seasonStart + "T00:00:00+09:00") : 0;
+    const done = new Set();
+    runs.filter(r => r.at >= since && !r.canceled).forEach(r => (r.rows || []).forEach(x => x.id && done.add(x.id)));
+    const list = mpMembers().filter(m => m.tier && !done.has(m.id));
+    if (!list.length){ toast("まだ通知していない「今シーズン初ランク」の人はいません"); return; }
+    $("mpRows").innerHTML = "";
+    list.forEach(m => {
+      mpAddRow();
+      const row = $("mpRows").lastElementChild;
+      row.querySelector(".mpWho").value = m.id;
+      row.querySelector(".mpFrom").value = "UNRANKED";
+      row.querySelector(".mpTo").value = m.tier;
+      row.querySelector(".mpDiv").value = m.division || "IV";
+      row.querySelector(".mpLp").value = m.lp | 0;
+      row.querySelector(".mpTo").dispatchEvent(new Event("change"));
+    });
+    toast(list.length + "人を入れました。内容を確かめて「🎊 通知する」を押してください");
+  }
   function mpAddRow(){
     const box = $("mpRows"); if (!box) return;
     box.insertAdjacentHTML("beforeend", mpRowHtml());
@@ -4188,6 +4213,7 @@ body.ad-on{overflow:hidden}
   }
   if ($("mpAdd")){
     $("mpAdd").onclick = mpAddRow;
+    if ($("mpFirst")) $("mpFirst").onclick = mpFillFirst;
     $("mpAt").onfocus = () => { document.querySelector('input[name="mpWhen"][value="at"]').checked = true; };
     $("mpGo").onclick = async () => {
       const rows = [...document.querySelectorAll("#mpRows .mpRow")].map(row => {
