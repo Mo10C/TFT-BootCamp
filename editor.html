@@ -4127,7 +4127,7 @@ body.ad-on{overflow:hidden}
     MASTER:"マスター", GRANDMASTER:"グランドマスター", CHALLENGER:"チャレンジャー" };
   const MP_APEX = /^(MASTER|GRANDMASTER|CHALLENGER)$/;
   const mpEsc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-  const mpTierOpts = (cur, withNone) => (withNone ? '<option value="">（なし）</option>' : "") + MP_TIERS.map(t => '<option value="' + t + '"' + (t === cur ? " selected" : "") + ">" + MP_JP[t] + "</option>").join("");
+  const mpTierOpts = (cur, withNone) => (withNone ? '<option value="">（なし）</option><option value="UNRANKED">アンランク</option>' : "") + MP_TIERS.map(t => '<option value="' + t + '"' + (t === cur ? " selected" : "") + ">" + MP_JP[t] + "</option>").join("");
   function mpMembers(){
     const m = (lpData && lpData.members) || {};
     return Object.entries(m).map(([id, x]) => ({ id, name: x.name || id, tier: x.tier || "", division: x.division || "", lp: x.lp | 0 }))
@@ -4174,7 +4174,7 @@ body.ad-on{overflow:hidden}
     const fmt = t => new Date(t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
     const now = Date.now();
     el.innerHTML = list.length ? list.slice(0, 12).map(r => {
-      const who = (r.rows || []).map(x => mpEsc(x.name) + "（" + (x.from ? (MP_JP[x.from] || x.from) + "→" : "") + (MP_JP[x.to] || x.to) + "）").join("、");
+      const who = (r.rows || []).map(x => mpEsc(x.name) + "（" + (x.from ? (x.from === "UNRANKED" ? "アンランク" : MP_JP[x.from] || x.from) + "→" : "") + (MP_JP[x.to] || x.to) + "）").join("、");
       const st = r.canceled ? "🚫 取り消し" : r.botAt > 0 ? "✅ 投稿済み" : r.at > now ? "⏰ 予約" : "⏳ 投稿待ち";
       return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0;border-bottom:1px dashed var(--border)">' +
         "<b>" + st + "</b><span>" + fmt(r.at) + "</span><span>" + who + "</span>" + (r.test ? '<span class="pill">実験チャンネル</span>' : "") +
@@ -4208,7 +4208,7 @@ body.ad-on{overflow:hidden}
       const test = $("mpCh").value === "test";
       const fmt = new Date(at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
       if (!confirm((when === "at" ? fmt + " に" : "今すぐ") + "、" + (test ? "実験チャンネル" : "本番（連絡事項）") + "へランクアップのお祝いを投稿します。\n\n" +
-        rows.map(r => "・" + r.name + "：" + (r.from ? (MP_JP[r.from] || r.from) + " → " : "") + (MP_JP[r.to] || r.to) + (r.division ? " " + r.division : "") + " " + r.lp + "LP").join("\n") + "\n\nよろしいですか？")) return;
+        rows.map(r => "・" + r.name + "：" + (r.from ? (r.from === "UNRANKED" ? "アンランク" : MP_JP[r.from] || r.from) + " → " : "") + (MP_JP[r.to] || r.to) + (r.division ? " " + r.division : "") + " " + r.lp + "LP").join("\n") + "\n\nよろしいですか？")) return;
       if (!C.schedulePromote){ toast("core.js が古いままです。core.js を GitHub に上げて、強制リロード（Ctrl＋Shift＋R／スマホは再読み込み）してください"); return; }
       try {
         await C.schedulePromote(rows, at, test);
