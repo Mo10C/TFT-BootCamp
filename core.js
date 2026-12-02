@@ -5846,9 +5846,13 @@
   const looseId = id => String(id || "").toLowerCase().replace(/^tft\d*_?/, "").replace(/^set\d+_?/, "")
     .replace(/^(augment|item|trait|champion)_/, "").replace(/^[a-z]{1,3}_(?=[a-z])/, "").replace(/\d+$/, "").replace(/[^a-z0-9]/g, "");
   const setNo = id => { const m = String(id || "").match(/^tft(\d+)/i) || String(id || "").match(/(\d+)$/); return m ? m[1] : ""; };
-  function dictFrom(j, ids) {
+  /* base … アイコンの置き場所（省略＝latest。PBE のデータを使うときは "https://raw.communitydragon.org/pbe/"）
+     戻り値 { <id>: [名前, アイコン, コスト, ゆるい一致なら 1] }
+     ★ id がぴったり一致しないとき（別のセットの同じ名前のチャンピオンで代わりにしたとき）は、
+        セットごとに絵がちがってバラバラになるので、アイコンは付けずに名前だけにする */
+  function dictFrom(j, ids, base) {
     const all = {}, loose = {};
-    const icon = p => p ? String(p).toLowerCase().replace(/\.(tex|dds)$/, ".png") : "";
+    const icon = p => p ? (base ? base + "game/" : "") + String(p).toLowerCase().replace(/\.(tex|dds)$/, ".png") : "";
     const put = (id, name, ic, cost) => {
       if (!id || !name) return;
       const old = all[id];
@@ -5874,7 +5878,7 @@
     ids.forEach(id => {
       if (all[id]) { d[id] = all[id]; return; }
       const k = looseId(id), hit = k && loose[k];
-      if (hit) d[id] = all[hit];
+      if (hit) d[id] = [all[hit][0], "", all[hit][2], 1];
     });
     return d;
   }
@@ -5996,7 +6000,7 @@
     const cur = await loadReviewDict();
     let n = 0;
     Object.entries(add).forEach(([k, v]) => { if (!cur[k] || (!cur[k][1] && v[1])) { cur[k] = v; n++; } });
-    if (n) await db.collection("lboard_index").doc("review_dict").set({ d: JSON.stringify(cur), at: Date.now() });
+    if (n) await db.collection("lboard_index").doc("review_dict").set({ d: JSON.stringify(cur), at: Date.now() }, { merge: true });
     return n;
   }
   /* 1人ぶんの試合を保存して、みんなの集計（review_s<セット>）と名簿（review_idx）も更新する
