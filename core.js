@@ -5844,7 +5844,7 @@
      例 TFT19_DA_KSante19 → ksante ／ TFT16_KSante → ksante ／ TFT_Item_InfinityEdge → infinityedge
      （試合データの id と、日本語データの id の書き方がちがうことがあるため） */
   const looseId = id => String(id || "").toLowerCase().replace(/^tft\d*_?/, "").replace(/^set\d+_?/, "")
-    .replace(/^(augment|item|trait|champion)_/, "").replace(/^[a-z]{1,3}_(?=[a-z])/, "").replace(/\d+$/, "").replace(/[^a-z0-9]/g, "");
+    .replace(/^(augment|item|trait|champion)_/, "").replace(/^[a-z]{1,3}_/, "").replace(/^\d+/, "").replace(/\d+$/, "").replace(/[^a-z0-9]/g, "");
   const setNo = id => { const m = String(id || "").match(/^tft(\d+)/i) || String(id || "").match(/(\d+)$/); return m ? m[1] : ""; };
   /* base … アイコンの置き場所（省略＝latest。PBE のデータを使うときは "https://raw.communitydragon.org/pbe/"）
      戻り値 { <id>: [名前, アイコン, コスト, ゆるい一致なら 1] }
@@ -5878,7 +5878,8 @@
     ids.forEach(id => {
       if (all[id]) { d[id] = all[id]; return; }
       const k = looseId(id), hit = k && loose[k];
-      if (hit) d[id] = [all[hit][0], "", all[hit][2], 1];
+      // ★ 別のセットのものでは代わりにしない（同じチャンピオンでもセットごとに名前や絵がちがう：ガリオ→マイティーロボ など）
+      if (hit && setNo(hit) && setNo(hit) === setNo(id)) d[id] = [all[hit][0], "", all[hit][2], 1];
     });
     return d;
   }
@@ -5937,7 +5938,7 @@
     return { comps, assign };
   }
 
-  return { MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl,
+  return { looseId, MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl,
     VER, boardDoc, unitSet, boardsOf, parseBoards, boardSim, compId, clusterBoards };
   })();
   window.ReviewCore = ReviewCore;

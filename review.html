@@ -299,7 +299,7 @@ button.rk:hover{background:var(--surface-2)}
 <div id="toast2" class="toast2" hidden></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261202d"></script>
+<script src="core.js?v=20261202e"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -741,7 +741,7 @@ async function runDict(){
     Object.values(S.lob).forEach(l=>l.forEach(q=>{q.aug.forEach(x=>ids.add(x));q.tr.forEach(t=>ids.add(t[0]));q.un.forEach(u=>{ids.add(u[0]);u[3].forEach(x=>ids.add(x))})}));
     if(S.view==='all')Object.values(S.sums).forEach(sm=>Object.values(sm).forEach(byq=>Object.values(byq).forEach(A=>R.KINDS.forEach(k=>Object.keys(A[k]||{}).forEach(x=>ids.add(x))))));
     const add=R.dictFrom(j,ids);
-    Object.assign(S.dict,add);CACHE.set('dict',{t:Date.now(),d:S.dict});
+    Object.assign(S.dict,add);CACHE.set('dict3',{t:Date.now(),d:S.dict});
     try{await C.addReviewDict(add)}catch(e){console.warn(e)}
     IMP.log.push('日本語名を '+Object.keys(add).length+'件 読み込みました');toast('日本語名を読み込みました');
   }catch(e){IMP.log.push('読み込めませんでした：'+e.message)}
@@ -921,7 +921,8 @@ function refreshDict(rerender){
   C.loadReviewDict().then(d=>{
     if(!d||!Object.keys(d).length)return;
     const n0=Object.keys(S.dict).length;
-    S.dict=Object.assign({},S.dict,d);CACHE.set('dict',{t:Date.now(),d:S.dict});
+    // ★ 置きかえる（足すのではない）：作り直されたときに、前のまちがった名前・アイコンが残らないように
+    S.dict=Object.assign({},d);CACHE.set('dict3',{t:Date.now(),d:S.dict});
     if(rerender||Object.keys(S.dict).length!==n0)render();
   }).catch(()=>{});
 }
@@ -1037,7 +1038,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()})
   if(n&&typeof n==='object')S.notes=n;
   if(u&&typeof u==='object')UI_KEYS.forEach(k=>{if(u[k]!=null)S.ui[k]=u[k]});
   // 最初に読むのは小さいものだけ（名簿・構成の名前）。日本語名はこの端末に置いたものを先に使い、裏で新しくする
-  const [dc,idx,cfg,cps]=await Promise.all([CACHE.get('dict'),C.loadReviewIdx().catch(()=>null),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null,
+  const [dc,idx,cfg,cps]=await Promise.all([CACHE.get('dict3'),C.loadReviewIdx().catch(()=>null),IS_ADMIN?C.loadReviewCfg().catch(()=>({})):null,
     C.loadReviewComps().catch(()=>[])]);
   if(dc&&dc.d)S.dict=dc.d;
   if(idx){S.idx=idx;S.idxAt=Date.now()}
