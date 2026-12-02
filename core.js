@@ -5840,15 +5840,20 @@
 
   /* CommunityDragon の日本語データ（ja_jp.json）から、ids の名前・アイコン・コストを取り出す
      ids を省略すると全部。アイコンは "game/" より後ろのパスだけ（容量を抑えるため） */
+  /* id のゆるい形：前の「TFT19_」「Set19_」「DA_」などと、後ろの数字を取り、小文字だけにする
+     例 TFT19_DA_KSante19 → ksante ／ TFT16_KSante → ksante ／ TFT_Item_InfinityEdge → infinityedge
+     （試合データの id と、日本語データの id の書き方がちがうことがあるため） */
+  const looseId = id => String(id || "").toLowerCase().replace(/^tft\d*_?/, "").replace(/^set\d+_?/, "")
+    .replace(/^(augment|item|trait|champion)_/, "").replace(/^[a-z]{1,3}_(?=[a-z])/, "").replace(/\d+$/, "").replace(/[^a-z0-9]/g, "");
+  const setNo = id => { const m = String(id || "").match(/^tft(\d+)/i) || String(id || "").match(/(\d+)$/); return m ? m[1] : ""; };
   function dictFrom(j, ids) {
-    const d = {};
-    const want = id => !ids || ids.has(id);
+    const all = {}, loose = {};
     const icon = p => p ? String(p).toLowerCase().replace(/\.(tex|dds)$/, ".png") : "";
     const put = (id, name, ic, cost) => {
-      if (!id || !name || !want(id)) return;
-      const old = d[id];
+      if (!id || !name) return;
+      const old = all[id];
       if (old && old[1] && !ic) return;
-      d[id] = [String(name), icon(ic), cost || 0];
+      all[id] = [String(name), icon(ic), cost || 0];
     };
     (j.items || []).forEach(it => put(it.apiName, it.name, it.icon));
     const sets = [];
@@ -5857,6 +5862,19 @@
     sets.forEach(s => {
       (s.champions || []).forEach(c => put(c.apiName, c.name, c.squareIcon || c.tileIcon || c.icon, c.cost));
       (s.traits || []).forEach(t => put(t.apiName, t.name, t.icon));
+    });
+    if (!ids) return all;
+    // ゆるい形での索引（同じ名前がいくつかあるときは、アイコンがあって、セットの番号が大きいもの）
+    Object.keys(all).forEach(id => {
+      const k = looseId(id); if (!k) return;
+      const cur = loose[k];
+      if (!cur || (!all[cur][1] && all[id][1]) || (!!all[cur][1] === !!all[id][1] && (+setNo(id) || 0) > (+setNo(cur) || 0))) loose[k] = id;
+    });
+    const d = {};
+    ids.forEach(id => {
+      if (all[id]) { d[id] = all[id]; return; }
+      const k = looseId(id), hit = k && loose[k];
+      if (hit) d[id] = all[hit];
     });
     return d;
   }

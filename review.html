@@ -299,7 +299,7 @@ button.rk:hover{background:var(--surface-2)}
 <div id="toast2" class="toast2" hidden></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261202b"></script>
+<script src="core.js?v=20261202c"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -363,9 +363,10 @@ const CACHE={
 };
 
 /* ================= 名前・アイコン ================= */
+// 日本語名が無いときの表示：前の「TFT19_」「DA_」などと、後ろの数字を取る（例 TFT19_DA_KSante19 → KSante）
 function pretty(id){
-  return String(id||'').replace(/^TFT\d*_?/i,'').replace(/^Set\d+_/i,'').replace(/^(Augment|Item|Trait)_/i,'')
-    .replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').trim()||String(id||'?');
+  return String(id||'').replace(/^TFT\d*_?/i,'').replace(/^Set\d+_/i,'').replace(/^(Augment|Item|Trait)_/i,'').replace(/^[A-Z]{1,3}_(?=[A-Za-z])/,'')
+    .replace(/(\D)\d+$/,'$1').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').trim()||String(id||'?');
 }
 const nm=id=>{const e=S.dict[id];return e&&e[0]?e[0]:pretty(id)};
 function ico(id,cls){
@@ -915,7 +916,7 @@ function adminHTML(){
     <p class="hint">Bot（chc-vc-bot）が1時間ごとに自動で取り込んでいます。ボタンを押すと、1分以内に全員ぶんをすぐ取り込みます（23:40〜23:59 はLP集計のため休みます）。</p></div>`;
 }
 
-/* 日本語名：この端末のものを使いつつ、6時間に1回だけ読み直す */
+/* 日本語名：この端末のものを使いつつ、30分に1回だけ読み直す */
 function refreshDict(rerender){
   C.loadReviewDict().then(d=>{
     if(!d||!Object.keys(d).length)return;
@@ -1041,7 +1042,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()})
   if(dc&&dc.d)S.dict=dc.d;
   if(idx){S.idx=idx;S.idxAt=Date.now()}
   S.rcfg=cfg||{};S.comps=(cps||[]).filter(c=>c.n);
-  if(!dc||!dc.d||Date.now()-dc.t>6*3600e3)refreshDict(!dc||!dc.d);
+  if(!dc||!dc.d||Date.now()-dc.t>30*60e3)refreshDict(!dc||!dc.d);
   if(!location.hash)history.replaceState(null,'','#me');
   route();
 })();
