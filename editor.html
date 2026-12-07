@@ -1264,6 +1264,38 @@ body.ad-on{overflow:hidden}
         <a class="mini" href="review.html" target="_blank" rel="noopener">TFT振り返りを開く ↗</a></div>
       <div class="hint" id="rvStat" style="margin-top:10px;line-height:1.9">—</div>
     </div>
+
+    <div class="card">
+      <h2>🏆 プロのRiot ID（プロの統計）</h2>
+      <div class="lead">ここに入れたプロの試合を、Bot がメンバーと同じく1時間ごとに取り込みます。
+        TFT振り返りの「🏆 プロの統計」で、自分の統計と同じ項目（試合の一覧・分析・構成など）が見られます。<br>
+        ・Riot ID は「名前#タグ」（例 Mo10C#819）　・サーバーは、その人がふだん遊んでいるところ（試合を取りに行く先が変わります）<br>
+        ・プロの試合は「みんなの統計」には入りません　・はじめての人は直近40試合を取り込みます</div>
+      <div id="prRows"></div>
+      <div class="row"><button class="mini" id="prAdd" type="button">＋ プロを足す</button>
+        <button class="mini grad" id="prSave" type="button">保存</button>
+        <a class="mini" href="review.html#pro" target="_blank" rel="noopener">プロの統計を開く ↗</a>
+        <span class="hint" id="prStat"></span></div>
+    </div>
+
+    <div class="card">
+      <h2>🖊 チャンピオン名・アイコンの補正</h2>
+      <div class="lead">TFT振り返りに出る日本語名とアイコンは、公式データ（Riot の日本語データ）から Bot が自動で作っています。<br>
+        まちがっているもの・新しいセットでまだ出ていないものだけ、ここで手で直せます。直した内容は<b>全員の画面</b>に反映され、Bot の自動更新でも上書きされません。<br>
+        ・名前もアイコンも空にして保存（または「戻す」）で、自動のものに戻ります　・アイコンは画像のURLか、「画像」ボタンで画像ファイルを入れられます（64×64に縮めて保存）</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <input type="text" id="dfQ" placeholder="名前・IDでさがす" style="width:170px">
+        <select id="dfKind"><option value="champ">チャンピオン</option><option value="trait">特性・そのほか</option><option value="item">アイテム</option><option value="aug">オーグメント</option><option value="">すべて</option></select>
+        <select id="dfSet"></select>
+        <label class="hint" style="margin:0"><input type="checkbox" id="dfOnly"> 要確認・補正済みだけ</label>
+        <button class="mini" id="dfLoad" type="button">読み直す</button>
+        <span class="hint" id="dfStat" style="margin:0"></span></div>
+      <div id="dfRows" style="margin-top:8px"></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+        <input type="text" id="dfNewId" placeholder="一覧にないID（例 TFT19_Ahri）" style="width:220px">
+        <button class="mini" id="dfNewAdd" type="button">＋ このIDを直す</button></div>
+      <input type="file" id="dfFile" accept="image/*" hidden>
+    </div>
   </div>
 
   <div class="panel" id="p-msg">
@@ -1874,7 +1906,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261203"></script>
+<script src="core.js?v=20261207"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -6439,6 +6471,133 @@ body.ad-on{overflow:hidden}
   if ($("rvReload")) $("rvReload").onclick = rvLoad;
   const rt = tabOf("p-review"); if (rt) rt.addEventListener("click", rvLoad);
   if (document.querySelector("#p-review.on")) rvLoad();
+
+  /* ---- ④ プロのRiot ID ---- */
+  if ($("prRows") && C.loadReviewPros){
+    const SV = (window.ReviewCore && window.ReviewCore.PRO_SERVERS) || [["jp","日本（JP）","asia"]];
+    const esc2 = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const fmt2 = t => t ? new Date(t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    let prSt = {};
+    function prRow(p){
+      p = p || { name: "", riotId: "", server: "jp" };
+      const st = p.key ? prSt[p.key] : null;
+      const note = !p.key ? "" : st && st.err ? "⚠️ " + st.err : st && st.at ? "✅ " + (st.n || 0) + "試合（" + fmt2(st.at) + "）" : "⏳ まだ取り込んでいません";
+      return '<div class="row prRow" style="gap:6px;flex-wrap:wrap;border:1px dashed var(--border);border-radius:12px;padding:8px 10px;margin:6px 0">' +
+        '<input type="text" class="prName" placeholder="表示名（例 ○○選手）" value="' + esc2(p.name) + '" style="width:150px">' +
+        '<input type="text" class="prRid" placeholder="Riot ID（名前#タグ）" value="' + esc2(p.riotId) + '" style="width:190px">' +
+        '<select class="prSv">' + SV.map(x => '<option value="' + x[0] + '"' + (x[0] === p.server ? " selected" : "") + ">" + x[1] + "</option>").join("") + "</select>" +
+        '<button class="mini prDel" type="button" title="外す">✕</button>' +
+        (note ? '<span class="hint" style="margin:0">' + esc2(note) + "</span>" : "") + "</div>";
+    }
+    function prBind(){ document.querySelectorAll("#prRows .prDel").forEach(b => b.onclick = () => b.closest(".prRow").remove()); }
+    async function prLoad(){
+      try {
+        const P = await C.loadReviewPros(); prSt = P.st || {};
+        $("prRows").innerHTML = P.list.length ? P.list.map(prRow).join("") : prRow();
+        prBind();
+        $("prStat").textContent = P.list.length ? P.list.length + "人" : "";
+      } catch(e){ $("prStat").textContent = "読み込めませんでした：" + e.message; }
+    }
+    $("prAdd").onclick = () => { $("prRows").insertAdjacentHTML("beforeend", prRow()); prBind(); };
+    $("prSave").onclick = async () => {
+      const list = [...document.querySelectorAll("#prRows .prRow")].map(r => ({ name: r.querySelector(".prName").value, riotId: r.querySelector(".prRid").value.trim(), server: r.querySelector(".prSv").value }))
+        .filter(x => x.riotId);
+      const bad = list.filter(x => !/^.+#.+$/.test(x.riotId));
+      if (bad.length){ $("prStat").textContent = "Riot ID は「名前#タグ」で入れてください：" + bad.map(x => x.riotId).join("、"); return; }
+      try { const saved = await C.saveReviewPros(list); $("prStat").textContent = "保存しました（" + saved.length + "人）。1時間以内に Bot が取り込みます（「全員ぶん今すぐ取り込む」ですぐにも）"; prLoad(); }
+      catch(e){ $("prStat").textContent = "保存できませんでした：" + e.message; }
+    };
+    if (rt) rt.addEventListener("click", prLoad);
+    if (document.querySelector("#p-review.on")) prLoad();
+  }
+
+  /* ---- ⑤ チャンピオン名・アイコンの補正 ---- */
+  if ($("dfRows") && C.saveReviewDictFix){
+    const RC = window.ReviewCore || {};
+    const ic = p => p ? (RC.iconUrl ? RC.iconUrl(p) : p) : "";
+    const e3 = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    const setOf = id => { const m = String(id).match(/^TFT(\d+)/i); return m ? m[1] : ""; };
+    const kindOf = (id, e) => /augment/i.test(id) ? "aug" : /item/i.test(id) ? "item" : e && (e[2] > 0 || e[3] === 2) ? "champ" : "trait";
+    let DF = { d: {}, fix: {} }, extra = [], loaded = false;
+    function dfRow(id){
+      const e = DF.d[id] || [], f = DF.fix[id] || null;
+      const curName = f && f.n || e[0] || "", curIcon = f && f.i || e[1] || "";
+      const badge = f ? "✅ 補正済み" : !e[0] ? "⚠️ 名前なし" : e[3] === 1 ? "⚠️ 仮の名前（アイコンなし）" : e[3] === 2 ? "⚠️ LoLの絵" : !e[1] ? "⚠️ アイコンなし" : "";
+      return '<div class="row dfRow" data-id="' + e3(id) + '" style="gap:6px;flex-wrap:wrap;align-items:center;border:1px dashed var(--border);border-radius:12px;padding:6px 10px;margin:5px 0">' +
+        '<img class="dfImg" src="' + e3(ic(curIcon)) + '" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#0002" onerror="this.style.visibility=\'hidden\'">' +
+        '<input type="text" class="dfN" placeholder="' + e3(e[0] || "日本語名") + '" value="' + e3(f && f.n || "") + '" style="width:150px">' +
+        '<input type="text" class="dfI" placeholder="' + e3(e[1] ? "（自動のアイコン）" : "アイコン画像のURL") + '" value="' + e3(f && f.i && !/^data:/.test(f.i) ? f.i : "") + '"' + (f && /^data:/.test(f.i || "") ? ' data-img="' + e3(f.i) + '"' : "") + ' style="width:170px">' +
+        '<button class="mini dfPic" type="button">画像</button>' +
+        '<button class="mini grad dfSave" type="button">保存</button>' +
+        (f ? '<button class="mini dfUndo" type="button">戻す</button>' : "") +
+        '<span class="hint" style="margin:0;font-size:11px">' + e3(id) + (badge ? "　" + badge : "") + (f && f.by ? "（" + e3(f.by) + "）" : "") + "</span></div>";
+    }
+    function dfList(){
+      const q = $("dfQ").value.trim().toLowerCase(), k = $("dfKind").value, st = $("dfSet").value, only = $("dfOnly").checked;
+      const ids = [...new Set(Object.keys(DF.d).concat(Object.keys(DF.fix), extra))];
+      const rows = ids.filter(id => {
+        const e = DF.d[id], f = DF.fix[id];
+        if (extra.includes(id)) return true;
+        if (k && kindOf(id, e) !== k) return false;
+        if (st && setOf(id) !== st) return false;
+        if (only && !f && e && e[0] && e[1] && !e[3]) return false;
+        if (q && !(id.toLowerCase().includes(q) || String(e && e[0] || "").toLowerCase().includes(q) || String(f && f.n || "").toLowerCase().includes(q))) return false;
+        return true;
+      }).sort((a, b) => (DF.d[a] && DF.d[a][2] || 0) - (DF.d[b] && DF.d[b][2] || 0) || String(DF.d[a] && DF.d[a][0] || a).localeCompare(String(DF.d[b] && DF.d[b][0] || b), "ja"));
+      const LIM = 120;
+      $("dfRows").innerHTML = rows.length ? rows.slice(0, LIM).map(dfRow).join("") + (rows.length > LIM ? '<div class="hint">ほか ' + (rows.length - LIM) + "件（さがす・しぼりこみで出せます）</div>" : "") : '<div class="hint">ありません</div>';
+      $("dfStat").textContent = rows.length + "件" + (Object.keys(DF.fix).length ? "・補正 " + Object.keys(DF.fix).length + "件" : "");
+      dfBind();
+    }
+    let picRow = null;
+    function dfBind(){
+      document.querySelectorAll("#dfRows .dfRow").forEach(r => {
+        const id = r.dataset.id;
+        r.querySelector(".dfI").oninput = ev => { delete ev.target.dataset.img; const v = ev.target.value.trim(); r.querySelector(".dfImg").style.visibility = ""; r.querySelector(".dfImg").src = v ? ic(v) : ic(DF.d[id] && DF.d[id][1]); };
+        r.querySelector(".dfPic").onclick = () => { picRow = r; $("dfFile").value = ""; $("dfFile").click(); };
+        r.querySelector(".dfSave").onclick = () => { const inp = r.querySelector(".dfI"); dfSave(id, r.querySelector(".dfN").value, inp.dataset.img || inp.value); };
+        const u = r.querySelector(".dfUndo"); if (u) u.onclick = () => dfSave(id, "", "");
+      });
+    }
+    async function dfSave(id, n, i){
+      $("dfStat").textContent = "保存中…";
+      try {
+        await C.saveReviewDictFix(id, n, i);
+        if (n.trim() || i.trim()) DF.fix[id] = { n: n.trim(), i: i.trim(), by: "", at: Date.now() }; else delete DF.fix[id];
+        dfList(); $("dfStat").textContent = "保存しました（TFT振り返りを開き直すと反映されます）";
+      } catch(e){ $("dfStat").textContent = "保存できませんでした：" + e.message; }
+    }
+    $("dfFile").onchange = () => {
+      const f = $("dfFile").files[0], r = picRow; if (!f || !r) return;
+      const img = new Image(), url = URL.createObjectURL(f);
+      img.onload = () => {
+        const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+        const s = Math.min(img.width, img.height), g = cv.getContext("2d");
+        g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 64, 64);
+        let d = cv.toDataURL("image/webp", .85); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/png");
+        URL.revokeObjectURL(url);
+        const inp = r.querySelector(".dfI"); inp.value = ""; inp.dataset.img = d; inp.placeholder = "（画像ファイル）";
+        r.querySelector(".dfImg").style.visibility = ""; r.querySelector(".dfImg").src = d;
+      };
+      img.src = url;
+    };
+    async function dfLoad(){
+      $("dfStat").textContent = "読み込み中…";
+      try {
+        DF = await C.loadReviewDict(true);
+        const sets = [...new Set(Object.keys(DF.d).map(setOf).filter(Boolean))].sort((a, b) => b - a);
+        const prev = $("dfSet").value;
+        $("dfSet").innerHTML = sets.map(x => '<option value="' + x + '">Set ' + x + "</option>").join("") + '<option value="">全セット</option>';
+        if (loaded && prev !== undefined) $("dfSet").value = prev;
+        loaded = true; dfList();
+      } catch(e){ $("dfStat").textContent = "読み込めませんでした：" + e.message; }
+    }
+    ["dfQ", "dfKind", "dfSet", "dfOnly"].forEach(k => $(k).addEventListener(k === "dfQ" ? "input" : "change", dfList));
+    $("dfLoad").onclick = dfLoad;
+    $("dfNewAdd").onclick = () => { const id = $("dfNewId").value.trim(); if (!id) return; if (!extra.includes(id)) extra.unshift(id); $("dfNewId").value = ""; dfList(); };
+    if (rt) rt.addEventListener("click", () => { if (!loaded) dfLoad(); });
+    if (document.querySelector("#p-review.on")) dfLoad();
+  }
 })();
 </script>
 </body>

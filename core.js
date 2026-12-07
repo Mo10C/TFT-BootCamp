@@ -5742,6 +5742,7 @@
        review_s<セット> … みんなの統計用の集計 { users: { <uid>: "<JSON: { <キュー>: 集計 }>" }, at }
        review_idx     … 名簿 { users: { <uid>: { name, riotId, n, at, lastTs } }, sets: { "19": true }, at }
        review_dict    … 日本語名とアイコン { d: "<JSON: { <id>: [名前, アイコンのパス, コスト] }>", at }
+       review_dictfix … 管理画面での名前・アイコンの補正 { f: { <id>: { n, i, by, at } } }（review_dict より優先）
        review_cfg     … 取り込みの状態 { requestAt, handledAt, lastAt, lastResult }
      ============================================================= */
   const ReviewCore = (function () {
@@ -5946,8 +5947,41 @@
     return { comps, assign };
   }
 
+
+  /* ---- プロの統計（review.html の「🏆 プロの統計」） ----
+     review_pros … { list: [{ key, name, riotId, server }], st: { <key>: { at, n, puuid, rid, err, sum } } }
+     プロの試合は review_<key>（key は p_…）に、メンバーと同じ形で入れる（みんなの統計には混ぜない） */
+  const proKey = rid => "p_" + compId([String(rid || "").trim().toLowerCase()]).slice(1);
+  // 試合ID（JP1_… KR_… NA1_… など）→ Riot の地域
+  const regionOfMatch = id => {
+    const p = String(id || "").split("_")[0].toUpperCase();
+    if (/^(NA1|BR1|LA1|LA2)$/.test(p)) return "americas";
+    if (/^(EUW1|EUN1|TR1|RU|ME1)$/.test(p)) return "europe";
+    if (/^(OC1|PH2|SG2|TH2|TW2|VN2)$/.test(p)) return "sea";
+    return "asia";
+  };
+  const PRO_SERVERS = [["jp", "日本（JP）", "asia"], ["kr", "韓国（KR）", "asia"], ["na", "北米（NA）", "americas"], ["br", "ブラジル（BR）", "americas"],
+    ["lan", "ラテンアメリカ北（LAN）", "americas"], ["las", "ラテンアメリカ南（LAS）", "americas"], ["euw", "西ヨーロッパ（EUW）", "europe"],
+    ["eune", "北・東ヨーロッパ（EUNE）", "europe"], ["tr", "トルコ（TR）", "europe"], ["me", "中東（ME）", "europe"],
+    ["oce", "オセアニア（OCE）", "sea"], ["sea", "東南アジア（SEA）", "sea"], ["tw", "台湾（TW）", "sea"], ["vn", "ベトナム（VN）", "sea"]];
+  const regionOfServer = s => (PRO_SERVERS.find(x => x[0] === s) || PRO_SERVERS[0])[2];
+  // 一覧に出す成績：いちばん新しいセットのランク（ランクが無ければ全部）
+  function quickSum(list) {
+    const sets = Array.from(new Set(list.map(m => m.set))).filter(x => x != null).sort((a, b) => b - a);
+    const st = sets[0];
+    let a = list.filter(m => m.set === st);
+    const r = a.filter(m => qg(m) === "rank");
+    if (r.length) a = r;
+    const n = a.length;
+    if (!n) return null;
+    const pls = a.map(m => m.me.pl | 0);
+    return { set: st, q: r.length ? "rank" : "all", n, avg: pls.reduce((x, y) => x + y, 0) / n,
+      t4: pls.filter(x => x <= 4).length / n, w: pls.filter(x => x === 1).length / n, last: (list[0] && list[0].ts) || 0 };
+  }
+
   return { looseId, MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl,
-    VER, boardDoc, unitSet, boardsOf, parseBoards, boardSim, compId, clusterBoards };
+    VER, boardDoc, unitSet, boardsOf, parseBoards, boardSim, compId, clusterBoards,
+    proKey, regionOfMatch, PRO_SERVERS, regionOfServer, quickSum };
   })();
   window.ReviewCore = ReviewCore;
 
@@ -5983,6 +6017,22 @@
     Object.entries(d.users || {}).forEach(([uid, s]) => { out[uid] = RC().parseBoards(s); });
     return out;
   }
+  // プロの一覧と取り込みの状態 { list: [{ key, name, riotId, server }], st: { <key>: {...} } }
+  async function loadReviewPros() {
+    const d = (await rvGet("review_pros")) || {};
+    return { list: Array.isArray(d.list) ? d.list.filter(x => x && x.key && x.riotId) : [], st: d.st || {} };
+  }
+  async function saveReviewPros(list) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const db = openDb();
+    if (!db) throw new Error("データベースにつながっていません");
+    const seen = new Set();
+    const clean = (list || []).map(x => ({ name: String(x.name || "").trim().slice(0, 24), riotId: String(x.riotId || "").trim(), server: String(x.server || "jp") }))
+      .filter(x => /^.+#.+$/.test(x.riotId)).map(x => Object.assign(x, { key: RC().proKey(x.riotId), name: x.name || x.riotId.split("#")[0] }))
+      .filter(x => !seen.has(x.key) && seen.add(x.key));
+    await db.collection("lboard_index").doc("review_pros").set({ list: clean, at: Date.now() }, { merge: true });
+    return clean;
+  }
   // 構成の名前 [{ id, u, n, by, byName, at }]
   async function loadReviewComps() {
     const d = (await rvGet("review_comps")) || {};
@@ -5998,15 +6048,44 @@
     await db.collection("lboard_index").doc("review_comps").set({ c: { [id]: c } }, { merge: true });
     return Object.assign({ id }, c);
   }
-  async function loadReviewDict() {
-    const d = await rvGet("review_dict");
-    try { return d && d.d ? JSON.parse(d.d) : {}; } catch (e) { return {}; }
+  /* 日本語名とアイコン。管理画面の「名前・アイコンの補正」（review_dictfix）があれば、そちらを優先する
+     raw=true … 補正をかける前のもの（{ d, fix }）を返す（管理画面用） */
+  async function loadReviewDict(raw) {
+    const [d, fx] = await Promise.all([rvGet("review_dict"), rvGet("review_dictfix").catch(() => null)]);
+    let dict = {};
+    try { dict = d && d.d ? JSON.parse(d.d) : {}; } catch (e) { dict = {}; }
+    const fix = {};
+    Object.entries((fx && fx.f) || {}).forEach(([id, f]) => { if (f && (f.n || f.i)) fix[id] = f; });
+    if (raw) return { d: dict, fix };
+    Object.entries(fix).forEach(([id, f]) => {
+      if (!f || (!f.n && !f.i)) return;
+      const o = dict[id] || [];
+      dict[id] = [f.n || o[0] || "", f.i || o[1] || "", o[2] || 0, 9];
+    });
+    return dict;
+  }
+  // 補正をいつ変えたか（TFT振り返りが、この端末の日本語名を読み直すかどうかの判断に使う）
+  async function loadReviewDictFixAt() {
+    const fx = await rvGet("review_dictfix");
+    return (fx && fx.at) || 0;
+  }
+  // 名前・アイコンの補正を保存（名前もアイコンも空なら補正を外す）
+  async function saveReviewDictFix(id, name, icon, session) {
+    const db = openDb();
+    if (!db) throw new Error("データベースにつながっていません");
+    id = String(id || "").trim();
+    if (!id) throw new Error("ID がありません");
+    const n = String(name || "").trim().slice(0, 40), i = String(icon || "").trim();
+    if (i.length > 60000) throw new Error("アイコンの画像が大きすぎます");
+    const s = session || Session.get();
+    const v = n || i ? { n, i, by: (s && s.discord && s.discord.name) || "", at: Date.now() } : firebase.firestore.FieldValue.delete();
+    await db.collection("lboard_index").doc("review_dictfix").set({ f: { [id]: v }, at: Date.now() }, { merge: true });
   }
   // 日本語名を足す（だれかが日本語データを読んだら、みんなのぶんにも足しておく）
   async function addReviewDict(add) {
     const db = openDb();
     if (!db || !add || !Object.keys(add).length) return;
-    const cur = await loadReviewDict();
+    const cur = (await loadReviewDict(true)).d;   // 補正をかける前のもの（補正を review_dict に焼きこまない）
     let n = 0;
     Object.entries(add).forEach(([k, v]) => { if (!cur[k] || (!cur[k][1] && v[1])) { cur[k] = v; n++; } });
     if (n) await db.collection("lboard_index").doc("review_dict").set({ d: JSON.stringify(cur), at: Date.now() }, { merge: true });
@@ -6049,7 +6128,7 @@
     if (!cfg.workerUrl) throw new Error("Worker URL が未設定です");
     const u = new URL(cfg.workerUrl.replace(/\/$/, "") + path);
     Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
-    u.searchParams.set("region", cfg.region || "asia");
+    if (!params.region) u.searchParams.set("region", cfg.region || "asia");
     for (let i = 0; ; i++) {
       const r = await fetch(u.toString());
       if (r.status === 429 && i < 5) { const w = Math.min(60, 10 * 2 ** i); if (log) log("混み合っているので " + w + "秒まって、もう一度…"); await new Promise(z => setTimeout(z, w * 1000)); continue; }
@@ -6065,7 +6144,7 @@
   const lobCache = {};
   async function loadReviewLobby(matchId) {
     if (lobCache[matchId]) return lobCache[matchId];
-    const raw = await rvCall("/match", { matchId });
+    const raw = await rvCall("/match", { matchId, region: RC().regionOfMatch(matchId) });   // 海外のプロの試合も読めるように、試合IDから地域を決める
     const parts = ((raw && raw.info) || {}).participants || [];
     const out = parts.map(p => ({
       puuid: p.puuid, n: p.riotIdGameName ? p.riotIdGameName + "#" + (p.riotIdTagline || "") : "プレイヤー",
@@ -6161,7 +6240,7 @@
     unitsOf, unitName, unitPlayers, unitOfPlayer,
     tableStandings, overallStandings,
     Riot, DiscordAuth, RiotConfig, Session,
-    loadReviewUser, loadReviewLobby, loadReviewIdx, loadReviewBoards, loadReviewComps, saveReviewComp, loadReviewSum, loadReviewDict, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
+    loadReviewUser, loadReviewLobby, loadReviewIdx, loadReviewBoards, loadReviewComps, saveReviewComp, loadReviewPros, saveReviewPros, loadReviewSum, loadReviewDict, loadReviewDictFixAt, saveReviewDictFix, addReviewDict, saveReviewUser, importReviewSelf, requestReviewAll, loadReviewCfg,
     rankLabel, rankColor, rankIcon, rankIconLabel, rankTiers,
     loadRankIcons, saveRankIcons, rankIconSet, rankIconOf, tierEmoji, normRankIcons
   };
