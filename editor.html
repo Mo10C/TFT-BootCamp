@@ -1270,7 +1270,7 @@ body.ad-on{overflow:hidden}
       <div class="lead">ここに入れたプロの試合を、Bot がメンバーと同じく1時間ごとに取り込みます。
         TFT振り返りの「🏆 プロの統計」で、自分の統計と同じ項目（試合の一覧・分析・構成など）が見られます。<br>
         ・Riot ID は「名前#タグ」（例 Mo10C#819）　・サーバーは、その人がふだん遊んでいるところ（試合を取りに行く先が変わります）<br>
-        ・プロの試合は「みんなの統計」には入りません　・はじめての人は直近40試合を取り込みます</div>
+        ・プロの試合は「みんなの統計」には入りません　・<b>全試合</b>を取り込みます（古い試合は1回に200試合ずつさかのぼるので、全部そろうまで数時間かかります。Railway の <code>REVIEW_PRO_BACKFILL</code> で数を変えられます）</div>
       <div id="prRows"></div>
       <div class="row"><button class="mini" id="prAdd" type="button">＋ プロを足す</button>
         <button class="mini grad" id="prSave" type="button">保存</button>
@@ -1907,7 +1907,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261210"></script>
+<script src="core.js?v=20261211"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -6482,7 +6482,7 @@ body.ad-on{overflow:hidden}
     function prRow(p){
       p = p || { name: "", riotId: "", server: "jp" };
       const st = p.key ? prSt[p.key] : null;
-      const note = !p.key ? "" : st && st.err ? "⚠️ " + st.err : st && st.at ? "✅ " + (st.n || 0) + "試合（" + fmt2(st.at) + "）" : "⏳ まだ取り込んでいません";
+      const note = !p.key ? "" : st && st.err ? "⚠️ " + st.err : st && st.at ? "✅ " + (st.n || 0) + "試合" + (st.full ? "・全試合" : "・さかのぼり中") + "（" + fmt2(st.at) + "）" : "⏳ まだ取り込んでいません";
       return '<div class="row prRow" style="gap:6px;flex-wrap:wrap;border:1px dashed var(--border);border-radius:12px;padding:8px 10px;margin:6px 0">' +
         '<input type="text" class="prName" placeholder="表示名（例 ○○選手）" value="' + esc2(p.name) + '" style="width:150px">' +
         '<input type="text" class="prRid" placeholder="Riot ID（名前#タグ）" value="' + esc2(p.riotId) + '" style="width:190px">' +

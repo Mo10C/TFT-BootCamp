@@ -5997,9 +5997,18 @@
   }
   // 1人ぶんの試合（新しい順）
   async function loadReviewUser(uid) {
-    const d = await rvGet(RC().docOf(uid));
+    const doc = RC().docOf(uid), d = await rvGet(doc);
+    let matches = RC().parseMatches(d && d.m);
+    // プロは全試合を半月ごとのドキュメントに分けて保存している（chunks: { "2026-12a": 試合数 }）
+    const ks = Object.keys((d && d.chunks) || {});
+    if (ks.length) {
+      const parts = await Promise.all(ks.map(k => rvGet(doc + "__" + k).catch(() => null)));
+      const seen = new Set(matches.map(x => x.id));
+      parts.forEach(c => RC().parseMatches(c && c.m).forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); matches.push(x); } }));
+      matches.sort((a, b) => b.ts - a.ts);
+    }
     return { uid, name: (d && d.name) || "", riotId: (d && d.riotId) || "", puuid: (d && d.puuid) || "", at: (d && d.at) || 0, lastTs: (d && d.lastTs) || 0, v: (d && d.v) || 0,
-      matches: RC().parseMatches(d && d.m) };
+      matches };
   }
   async function loadReviewIdx() {
     const d = (await rvGet("review_idx")) || {};

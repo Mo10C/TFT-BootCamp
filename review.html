@@ -316,7 +316,7 @@ button.rk:hover{background:var(--surface-2)}
 <div id="toast2" class="toast2" hidden></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261210"></script>
+<script src="core.js?v=20261211"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -999,7 +999,7 @@ async function renderPro(){
     <div class="pros">${P.list.map(p=>{const st=P.st[p.key]||{},sm=st.sum;
       return `<button class="pro" data-user="${esc(p.key)}">
         <span class="pn">${esc(p.name)}<span class="sv">${esc(serverName(p.server))}</span></span>
-        <span class="rid">${esc(p.riotId)}${st.at?' ・ '+(st.n||0)+'試合 ・ 更新 '+dt(st.at):' ・ まだ取り込んでいません（1時間以内に始まります）'}</span>
+        <span class="rid">${esc(p.riotId)}${st.at?' ・ '+(st.n||0)+'試合'+(st.full?'（全試合）':'（過去の試合をさかのぼって取り込み中）')+' ・ 更新 '+dt(st.at):' ・ まだ取り込んでいません'+(IS_ADMIN?'（下の「今すぐ取り込む」ですぐ始まります）':'（1時間以内に始まります）')}</span>
         ${sm?`<span class="ps"><div><span>${esc(setLabel(sm.set))} ${sm.q==='rank'?'ランク':'すべて'}</span><b>${sm.n}</b></div><div><span>平均順位</span><b>${f2(sm.avg)}</b></div><div><span>TOP4率</span><b>${pct(sm.t4)}</b></div><div><span>1位率</span><b>${pct(sm.w)}</b></div></span>`:''}
         ${st.err?`<span class="er">⚠️ 取り込めませんでした：${esc(st.err)}</span>`:''}</button>`}).join('')}</div>${adminNote}</div>`;
 }
