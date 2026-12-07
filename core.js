@@ -5898,11 +5898,13 @@
   const TT_CHAMPS = "varus elise olaf katarina kayn kennen ziggs sett zoe taric gnar neeko yunara lillia kobuko annie illaoi ezreal karthus camille qiyana gragas jax nasus lux lucian renataglasc renekton ashe samira seraphine tristana lulu amumu viego ekko ksante kaisa galio syndra swain senna draven bard briar braum malzahar evelynn tibbers ahri aurora garen graves xayah shyvana jhin mel yuumi yone yorick leona locke alistar alune wukong vayne kayle zac jinx thresh yasuo vi zeri twistedfate drmundo nidalee nunu missfortune rell akalikda akali_truedamage aphelios gwen janna taliyah teemo pyke vladimir mordekaiser leesin smeech sona baronnashor rakan demonvision_infernalidol trainingdummy".split(" ");
   const TT = {}; TT_CHAMPS.forEach(x => { TT[x.replace(/[^a-z0-9]/g, "")] = x; });
   const TT_SETS = { "19": 1 };
+  // ID からセットの番号（TFT19_Ahri・DA_19_Ahri・DA_Ashe19 のどれでも 19）
+  const setOfId = id => { const s = String(id || ""); const m = s.match(/^tft(\d+)/i) || s.match(/(?:^|_)(\d{1,2})_/) || s.match(/[a-z](\d{1,2})$/i); return m ? m[1] : ""; };
   function champIcon(id, e) {
-    const m = String(id || "").match(/^tft(\d+)_/i);
-    if (!m || !TT_SETS[m[1]] || /augment|item|trait/i.test(id)) return "";
+    const st = setOfId(id);
+    if (!TT_SETS[st] || /augment|item|trait/i.test(id)) return "";
     const k = looseId(id), x = TT[k] || (e && (e[2] > 0 || e[3] === 2) ? k : "");
-    return x ? "https://img.tftips.app/champ/sm/" + m[1] + "_" + x + ".avif?v=3" : "";
+    return x ? "https://img.tftips.app/champ/sm/" + st + "_" + x + ".avif?v=3" : "";
   }
 
 
@@ -5990,7 +5992,7 @@
       t4: pls.filter(x => x <= 4).length / n, w: pls.filter(x => x === 1).length / n, last: (list[0] && list[0].ts) || 0 };
   }
 
-  return { looseId, MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl, champIcon,
+  return { looseId, MAX_KEEP, CD, QG, KINDS, docOf, sumDoc, qg, mainTrait, compact, parseMatches, keepIds, keysOf, aggregate, idsOf, dictFrom, iconUrl, champIcon, setOfId,
     VER, boardDoc, unitSet, boardsOf, parseBoards, boardSim, compId, clusterBoards,
     proKey, regionOfMatch, PRO_SERVERS, regionOfServer, quickSum };
   })();

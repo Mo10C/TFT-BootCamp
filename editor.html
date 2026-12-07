@@ -1907,7 +1907,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261208"></script>
+<script src="core.js?v=20261209"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -6529,15 +6529,15 @@ body.ad-on{overflow:hidden}
     const RC = window.ReviewCore || {};
     const ic = p => p ? (RC.iconUrl ? RC.iconUrl(p) : p) : "";
     const e3 = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    const setOf = id => { const m = String(id).match(/^TFT(\d+)/i); return m ? m[1] : ""; };
+    const setOf = id => RC.setOfId ? RC.setOfId(id) : ((String(id).match(/^TFT(\d+)/i) || [])[1] || "");
     const kindOf = (id, e) => /augment/i.test(id) ? "aug" : /item/i.test(id) ? "item" : e && (e[2] > 0 || e[3] === 2) ? "champ" : "trait";
     let DF = { d: {}, fix: {} }, extra = [], loaded = false;
     function dfRow(id){
       const e = DF.d[id] || [], f = DF.fix[id] || null;
       const curName = f && f.n || e[0] || "", tt = !(f && f.i) && RC.champIcon ? RC.champIcon(id, e) : "", curIcon = tt || f && f.i || e[1] || "";
-      const badge = f ? "✅ 補正済み" : !e[0] ? "⚠️ 名前なし" : e[3] === 1 ? "⚠️ 仮の名前（アイコンなし）" : e[3] === 2 ? "⚠️ LoLの絵" : !e[1] ? "⚠️ アイコンなし" : "";
+      const badge = f ? "✅ 補正済み" : !e[0] ? "⚠️ 名前なし" : tt ? "🖼 TFTipsの絵" : e[3] === 1 ? "⚠️ 仮の名前（アイコンなし）" : e[3] === 2 ? "⚠️ LoLの絵" : !e[1] ? "⚠️ アイコンなし" : "";
       return '<div class="row dfRow" data-id="' + e3(id) + '" style="gap:6px;flex-wrap:wrap;align-items:center;border:1px dashed var(--border);border-radius:12px;padding:6px 10px;margin:5px 0">' +
-        '<img class="dfImg" src="' + e3(ic(curIcon)) + '" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#0002" onerror="this.style.visibility=\'hidden\'">' +
+        '<img class="dfImg" src="' + e3(ic(curIcon)) + '"' + (tt && e[1] ? ' data-fb="' + e3(ic(e[1])) + '"' : "") + ' alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#0002" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=\'\'}else this.style.visibility=\'hidden\'">' +
         '<input type="text" class="dfN" placeholder="' + e3(e[0] || "日本語名") + '" value="' + e3(f && f.n || "") + '" style="width:150px">' +
         '<input type="text" class="dfI" placeholder="' + e3(e[1] ? "（自動のアイコン）" : "アイコン画像のURL") + '" value="' + e3(f && f.i && !/^data:/.test(f.i) ? f.i : "") + '"' + (f && /^data:/.test(f.i || "") ? ' data-img="' + e3(f.i) + '"' : "") + ' style="width:170px">' +
         '<button class="mini dfPic" type="button">画像</button>' +
@@ -6553,7 +6553,7 @@ body.ad-on{overflow:hidden}
         if (extra.includes(id)) return true;
         if (k && kindOf(id, e) !== k) return false;
         if (st && setOf(id) !== st) return false;
-        if (only && !f && e && e[0] && e[1] && !e[3]) return false;
+        if (only && !f && e && e[0] && ((e[1] && !e[3]) || (RC.champIcon && RC.champIcon(id, e)))) return false;
         if (q && !(id.toLowerCase().includes(q) || String(e && e[0] || "").toLowerCase().includes(q) || String(f && f.n || "").toLowerCase().includes(q))) return false;
         return true;
       }).sort((a, b) => (DF.d[a] && DF.d[a][2] || 0) - (DF.d[b] && DF.d[b][2] || 0) || String(DF.d[a] && DF.d[a][0] || a).localeCompare(String(DF.d[b] && DF.d[b][0] || b), "ja"));
