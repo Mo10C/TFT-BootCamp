@@ -1274,6 +1274,7 @@ body.ad-on{overflow:hidden}
       <div id="prRows"></div>
       <div class="row"><button class="mini" id="prAdd" type="button">＋ プロを足す</button>
         <button class="mini grad" id="prSave" type="button">保存</button>
+        <button class="mini" id="prReq" type="button">🔄 プロの試合を今すぐ取り込む</button>
         <a class="mini" href="review.html#pro" target="_blank" rel="noopener">プロの統計を開く ↗</a>
         <span class="hint" id="prStat"></span></div>
     </div>
@@ -1906,7 +1907,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261207"></script>
+<script src="core.js?v=20261208"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -6507,6 +6508,18 @@ body.ad-on{overflow:hidden}
       try { const saved = await C.saveReviewPros(list); $("prStat").textContent = "保存しました（" + saved.length + "人）。1時間以内に Bot が取り込みます（「全員ぶん今すぐ取り込む」ですぐにも）"; prLoad(); }
       catch(e){ $("prStat").textContent = "保存できませんでした：" + e.message; }
     };
+    $("prReq").onclick = async () => {
+      try {
+        await C.requestReviewPros([]); const t0 = Date.now();
+        $("prStat").textContent = "Botにお願いしました（1分以内に始まります）";
+        const iv = setInterval(async () => {
+          const c = await C.loadReviewCfg().catch(() => ({}));
+          if ((c.lastProAt || 0) > t0 || (c.lastAt || 0) > t0) { clearInterval(iv); $("prStat").textContent = c.lastResult || "取り込みました"; prLoad(); rvLoad(); }
+          else if (Date.now() - t0 > 5 * 60e3) clearInterval(iv);
+          else if (c.running) $("prStat").textContent = "🔄 取り込み中…";
+        }, 15000);
+      } catch(e){ $("prStat").textContent = "できませんでした：" + e.message; }
+    };
     if (rt) rt.addEventListener("click", prLoad);
     if (document.querySelector("#p-review.on")) prLoad();
   }
@@ -6521,7 +6534,7 @@ body.ad-on{overflow:hidden}
     let DF = { d: {}, fix: {} }, extra = [], loaded = false;
     function dfRow(id){
       const e = DF.d[id] || [], f = DF.fix[id] || null;
-      const curName = f && f.n || e[0] || "", curIcon = f && f.i || e[1] || "";
+      const curName = f && f.n || e[0] || "", tt = !(f && f.i) && RC.champIcon ? RC.champIcon(id, e) : "", curIcon = tt || f && f.i || e[1] || "";
       const badge = f ? "✅ 補正済み" : !e[0] ? "⚠️ 名前なし" : e[3] === 1 ? "⚠️ 仮の名前（アイコンなし）" : e[3] === 2 ? "⚠️ LoLの絵" : !e[1] ? "⚠️ アイコンなし" : "";
       return '<div class="row dfRow" data-id="' + e3(id) + '" style="gap:6px;flex-wrap:wrap;align-items:center;border:1px dashed var(--border);border-radius:12px;padding:6px 10px;margin:5px 0">' +
         '<img class="dfImg" src="' + e3(ic(curIcon)) + '" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#0002" onerror="this.style.visibility=\'hidden\'">' +

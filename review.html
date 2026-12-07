@@ -316,7 +316,7 @@ button.rk:hover{background:var(--surface-2)}
 <div id="toast2" class="toast2" hidden></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261207"></script>
+<script src="core.js?v=20261208"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -387,8 +387,10 @@ function pretty(id){
 }
 const nm=id=>{const e=S.dict[id];return e&&e[0]?e[0]:pretty(id)};
 function ico(id,cls){
-  const e=S.dict[id],name=e&&e[0]?e[0]:pretty(id),src=e&&e[1]?R.iconUrl(e[1]):'';
-  return `<span class="ico ${cls||''}" title="${esc(name)}"><b>${esc(name.slice(0,2))}</b>${src?`<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
+  const e=S.dict[id],name=e&&e[0]?e[0]:pretty(id),own=e&&e[1]?R.iconUrl(e[1]):'';
+  // チャンピオンは TFTips の絵（管理画面で補正したアイコンがあれば、そちらを優先）。出なければ公式データのアイコン
+  const tt=e&&e[3]===9&&e[1]?'':(R.champIcon?R.champIcon(id,e):''),src=tt||own,fb=tt&&own?own:'';
+  return `<span class="ico ${cls||''}" title="${esc(name)}"><b>${esc(name.slice(0,2))}</b>${src?`<img src="${esc(src)}"${fb?` data-fb="${esc(fb)}"`:''} alt="" loading="lazy" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else this.remove()">`:''}</span>`;
 }
 
 /* ================= 試合データ ================= */
@@ -539,7 +541,8 @@ function headHTML(){
   if(!isMine()){
     return `<div class="panel"><div class="who">${avImg(S.viewUid).replace('<img','<img class="av"')}
       <div><div class="nm">${esc(nameOf(S.viewUid))} ${isPro(S.viewUid)?'<span class="probadge">PRO</span>':'さん'}の統計</div><div class="sub">${esc(d.riotId||'')}${isPro(S.viewUid)&&proOf(S.viewUid)?' ・ '+esc(serverName(proOf(S.viewUid).server)):''} ・ ${n}試合${d.at?' ・ 最終取り込み '+dt(d.at):''}</div></div>
-      <span class="spacer"></span>${isPro(S.viewUid)?'<a class="back" href="#pro">← プロの統計にもどる</a>':'<a class="back" href="#all">← みんなの統計にもどる</a>'}</div>
+      <span class="spacer"></span>${isPro(S.viewUid)&&IS_ADMIN?`<button class="btn go sm" data-act="reqpro1" data-key="${esc(S.viewUid)}">🔄 この人の試合を今すぐ取り込む</button>`:''}
+      ${isPro(S.viewUid)?'<a class="back" href="#pro">← プロの統計にもどる</a>':'<a class="back" href="#all">← みんなの統計にもどる</a>'}</div>
       ${isPro(S.viewUid)?'':'<p class="hint">ほかの人の振り返りメモは見られません（メモは本人の端末だけに保存されます）。</p>'}</div>`;
   }
   return `<div class="panel"><div class="who">${session.discord.avatar?`<img class="av" src="${esc(session.discord.avatar)}" alt="">`:''}
@@ -962,12 +965,27 @@ async function prosLoad(force){
   try{S.pros=await C.loadReviewPros();S.prosAt=Date.now()}catch(e){S.pros=S.pros||{list:[],st:{}}}
   return S.pros;
 }
+/* 管理者が「今すぐ取り込む」を押したあと：取り込みが終わったら（最大5分）表示を新しくする */
+function proWatch(key){
+  const t0=Date.now();clearInterval(S.proWatch);
+  S.proWatch=setInterval(async()=>{
+    const c=await C.loadReviewCfg().catch(()=>({}));
+    if(!((c.lastProAt||0)>t0||(c.lastAt||0)>t0)&&Date.now()-t0<5*60e3)return;
+    clearInterval(S.proWatch);
+    if((c.lastProAt||0)>t0||(c.lastAt||0)>t0)toast(c.lastResult||'取り込みました');
+    await prosLoad(true);
+    if(key){delete S.cache[key]}
+    if(S.view==='pro')renderPro();else if(key&&S.viewUid===key)route();
+  },20000);
+}
 async function renderPro(){
   const v=$('#v-pro');
   if(!S.pros)v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';
   const P=await prosLoad();
   if(S.view!=='pro')return;
-  const adminNote=IS_ADMIN?`<p class="hint">プロの追加・削除は 管理コンソール →「<a href="editor.html?tab=p-review">TFT振り返り</a>」→「🏆 プロのRiot ID」で。</p>`:'';
+  const adminNote=IS_ADMIN?`<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><button class="btn go sm" data-act="reqpro">🔄 プロの試合を今すぐ取り込む</button>
+    <span class="hint" style="margin:0">Botが1分以内に取り込みます（1人あたり数十秒）</span></div>
+    <p class="hint">プロの追加・削除は 管理コンソール →「<a href="editor.html?tab=p-review">TFT振り返り</a>」→「🏆 プロのRiot ID」で。</p>`:'';
   if(!P.list.length){v.innerHTML=`<div class="panel"><div class="empty"><h3>まだプロが登録されていません</h3>管理者が Riot ID を登録すると、ここにプロの試合の記録と分析が出ます。</div>${adminNote}</div>`;return}
   v.innerHTML=`<div class="panel"><h2>🏆 プロの統計 <small>${P.list.length}人・名前をタップで、自分の統計と同じ分析が見られます</small></h2>
     <div class="pros">${P.list.map(p=>{const st=P.st[p.key]||{},sm=st.sum;
@@ -1048,6 +1066,9 @@ document.addEventListener('click',e=>{
     case 'import':runImport();break;
     case 'dict':runDict();break;
     case 'addtag':addTag();break;
+    case 'reqpro':case 'reqpro1':{
+      const key=ds.act==='reqpro1'?ds.key:'';
+      C.requestReviewPros(key?[key]:[]).then(()=>{toast('Botにお願いしました（1分以内に始まります）');proWatch(key)},err=>toast(err.message));break;}
     case 'reqall':C.requestReviewAll().then(()=>{toast('Botにお願いしました（1分以内に始まります）');S.rcfg=Object.assign({},S.rcfg,{running:true});renderAll()},err=>toast(err.message));break;
   }
 });
