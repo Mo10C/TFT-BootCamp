@@ -1281,7 +1281,7 @@ body.ad-on{overflow:hidden}
 
     <div class="card">
       <h2>🖊 チャンピオン名・アイコンの補正</h2>
-      <div class="lead">TFT振り返りに出る日本語名とアイコンは、公式データ（Riot の日本語データ）から Bot が自動で作っています。<br>
+      <div class="lead">TFT振り返りに出る日本語名とアイコンは、公式データ（Riot の Data Dragon・日本語）から Bot が自動で作っています。<br>
         まちがっているもの・新しいセットでまだ出ていないものだけ、ここで手で直せます。直した内容は<b>全員の画面</b>に反映され、Bot の自動更新でも上書きされません。<br>
         ・名前もアイコンも空にして保存（または「戻す」）で、自動のものに戻ります　・アイコンは画像のURLか、「画像」ボタンで画像ファイルを入れられます（64×64に縮めて保存）</div>
       <div class="row" style="gap:6px;flex-wrap:wrap">
@@ -1907,7 +1907,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261209"></script>
+<script src="core.js?v=20261210"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -6534,10 +6534,10 @@ body.ad-on{overflow:hidden}
     let DF = { d: {}, fix: {} }, extra = [], loaded = false;
     function dfRow(id){
       const e = DF.d[id] || [], f = DF.fix[id] || null;
-      const curName = f && f.n || e[0] || "", tt = !(f && f.i) && RC.champIcon ? RC.champIcon(id, e) : "", curIcon = tt || f && f.i || e[1] || "";
-      const badge = f ? "✅ 補正済み" : !e[0] ? "⚠️ 名前なし" : tt ? "🖼 TFTipsの絵" : e[3] === 1 ? "⚠️ 仮の名前（アイコンなし）" : e[3] === 2 ? "⚠️ LoLの絵" : !e[1] ? "⚠️ アイコンなし" : "";
+      const curName = f && f.n || e[0] || "", curIcon = f && f.i || e[1] || "";
+      const badge = f ? "✅ 補正済み" : !e[0] ? "⚠️ 名前なし" : e[3] === 1 ? "⚠️ 仮の名前（アイコンなし）" : e[3] === 2 ? "⚠️ LoLの絵" : !e[1] ? "⚠️ アイコンなし" : "";
       return '<div class="row dfRow" data-id="' + e3(id) + '" style="gap:6px;flex-wrap:wrap;align-items:center;border:1px dashed var(--border);border-radius:12px;padding:6px 10px;margin:5px 0">' +
-        '<img class="dfImg" src="' + e3(ic(curIcon)) + '"' + (tt && e[1] ? ' data-fb="' + e3(ic(e[1])) + '"' : "") + ' alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#0002" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=\'\'}else this.style.visibility=\'hidden\'">' +
+        '<img class="dfImg" src="' + e3(ic(curIcon)) + '" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;background:#0002" onerror="this.style.visibility=\'hidden\'">' +
         '<input type="text" class="dfN" placeholder="' + e3(e[0] || "日本語名") + '" value="' + e3(f && f.n || "") + '" style="width:150px">' +
         '<input type="text" class="dfI" placeholder="' + e3(e[1] ? "（自動のアイコン）" : "アイコン画像のURL") + '" value="' + e3(f && f.i && !/^data:/.test(f.i) ? f.i : "") + '"' + (f && /^data:/.test(f.i || "") ? ' data-img="' + e3(f.i) + '"' : "") + ' style="width:170px">' +
         '<button class="mini dfPic" type="button">画像</button>' +
@@ -6553,7 +6553,7 @@ body.ad-on{overflow:hidden}
         if (extra.includes(id)) return true;
         if (k && kindOf(id, e) !== k) return false;
         if (st && setOf(id) !== st) return false;
-        if (only && !f && e && e[0] && ((e[1] && !e[3]) || (RC.champIcon && RC.champIcon(id, e)))) return false;
+        if (only && !f && e && e[0] && e[1] && !e[3]) return false;
         if (q && !(id.toLowerCase().includes(q) || String(e && e[0] || "").toLowerCase().includes(q) || String(f && f.n || "").toLowerCase().includes(q))) return false;
         return true;
       }).sort((a, b) => (DF.d[a] && DF.d[a][2] || 0) - (DF.d[b] && DF.d[b][2] || 0) || String(DF.d[a] && DF.d[a][0] || a).localeCompare(String(DF.d[b] && DF.d[b][0] || b), "ja"));

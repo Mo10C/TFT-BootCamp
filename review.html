@@ -316,7 +316,7 @@ button.rk:hover{background:var(--surface-2)}
 <div id="toast2" class="toast2" hidden></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261209"></script>
+<script src="core.js?v=20261210"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -387,10 +387,8 @@ function pretty(id){
 }
 const nm=id=>{const e=S.dict[id];return e&&e[0]?e[0]:pretty(id)};
 function ico(id,cls){
-  const e=S.dict[id],name=e&&e[0]?e[0]:pretty(id),own=e&&e[1]?R.iconUrl(e[1]):'';
-  // チャンピオンは TFTips の絵（管理画面で補正したアイコンがあれば、そちらを優先）。出なければ公式データのアイコン
-  const tt=e&&e[3]===9&&e[1]?'':(R.champIcon?R.champIcon(id,e):''),src=tt||own,fb=tt&&own?own:'';
-  return `<span class="ico ${cls||''}" title="${esc(name)}"><b>${esc(name.slice(0,2))}</b>${src?`<img src="${esc(src)}"${fb?` data-fb="${esc(fb)}"`:''} alt="" loading="lazy" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else this.remove()">`:''}</span>`;
+  const e=S.dict[id],name=e&&e[0]?e[0]:pretty(id),src=e&&e[1]?R.iconUrl(e[1]):'';
+  return `<span class="ico ${cls||''}" title="${esc(name)}"><b>${esc(name.slice(0,2))}</b>${src?`<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
 }
 
 /* ================= 試合データ ================= */
@@ -748,23 +746,33 @@ function renderMe(){
 }
 // 日本語名が出ないとき（まだ Bot が名前を足していない新しいオーグメントなど）
 function dictHTML(){
-  const ids=R.idsOf(mine()),miss=[...ids].filter(id=>!S.dict[id]).length;
+  const ids=R.idsOf(mine()),miss=[...ids].filter(id=>!S.dict[id]||S.dict[id][3]===1||S.dict[id][3]===2).length;   // 名前が無い・仮の名前・LoLの絵
   if(!miss)return '';
-  return `<div class="panel"><h2>🈳 日本語名が出ていないものがあります <small>${miss}件</small></h2>
-    <p class="hint" style="margin-top:0">毎晩の自動取り込みのときに足されます。すぐ見たいときは、ここで日本語データ（約30MB）を読み込めます。読み込んだ名前は、みんなのぶんにも足されます。</p>
+  return `<div class="panel"><h2>🈳 日本語名・アイコンが正しくないものがあります <small>${miss}件</small></h2>
+    <p class="hint" style="margin-top:0">Botの自動取り込み（1時間ごと）のときに直ります。すぐ直したいときは、ここで日本語データ（Riot 公式）を読み込めます。読み込んだ名前は、みんなのぶんにも足されます。</p>
     <button class="btn" data-act="dict">日本語データを読み込む</button></div>`;
 }
 async function runDict(){
   if(IMP.busy)return;
-  IMP.busy=true;IMP.log=['日本語データを読み込んでいます（CommunityDragon・約30MB）…'];IMP.p=.1;renderMe();
+  IMP.busy=true;IMP.log=['日本語データを読み込んでいます（Riot 公式 Data Dragon）…'];IMP.p=.1;renderMe();
   try{
-    const res=await fetch(R.CD+'cdragon/tft/ja_jp.json');if(!res.ok)throw new Error('HTTP '+res.status);
-    const j=await res.json();IMP.p=.8;
     const ids=R.idsOf(mine());
     Object.values(S.lob).forEach(l=>l.forEach(q=>{q.aug.forEach(x=>ids.add(x));q.tr.forEach(t=>ids.add(t[0]));q.un.forEach(u=>{ids.add(u[0]);u[3].forEach(x=>ids.add(x))})}));
     if(S.view==='all')Object.values(S.sums).forEach(sm=>Object.values(sm).forEach(byq=>Object.values(byq).forEach(A=>R.KINDS.forEach(k=>Object.keys(A[k]||{}).forEach(x=>ids.add(x))))));
-    const add=R.dictFrom(j,ids);
-    Object.keys(add).forEach(k=>{if(S.dict[k]&&S.dict[k][3]===9)delete add[k]});   // 管理画面で補正したものは上書きしない
+    const DD='https://ddragon.leagueoflegends.com';
+    const v=(await (await fetch(DD+'/api/versions.json')).json())[0],base=DD+'/cdn/'+v;
+    const add={};let i=0;
+    for(const f of ['tft-champion','tft-trait','tft-item','tft-augments']){
+      const r=await fetch(base+'/data/ja_JP/'+f+'.json');IMP.p=.2+.18*(++i);
+      if(!r.ok)continue;
+      const j=await r.json();
+      Object.entries(j.data||{}).forEach(([k,x])=>{
+        const id=x&&(x.id||k);if(!id||!x.name||!ids.has(id))return;
+        const cur=S.dict[id];if(cur&&(cur[3]===9||(cur[1]&&!cur[3])))return;   // 補正したもの・もう正しく入っているものはそのまま
+        const im=x.image||{},file=(f==='tft-champion'&&im.icon)||im.full;
+        add[id]=[String(x.name),file?base+'/img/'+(im.group||f)+'/'+file:'',f==='tft-champion'?(x.tier||0):0];
+      });
+    }
     Object.assign(S.dict,add);CACHE.set('dict3',{t:Date.now(),d:S.dict});
     try{await C.addReviewDict(add)}catch(e){console.warn(e)}
     IMP.log.push('日本語名を '+Object.keys(add).length+'件 読み込みました');toast('日本語名を読み込みました');
@@ -928,7 +936,7 @@ async function renderAll(){
     ${bLoading&&k==='board'?'<p class="dim">🔄 みんなの構成を読み込んでいます…</p>':bd||'<p class="dim">該当なし（最低回数を下げてみてください）</p>'}
     ${rows.length>25?`<p><button class="btn wide" data-act="abdall">${S.ui.abdAll?'上位25件に戻す':`すべて表示（${rows.length}件）`}</button></p>`:''}
   </div>
-  ${[...new Set(rows.slice(0,lim).map(r=>r.key))].some(id=>!S.dict[id])?`<div class="panel"><p class="hint" style="margin-top:0">日本語名が出ていないものは、毎晩の自動取り込みで足されます。</p><button class="btn sm" data-act="dict">いま日本語データを読み込む（約30MB）</button></div>`:''}
+  ${[...new Set(rows.slice(0,lim).map(r=>r.key))].some(id=>!S.dict[id])?`<div class="panel"><p class="hint" style="margin-top:0">日本語名が出ていないものは、Botの自動取り込み（1時間ごと）で足されます。</p><button class="btn sm" data-act="dict">いま日本語データを読み込む</button></div>`:''}
   ${adminHTML()}`;
 }
 function adminHTML(){
