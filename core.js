@@ -1357,12 +1357,13 @@
   /* 保存済みのHOMEに「1回だけ」足すもの。保存すると addsVersion が書き込まれ、
      そのあと管理コンソールで消しても復活しない。
      ★ 新しく足したいものができたら、HOME_ADDS に追加して版を1つ上げる。 */
-  const HOME_ADDS_VERSION = 2;
+  const HOME_ADDS_VERSION = 3;
   const REVIEW_TILE = { id: "review", icon: "📝", img: "assets/tile-review.png", name: "TFT振り返り", desc: "自分の試合の統計と、みんなの統計。", url: "review.html", tint: "leaf", enabled: true, soon: false, roleIds: [] };
   const HOME_ADDS = [
     { v: 1, tile: "playground", child: { id: "nazo", icon: "🧩", name: "謎解き", desc: "4人1チームで挑む謎解き。", url: "nazo.html", external: false, roleIds: [] } },
     // タイルを足す：after のタイルの右に入れる（LPランキングの右。大会は下の段にずれる）
-    { v: 2, after: "lp", newTile: REVIEW_TILE }
+    { v: 2, after: "lp", newTile: REVIEW_TILE },
+    { v: 3, tile: "playground", child: { id: "tri", icon: "🏅", name: "トライアスロン", desc: "3つの競技で順位と得点を競う。参加登録もここから。", url: "triathlon.html", external: false, roleIds: [] } }
   ];
 
   function normHomeConfig(h) {
@@ -6211,6 +6212,375 @@
   }
   async function loadReviewCfg() { return (await rvGet("review_cfg")) || {}; }
 
+  /* =============================================================
+     ナンバービンゴ（bingo.html・トライアスロンの種目）
+     lboard_index/bingo
+       { status: "entry"（カード作成中）| "play"（ガチャ中）| "end",
+         title,
+         cards: { "u_<id>": { name, avatar, nums: [25個・1〜100・重なりなし・左上から右へ], at } },
+         draws: [{ t: "n", n: 42, at } | { t: "p", u: "u_<id>", at }]（ガチャで出たもの。p＝その人の名前のくじ）,
+         picks: { "u_<id>": { n, at } }（名前のくじが出た人が、自分で選んで開けた数字。その人のカードだけ開く）,
+         updatedAt }
+     ・カードの数字は本人が入れる（カード作成中だけ。管理者はいつでも）
+     ・ガチャは管理者。数字 1〜100 と、カードを作った人の名前のくじ（1人1枚）から1つ出る
+     ============================================================= */
+  const BINGO_DOC = "bingo", BINGO_MAX = 100;
+  function normBingo(d) {
+    d = d || {};
+    const cards = {};
+    Object.entries(d.cards || {}).forEach(([k, c]) => {
+      if (!c || !/^u_[\w-]+$/.test(k) || !Array.isArray(c.nums) || c.nums.length !== 25) return;
+      cards[k] = { name: String(c.name || "—"), avatar: String(c.avatar || ""), nums: c.nums.map(Number), at: c.at || 0 };
+    });
+    const draws = (Array.isArray(d.draws) ? d.draws : []).filter(x => x && (x.t === "n" && x.n >= 1 && x.n <= BINGO_MAX || x.t === "p" && /^u_[\w-]+$/.test(x.u)));
+    const picks = {};
+    Object.entries(d.picks || {}).forEach(([k, p]) => { if (p && p.n >= 1 && p.n <= BINGO_MAX) picks[k] = { n: +p.n, at: p.at || 0 }; });
+    return { status: ["entry", "play", "end"].includes(d.status) ? d.status : "entry", title: typeof d.title === "string" && d.title ? d.title : "ナンバービンゴ",
+      cards, draws, picks, updatedAt: d.updatedAt || 0 };
+  }
+  // 5×5 のライン（たて5・よこ5・ななめ2）
+  const BINGO_LINES = (() => {
+    const L = [];
+    for (let r = 0; r < 5; r++) L.push([0, 1, 2, 3, 4].map(c => r * 5 + c));
+    for (let c = 0; c < 5; c++) L.push([0, 1, 2, 3, 4].map(r => r * 5 + c));
+    L.push([0, 6, 12, 18, 24]); L.push([4, 8, 12, 16, 20]);
+    return L;
+  })();
+  function bingoCheckNums(nums) {
+    if (!Array.isArray(nums) || nums.length !== 25) return "25マスぜんぶに数字を入れてください";
+    const n = nums.map(x => Number(x));
+    if (n.some(x => !Number.isInteger(x) || x < 1 || x > BINGO_MAX)) return "数字は 1〜" + BINGO_MAX + " で入れてください";
+    if (new Set(n).size !== 25) return "同じ数字が2回入っています";
+    return "";
+  }
+  /* いまの状態。出た順に1つずつ見て、だれが何回目でビンゴしたかも出す
+     返り値 { drawn: Set（出た数字）, step（ガチャの回数）, last（最後に出たもの）, users: { uid: { open:Set（開いたマスの番号）, lines, lineList, reach:Set, firstStep, pickable, pick } }, pool（残り） } */
+  function bingoState(B) {
+    const drawn = new Set(), users = {};
+    Object.entries(B.cards).forEach(([uid, c]) => { users[uid] = { open: new Set(), lines: 0, lineList: [], reach: new Set(), firstStep: 0, pickable: false, pick: B.picks[uid] ? B.picks[uid].n : 0 }; });
+    // 出来事を時間の順に（ガチャ・名前のくじで選んだ数字）
+    const ev = B.draws.map((d, i) => ({ at: d.at || 0, i, d })).concat(Object.entries(B.picks).map(([u, p]) => ({ at: p.at || 0, i: 1e9, pick: u, n: p.n })))
+      .sort((a, b) => a.at - b.at || a.i - b.i);
+    let step = 0;
+    const upd = uid => {
+      const u = users[uid], c = B.cards[uid]; if (!u || !c) return;
+      c.nums.forEach((n, k) => { if (drawn.has(n) || (u.pickedYet && n === u.pick)) u.open.add(k); });
+      const ls = BINGO_LINES.filter(l => l.every(k => u.open.has(k)));
+      u.lines = ls.length; u.lineList = ls;
+      if (u.lines && !u.firstStep) u.firstStep = step;
+    };
+    ev.forEach(e => {
+      if (e.d) {
+        step++;
+        if (e.d.t === "n") { drawn.add(e.d.n); Object.keys(users).forEach(upd); }
+        else if (users[e.d.u]) users[e.d.u].pickable = true;
+      } else if (users[e.pick]) { users[e.pick].pickedYet = true; upd(e.pick); }
+    });
+    Object.entries(users).forEach(([uid, u]) => {
+      if (u.pick) u.pickable = false;
+      // リーチ：あと1マスのライン
+      BINGO_LINES.forEach(l => { const rest = l.filter(k => !u.open.has(k)); if (rest.length === 1) u.reach.add(rest[0]); });
+      delete u.pickedYet;
+    });
+    const drawnP = new Set(B.draws.filter(d => d.t === "p").map(d => d.u));
+    const pool = { nums: [], people: Object.keys(B.cards).filter(u => !drawnP.has(u)) };
+    for (let n = 1; n <= BINGO_MAX; n++) if (!drawn.has(n)) pool.nums.push(n);
+    return { drawn, step: B.draws.length, last: B.draws[B.draws.length - 1] || null, users, pool };
+  }
+  // 順位：ライン数が多い → 先にビンゴした（ガチャの回数が少ない） → 開いたマスが多い
+  function bingoRanking(B, S) {
+    S = S || bingoState(B);
+    const rows = Object.keys(B.cards).map(uid => ({ uid, lines: S.users[uid].lines, first: S.users[uid].firstStep || 1e9, open: S.users[uid].open.size }));
+    const cmp = (a, b) => b.lines - a.lines || a.first - b.first || b.open - a.open;
+    rows.sort((a, b) => cmp(a, b) || String(B.cards[a.uid].name).localeCompare(String(B.cards[b.uid].name), "ja"));
+    rows.forEach((r, i) => { const p = rows[i - 1]; r.rank = p && cmp(p, r) === 0 ? p.rank : i + 1; });
+    return rows;
+  }
+  function bingoRef() { const db = openDb(); return db ? db.collection("lboard_index").doc(BINGO_DOC) : null; }
+  async function loadBingo() {
+    const ref = bingoRef();
+    try {
+      if (ref) { const s = await ref.get(); return normBingo(s.exists ? s.data() : null); }
+      return normBingo(JSON.parse(localStorage.getItem("mcc-lb2-" + BINGO_DOC) || "null"));
+    } catch (e) { console.warn("ビンゴを読めませんでした", e); return normBingo(null); }
+  }
+  // みんなの画面をいっしょに動かす（変わったらすぐ cb が呼ばれる）。返り値で止める
+  function watchBingo(cb) {
+    const ref = bingoRef();
+    if (ref && ref.onSnapshot) return ref.onSnapshot(s => cb(normBingo(s.exists ? s.data() : null)), e => console.warn("bingo", e));
+    let stop = false;
+    const tick = async () => { if (stop) return; cb(await loadBingo()); setTimeout(tick, 4000); };
+    tick();
+    return () => { stop = true; };
+  }
+  async function bingoWrite(patch) {
+    const ref = bingoRef();
+    patch.updatedAt = Date.now();
+    if (ref) await ref.set(patch, { merge: true });
+    else {
+      const raw = JSON.parse(localStorage.getItem("mcc-lb2-" + BINGO_DOC) || "{}");
+      const deep = (a, b) => { Object.entries(b).forEach(([k, v]) => { if (v && typeof v === "object" && !Array.isArray(v) && a[k] && typeof a[k] === "object") deep(a[k], v); else if (v === null) delete a[k]; else a[k] = v; }); };
+      deep(raw, JSON.parse(JSON.stringify(patch))); localStorage.setItem("mcc-lb2-" + BINGO_DOC, JSON.stringify(raw));
+    }
+  }
+  const bingoDel = () => (typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) ? firebase.firestore.FieldValue.delete() : null;
+  // カードを保存（本人。カード作成中だけ。管理者はいつでも・だれのでも）
+  async function saveBingoCard(uid, who, nums) {
+    const me = Session.get(), myId = me && me.discord ? "u_" + me.discord.id : "";
+    if (!/^u_[\w-]+$/.test(uid)) throw new Error("IDが正しくありません");
+    if (uid !== myId && !isAdmin()) throw new Error("自分のカードだけ作れます");
+    const err = bingoCheckNums(nums); if (err) throw new Error(err);
+    const B = await loadBingo();
+    if (B.status !== "entry" && !isAdmin()) throw new Error("もうビンゴが始まっているので、カードは変えられません");
+    await bingoWrite({ cards: { [uid]: { name: String((who && who.name) || "—").slice(0, 40), avatar: String((who && who.avatar) || ""), nums: nums.map(Number), at: Date.now() } } });
+  }
+  async function removeBingoCard(uid) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    await bingoWrite({ cards: { [uid]: bingoDel() }, picks: { [uid]: bingoDel() } });
+  }
+  // ガチャ（管理者）。出たものを返す { t:"n", n } か { t:"p", u }
+  async function bingoDraw() {
+    if (!isAdmin()) throw new Error("ガチャは管理者だけが回せます");
+    const B = await loadBingo(), S = bingoState(B);
+    const pool = S.pool.nums.map(n => ({ t: "n", n })).concat(S.pool.people.map(u => ({ t: "p", u })));
+    if (!pool.length) throw new Error("もう出せるものがありません");
+    const a = new Uint32Array(1); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : (a[0] = Math.floor(Math.random() * 4294967295));
+    const hit = Object.assign({}, pool[a[0] % pool.length], { at: Date.now() });
+    await bingoWrite({ draws: B.draws.concat([hit]), status: "play" });
+    return hit;
+  }
+  // ひとつ前のガチャを取り消す（管理者）。名前のくじなら、その人が選んだ数字も消す
+  async function bingoUndo() {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const B = await loadBingo();
+    if (!B.draws.length) return null;
+    const last = B.draws[B.draws.length - 1];
+    const patch = { draws: B.draws.slice(0, -1) };
+    if (last.t === "p" && B.picks[last.u]) patch.picks = { [last.u]: bingoDel() };
+    await bingoWrite(patch);
+    return last;
+  }
+  // 名前のくじが出た人が、開けたい数字を選ぶ（本人。管理者は代わりに選べる）
+  async function bingoPick(uid, n) {
+    const me = Session.get(), myId = me && me.discord ? "u_" + me.discord.id : "";
+    if (uid !== myId && !isAdmin()) throw new Error("自分のカードだけ選べます");
+    const B = await loadBingo(), S = bingoState(B), u = S.users[uid], c = B.cards[uid];
+    if (!u || !c) throw new Error("カードがありません");
+    if (!u.pickable) throw new Error(u.pick ? "もう選んであります" : "あなたの名前のくじはまだ出ていません");
+    const k = c.nums.indexOf(+n);
+    if (k < 0) throw new Error("その数字はカードにありません");
+    if (u.open.has(k)) throw new Error("そのマスはもう開いています");
+    await bingoWrite({ picks: { [uid]: { n: +n, at: Date.now() } } });
+  }
+  async function bingoSetStatus(status) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    if (!["entry", "play", "end"].includes(status)) throw new Error("状態が正しくありません");
+    await bingoWrite({ status });
+  }
+  // やり直し（管理者）。keepCards=true ならカードは残して、ガチャと選んだ数字だけ消す
+  async function bingoReset(keepCards) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const ref = bingoRef();
+    const B = await loadBingo();
+    const next = { status: "entry", title: B.title, cards: keepCards ? B.cards : {}, draws: [], picks: {}, updatedAt: Date.now() };
+    if (ref) await ref.set(next);
+    else localStorage.setItem("mcc-lb2-" + BINGO_DOC, JSON.stringify(next));
+  }
+
+  /* =============================================================
+     トライアスロン（triathlon.html）
+     lboard_index/tri         … 設定と結果（管理者）
+       { title, sub, regOpen, events: [{ id, name, icon, desc, src（"bingo"＝ナンバービンゴから自動／"stamp"＝スタンプビンゴから自動／"manual"＝手入力）,
+           mode（"rank"＝順位を入れる／"high"＝数が多いほど上／"low"＝少ないほど上）, unit, link, linkLabel }],
+         points: [1位の得点, 2位, ...], rest（それより下の順位の得点）,
+         prizes: [{ rank, text }], prizeNote, special,
+         results: { <種目ID>: { "u_<id>": 数 } }, updatedAt }
+     lboard_index/tri_entries … 参加登録 { users: { "u_<id>": { name, avatar, at, by } } }
+     ============================================================= */
+  const TRI_DOC = "tri", TRI_ENT = "tri_entries";
+  function defaultTriCfg() {
+    return {
+      title: "ハッシュテイル校 トライアスロン",
+      sub: "3つの競技でてっぺんをめざせ！！",
+      regOpen: true,
+      events: [
+        { id: "bingo", name: "ビンゴ", icon: "🎯", desc: "数字のガチャでマスを開けろ！", src: "bingo", mode: "high", unit: "ライン", link: "bingo.html", linkLabel: "ビンゴを開く" },
+        { id: "roblox", name: "Roblox TFT", icon: "🧱", desc: "ロブロックス版TFTでガチンコ勝負！", src: "manual", mode: "rank", unit: "位", link: "", linkLabel: "" },
+        { id: "secret", name: "ひみつの競技", icon: "❓", desc: "近日公開…！", src: "manual", mode: "rank", unit: "位", link: "", linkLabel: "" }
+      ],
+      points: [10, 8, 6, 5, 4, 3, 2, 1],
+      rest: 1,
+      prizes: [{ rank: "1位", text: "1/9の焼肉・BBQおごり" }, { rank: "2位", text: "焼肉・BBQ 半額おごり" }, { rank: "3位", text: "バトルパス" }],
+      prizeNote: "焼肉に来られない人には、順位に相当する景品をプレゼント！",
+      special: "特別賞もあるかも！？",
+      results: {},
+      opening: defaultTriOpening()
+    };
+  }
+  /* 開会式スライド（opening.html）の中身。種目・景品・得点は上の設定をそのまま使う */
+  function defaultTriOpening() {
+    return {
+      open: false,           // false のあいだは管理者だけが見られる
+      sub: "開会式",
+      practice: "〇/〇（〇）〜 〇/〇（〇）", practiceNote: "Roblox TFT の遊び方をためしたり、ビンゴのカードを作っておこう！",
+      date: "〇/〇（〇） 〇〇:〇〇 〜", dateNote: "VCに集まって、3つのゲームで勝負！",
+      games: {
+        bingo: { secret: false, lines: ["1〜100の数字を25マスに入れて、自分だけのカードを作る", "ガチャで出た数字が自動で開く", "名前のくじが出たら、好きな数字を1つ開けられる！", "たて・よこ・ななめでビンゴ！ ライン数で順位が決まる"] },
+        roblox: { secret: false, lines: ["ロブロックス版の TFT で勝負！", "試合の順位で得点が決まる", "Roblox のアカウントを用意しておこう"] },
+        secret: { secret: true, lines: ["当日発表…！ お楽しみに！"] }
+      },
+      rules: ["3つのゲームの合計得点で総合順位が決まる（同点なら、いい順位をたくさん取った人が上）", "参加登録はサイトの「トライアスロン」ページから（HOME → 遊び場）", "順位と得点は、サイトでいつでも見られる", "みんなで楽しく！ マナーを守って遊ぼう"],
+      closing: "てっぺんめざして、がんばろう！"
+    };
+  }
+  function normTriOpening(o, events) {
+    const d = defaultTriOpening(); o = o || {};
+    const str = (v, def, n) => typeof v === "string" ? v.slice(0, n || 200) : def;
+    const lines = (a, def) => (Array.isArray(a) ? a : def || []).map(x => String(x || "").slice(0, 80)).filter(Boolean).slice(0, 8);
+    const games = {};
+    (events || []).forEach(e => { const g = (o.games || {})[e.id] || d.games[e.id] || {}; games[e.id] = { secret: !!g.secret, lines: lines(g.lines, []) }; });
+    return { open: !!o.open, sub: str(o.sub, d.sub, 30), practice: str(o.practice, d.practice, 60), practiceNote: str(o.practiceNote, d.practiceNote, 120),
+      date: str(o.date, d.date, 60), dateNote: str(o.dateNote, d.dateNote, 120), games, rules: lines(o.rules, d.rules), closing: str(o.closing, d.closing, 120) };
+  }
+  function normTriCfg(c) {
+    const d = defaultTriCfg(); c = c || {};
+    const str = (v, def, n) => typeof v === "string" ? v.slice(0, n || 200) : def;
+    const evs = (Array.isArray(c.events) && c.events.length ? c.events : d.events).slice(0, 6).map((e, i) => ({
+      id: /^[\w-]{1,24}$/.test(e && e.id) ? e.id : "e" + (i + 1),
+      name: str(e.name, "種目" + (i + 1), 30), icon: str(e.icon, "🏅", 8), desc: str(e.desc, "", 80),
+      src: ["stamp", "bingo"].includes(e.src) ? e.src : "manual", mode: ["rank", "high", "low"].includes(e.mode) ? e.mode : "rank",
+      unit: str(e.unit, "", 10), link: str(e.link, "", 300), linkLabel: str(e.linkLabel, "", 20)
+    }));
+    const pts = (Array.isArray(c.points) ? c.points : d.points).map(Number).filter(n => isFinite(n)).slice(0, 50);
+    return {
+      title: str(c.title, d.title, 40) || d.title, sub: str(c.sub, d.sub, 60), regOpen: c.regOpen !== false,
+      events: evs, points: pts.length ? pts : d.points, rest: isFinite(+c.rest) ? +c.rest : d.rest,
+      prizes: (Array.isArray(c.prizes) ? c.prizes : d.prizes).slice(0, 10).map(p => ({ rank: str(p && p.rank, "", 12), text: str(p && p.text, "", 60) })),
+      prizeNote: str(c.prizeNote, d.prizeNote, 120), special: str(c.special, d.special, 60),
+      results: (c.results && typeof c.results === "object") ? c.results : {}, updatedAt: c.updatedAt || 0,
+      opening: normTriOpening(c.opening, evs)
+    };
+  }
+  async function loadTri() {
+    const db = openDb();
+    try {
+      if (db) {
+        const [a, b] = await Promise.all([db.collection("lboard_index").doc(TRI_DOC).get(), db.collection("lboard_index").doc(TRI_ENT).get()]);
+        const ent = {};
+        Object.entries((b.exists && b.data().users) || {}).forEach(([k, v]) => { if (v && /^u_[\w-]+$/.test(k)) ent[k] = v; });
+        return { cfg: normTriCfg(a.exists ? a.data() : null), entries: ent };
+      }
+      return { cfg: normTriCfg(JSON.parse(localStorage.getItem("mcc-lb2-" + TRI_DOC) || "null")), entries: (JSON.parse(localStorage.getItem("mcc-lb2-" + TRI_ENT) || "{}").users) || {} };
+    } catch (e) { console.warn("トライアスロンを読めませんでした", e); return { cfg: normTriCfg(null), entries: {} }; }
+  }
+  // 設定を保存（結果は saveTriResult で。ここでは results を書きかえない）
+  async function saveTriCfg(cfg) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const c = normTriCfg(cfg);
+    const keep = { title: c.title, sub: c.sub, regOpen: c.regOpen, events: c.events, points: c.points, rest: c.rest, prizes: c.prizes, prizeNote: c.prizeNote, special: c.special, opening: c.opening, updatedAt: Date.now() };
+    const db = openDb();
+    if (db) await db.collection("lboard_index").doc(TRI_DOC).set(keep, { merge: true });
+    else localStorage.setItem("mcc-lb2-" + TRI_DOC, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("mcc-lb2-" + TRI_DOC) || "{}"), keep)));
+    return c;
+  }
+  // ある種目の結果をまるごと保存 map = { "u_<id>": 数 }（空欄の人は入れない）
+  async function saveTriResult(eventId, map) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    if (!/^[\w-]{1,24}$/.test(eventId)) throw new Error("種目IDが正しくありません");
+    const clean = {};
+    Object.entries(map || {}).forEach(([k, v]) => { if (/^u_[\w-]+$/.test(k) && v !== "" && v != null && isFinite(+v)) clean[k] = +v; });
+    const db = openDb();
+    if (db) {
+      const ref = db.collection("lboard_index").doc(TRI_DOC);
+      try { await ref.update({ ["results." + eventId]: clean, updatedAt: Date.now() }); }
+      catch (e) { await ref.set({ results: { [eventId]: clean }, updatedAt: Date.now() }, { merge: true }); }
+    } else {
+      const raw = JSON.parse(localStorage.getItem("mcc-lb2-" + TRI_DOC) || "{}"); raw.results = raw.results || {}; raw.results[eventId] = clean;
+      localStorage.setItem("mcc-lb2-" + TRI_DOC, JSON.stringify(raw));
+    }
+    return clean;
+  }
+  /* 参加登録（本人。管理者はだれでも）。on=false で取り消し */
+  async function triRegister(uid, who, on) {
+    const me = Session.get(), myId = me && me.discord ? "u_" + me.discord.id : "";
+    if (!/^u_[\w-]+$/.test(uid)) throw new Error("IDが正しくありません");
+    if (uid !== myId && !isAdmin()) throw new Error("自分の登録だけできます");
+    const { cfg } = await loadTri();
+    if (!cfg.regOpen && !isAdmin()) throw new Error("参加登録は締め切りました");
+    const db = openDb();
+    const v = { name: String((who && who.name) || "—").slice(0, 40), avatar: String((who && who.avatar) || ""), at: Date.now(), by: myId };
+    if (db) {
+      const ref = db.collection("lboard_index").doc(TRI_ENT);
+      if (on) await ref.set({ users: { [uid]: v }, updatedAt: Date.now() }, { merge: true });
+      else await ref.set({ users: { [uid]: firebase.firestore.FieldValue.delete() }, updatedAt: Date.now() }, { merge: true });
+    } else {
+      const raw = JSON.parse(localStorage.getItem("mcc-lb2-" + TRI_ENT) || "{}"); raw.users = raw.users || {};
+      if (on) raw.users[uid] = v; else delete raw.users[uid];
+      localStorage.setItem("mcc-lb2-" + TRI_ENT, JSON.stringify(raw));
+    }
+  }
+  /* 順位と得点の計算
+     stamps … loadStamps() の users（スタンプビンゴの種目）。stampCfg … loadStampCfg()。bingo … loadBingo()（ナンバービンゴの種目）
+     返り値 { rows: [{ uid, total, rank, ev: { <種目ID>: { v, label, rank, pts } } }]（総合順位の順）, byEvent: { <種目ID>: rows } } */
+  function triScore(cfg, entries, stampCfg, stamps, bingo) {
+    const BS = bingo ? bingoState(bingo) : null;
+    const uids = Object.keys(entries || {});
+    const ptsOf = r => r == null ? 0 : (r - 1 < cfg.points.length ? cfg.points[r - 1] : cfg.rest);
+    const rows = uids.map(uid => ({ uid, total: 0, rank: 0, ev: {} }));
+    const byEvent = {};
+    cfg.events.forEach(e => {
+      // 比べる値（key は配列。前から順にくらべる）
+      const list = [];
+      rows.forEach(r => {
+        let key = null, label = "";
+        if (e.src === "bingo") {
+          const u = BS && BS.users[r.uid];
+          if (u && BS.step) {
+            key = [-u.lines, u.firstStep || 1e9, -u.open.size];
+            label = u.lines + "ライン" + (u.firstStep ? "（" + u.firstStep + "回目でビンゴ）" : "・" + u.open.size + "マス");
+          }
+        } else if (e.src === "stamp") {
+          const u = stamps && stamps[r.uid];
+          if (u && stampCfg) {
+            const S = stampStatus(stampCfg, u.stamps);
+            if (S.count > 0) {
+              key = [-S.lines, -S.count, u.completeAt || 9e15];
+              label = S.lines + "ライン・" + S.count + "マス";
+            }
+          }
+        } else {
+          const v = ((cfg.results || {})[e.id] || {})[r.uid];
+          if (v != null && v !== "" && isFinite(+v)) {
+            key = [e.mode === "high" ? -v : +v];
+            label = e.mode === "rank" ? "入力 " + v + (e.unit || "位") : v + (e.unit || "");
+          }
+        }
+        r.ev[e.id] = { v: key, label, rank: null, pts: 0 };
+        if (key) list.push(r);
+      });
+      const cmp = (a, b) => { const x = a.ev[e.id].v, y = b.ev[e.id].v; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+      list.sort(cmp);
+      list.forEach((r, i) => {
+        const prev = list[i - 1];
+        r.ev[e.id].rank = prev && cmp(prev, r) === 0 ? prev.ev[e.id].rank : i + 1;
+        r.ev[e.id].pts = ptsOf(r.ev[e.id].rank);
+      });
+      byEvent[e.id] = list.slice();
+    });
+    rows.forEach(r => { r.total = cfg.events.reduce((a, e) => a + (r.ev[e.id].pts || 0), 0); r.played = cfg.events.filter(e => r.ev[e.id].rank).length; });
+    // 総合：得点の合計 → 同点なら 1位の数 → 2位の数 …（それでも同じなら同じ順位）
+    const best = r => cfg.events.map(e => r.ev[e.id].rank).filter(Boolean).sort((a, b) => a - b);
+    const cmpT = (a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      const x = best(a), y = best(b);
+      for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 99, q = y[i] || 99; if (p !== q) return p - q; }
+      return 0;
+    };
+    rows.sort((a, b) => cmpT(a, b) || String((entries[a.uid] || {}).name || "").localeCompare(String((entries[b.uid] || {}).name || ""), "ja"));
+    rows.forEach((r, i) => { const p = rows[i - 1]; r.rank = p && cmpT(p, r) === 0 ? p.rank : i + 1; });
+    return { rows, byEvent };
+  }
+
   /* ---- 公開 ---- */
   window.LBCore = {
     VERSION: "5.3",           // 各ページはこれを見て core.js が古くないか判定する
@@ -6243,6 +6613,8 @@
     loadThanksConfig, saveThanksConfig, loadThanksRange, THANKS_DEFAULT, loadCampGames,
     loadVcMeta, loadVcRange, vcMonthsBetween, vcHm, vcColor, vcIcon, vcAvatars, loadVcCompanions, loadExamScores, rankOfAbs,
     defaultStampCfg, normStampCfg, STAMP_IDEAS, loadStampCfg, saveStampCfg, requestStampTestPost, loadStamps, pressStamp, removeStamp, stampNeed, stampGrid, stampLines, stampStatus, STAMP_FREE,
+    normBingo, BINGO_LINES, bingoCheckNums, bingoState, bingoRanking, loadBingo, watchBingo, saveBingoCard, removeBingoCard, bingoDraw, bingoUndo, bingoPick, bingoSetStatus, bingoReset,
+    defaultTriCfg, normTriCfg, loadTri, saveTriCfg, saveTriResult, triRegister, triScore,
     defaultAlbum, normAlbum, loadAlbum, saveAlbum, albumEntry, saveGradImage, requestGradPost, loadGradPost, cancelGradPost,
     YOSE_MAX, YOSE_COLORS, loadYosegaki, saveYosegaki, removeYosegaki,
     defaultAdmission, normAdmission, loadAdmission, saveAdmission, studentNumbers, admissionRank, isTeacherOf, loadTeacherRoleIds,

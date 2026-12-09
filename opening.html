@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>開会式 ｜ クラウドハッシュテイル校 TOOLS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<meta name="theme-color" content="#7CA455">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Yuji+Boku&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=5.3">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+/* =============================================================
+   opening.html — トライアスロンの開会式スライド（表彰スライド award.html と同じ見た目・操作）
+   タイトル → 概要 → ゲーム（種目の数だけ）→ 景品（3位 → 2位 → 1位）→ スケジュール → ルール → しめ
+   ・種目・景品・得点は トライアスロンの設定、日時・説明・ルールは トライアスロン →「管理者メニュー」→「開会式スライド」
+   操作：→ / Space / クリック＝次　← ＝前　F＝全画面　R＝データを読み直す
+   ============================================================= */
+html,body{margin:0;height:100%;overflow:hidden;background:#1d2a14}
+body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-select:none;user-select:none;cursor:default}
+#wrap{position:fixed;inset:0;display:grid;place-items:center}
+#stage{position:relative;width:1600px;height:900px;transform-origin:center center;overflow:hidden;border-radius:6px;
+  background:radial-gradient(circle at 20% 15%,#FFFDF0 0,transparent 45%),radial-gradient(circle at 85% 90%,#D6EDB0 0,transparent 50%),linear-gradient(160deg,#FAFFEE,#E6F5CB 60%,#D4ECA9);
+  box-shadow:0 30px 80px rgba(0,0,0,.45)}
+#stage::before{content:"";position:absolute;inset:22px;border:4px solid #C9A24A;border-radius:22px;pointer-events:none;z-index:5}
+#stage::after{content:"";position:absolute;inset:36px;border:1.5px solid rgba(201,162,74,.55);border-radius:14px;pointer-events:none;z-index:5}
+.rays{position:absolute;left:50%;top:52%;width:2600px;height:2600px;margin:-1300px 0 0 -1300px;border-radius:50%;
+  background:repeating-conic-gradient(rgba(255,255,255,.55) 0 6deg,transparent 6deg 16deg);opacity:.55;animation:spin 120s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:2}
+.kick{font-family:"Space Grotesk",sans-serif;font-weight:700;letter-spacing:.32em;color:#7CA455;font-size:22px}
+.brush{font-family:"Yuji Boku","Zen Kaku Gothic New",serif}
+.t-title{font-size:150px;line-height:1.1;margin:18px 0 8px;letter-spacing:.06em;color:#23384D}
+.t-pre{font-size:58px;font-weight:900;color:#5E7A3A;letter-spacing:.1em;margin-top:14px}
+.t-sub{font-size:40px;font-weight:900;color:#8C6A24;letter-spacing:.5em;margin-top:6px}
+.t-per{font-family:"Space Grotesk","Zen Kaku Gothic New",sans-serif;font-size:28px;color:#6D8699;margin-top:14px;letter-spacing:.06em;font-weight:700}
+.mas{position:absolute;right:70px;bottom:46px;width:250px;filter:drop-shadow(0 10px 14px rgba(40,60,20,.3));z-index:3}
+.mas.l{right:auto;left:70px;transform:scaleX(-1)}
+.line{display:flex;align-items:center;gap:18px;margin:6px 0}
+.line i{display:block;width:260px;height:3px;background:#C9A24A}.line b{width:14px;height:14px;background:#C9A24A;transform:rotate(45deg)}
+.head{position:absolute;top:66px;left:0;right:0;text-align:center;z-index:3}
+.head .k{font-family:"Space Grotesk",sans-serif;font-weight:700;letter-spacing:.3em;color:#C9A24A;font-size:22px}
+.head .nm{font-size:56px;font-weight:900;margin-top:2px}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes rise{0%{transform:translateY(40px) scale(.85);opacity:0}100%{transform:none;opacity:1}}
+/* 概要の流れ */
+.flow{position:absolute;left:90px;right:90px;top:250px;display:flex;align-items:stretch;justify-content:center;gap:0;z-index:3}
+.fl{flex:1;max-width:300px;background:rgba(255,255,255,.9);border-radius:26px;padding:30px 18px;box-shadow:0 0 0 4px #E8CD82,0 20px 40px -14px rgba(40,60,20,.35);animation:rise .7s cubic-bezier(.2,1.3,.4,1) both}
+.fl .ic{font-size:80px;line-height:1.1}
+.fl .t{font-size:34px;font-weight:900;margin-top:10px;line-height:1.25}
+.fl .d{font-size:21px;color:#5E7A3A;font-weight:700;margin-top:10px;line-height:1.5}
+.fl.last{box-shadow:0 0 0 6px #F2CF6B,0 0 40px 6px rgba(255,214,90,.55),0 24px 44px -12px rgba(40,60,20,.35)}
+.arr{flex:none;width:56px;display:grid;place-items:center;font-size:40px;color:#C9A24A}
+.catch{position:absolute;left:0;right:0;bottom:92px;text-align:center;font-size:40px;font-weight:900;z-index:3}
+.catch b{color:#C9A24A}
+/* ゲーム */
+.g-left{position:absolute;left:110px;top:120px;bottom:120px;width:560px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:3}
+.g-no{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:26px;color:#8C6A24;letter-spacing:.3em}
+.g-ic{font-size:170px;line-height:1;margin:16px 0 10px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.15));animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+.g-name{font-size:84px;line-height:1.15;color:#23384D}
+.g-desc{font-size:28px;color:#5E7A3A;font-weight:700;margin-top:16px;line-height:1.5}
+.g-right{position:absolute;right:110px;top:150px;bottom:150px;width:760px;display:flex;flex-direction:column;justify-content:center;gap:22px;z-index:3}
+.pt{display:flex;align-items:center;gap:22px;background:rgba(255,255,255,.9);border-radius:22px;padding:20px 26px;box-shadow:0 0 0 3px #E8CD82,0 14px 30px -14px rgba(40,60,20,.35);
+  font-size:32px;font-weight:900;line-height:1.4;text-align:left;animation:rise .6s cubic-bezier(.2,1.3,.4,1) both}
+.pt .n{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:"Space Grotesk",sans-serif;font-size:28px;
+  background:linear-gradient(180deg,#9DBB72,#6E9147);box-shadow:inset 0 -5px 0 rgba(0,0,0,.12)}
+.secret{font-family:"Space Grotesk",sans-serif;font-size:300px;font-weight:700;line-height:1;color:#C9A24A;text-shadow:0 10px 0 rgba(140,106,36,.25);animation:pop .8s cubic-bezier(.2,1.6,.4,1) both}
+.g-link{display:inline-block;margin-top:18px;font-size:22px;font-weight:900;color:#5E7A3A;background:rgba(255,255,255,.85);border-radius:999px;padding:6px 18px;box-shadow:0 0 0 2px #C8DDA8}
+/* 景品（表彰台のカード） */
+.zc-row{position:absolute;left:80px;right:80px;top:230px;bottom:140px;display:flex;align-items:flex-end;justify-content:center;gap:34px;z-index:3}
+.zc{width:380px;display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.9);border-radius:26px;padding:22px 22px 30px;text-align:center;
+  box-shadow:0 0 0 4px #E8CD82,0 20px 40px -14px rgba(40,60,20,.35);animation:rise .7s cubic-bezier(.2,1.3,.4,1) both}
+.zc.first{width:440px;box-shadow:0 0 0 6px #F2CF6B,0 0 40px 6px rgba(255,214,90,.55),0 24px 44px -12px rgba(40,60,20,.35);transform:translateY(-30px)}
+.zc.still{animation:none}
+.zc.hide{background:rgba(255,255,255,.55);animation:none}
+.zc-pl{color:#fff;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:40px;line-height:1;padding:8px 22px 10px;border-radius:999px;margin-top:-50px;margin-bottom:14px;box-shadow:0 6px 14px rgba(0,0,0,.15)}
+.zc-pl small{font-size:18px;margin-left:2px}
+.zc-pl.g{background:linear-gradient(180deg,#F2CF6B,#C9A24A)}.zc-pl.s{background:linear-gradient(180deg,#D9E1E8,#9FAEBB)}.zc-pl.b{background:linear-gradient(180deg,#E3A877,#B07A45)}.zc-pl.o{background:linear-gradient(180deg,#C8DDA8,#9DBB72)}
+.zc-md{font-size:96px;line-height:1}
+.zc-tx{font-size:36px;font-weight:900;line-height:1.4;margin-top:12px;white-space:nowrap}
+.zc.first .zc-tx{font-size:44px}
+.zc-q{width:100%;height:200px;border-radius:16px;display:grid;place-items:center;font-family:"Space Grotesk",sans-serif;font-size:110px;font-weight:700;color:#fff;
+  background:repeating-linear-gradient(135deg,#B7C9A0 0 14px,#A9BD90 14px 28px)}
+.zc.first .zc-q{height:250px}
+.znote{position:absolute;left:0;right:0;bottom:70px;text-align:center;z-index:3;font-size:28px;font-weight:900}
+.znote span{background:rgba(255,255,255,.88);border-radius:999px;padding:8px 22px;box-shadow:0 0 0 2px #E8CD82}
+.special div{max-width:210px}
+.special{position:absolute;right:80px;top:110px;z-index:4;width:270px;height:270px;display:grid;place-items:center;text-align:center;color:#fff;font-weight:900;font-size:27px;line-height:1.25;
+  background:conic-gradient(from 0deg,#FF4F8B,#FF8A3D,#FFD23F,#FF4F8B);transform:rotate(10deg);text-shadow:0 3px 0 rgba(120,20,60,.35);animation:pop .7s .3s cubic-bezier(.2,1.6,.4,1) both;
+  clip-path:polygon(50% 0,61% 16%,79% 7%,80% 27%,100% 30%,89% 47%,100% 64%,80% 70%,79% 91%,61% 83%,50% 100%,39% 83%,21% 91%,20% 70%,0 64%,11% 47%,0 30%,20% 27%,21% 7%,39% 16%)}
+/* スケジュール */
+.sch{position:absolute;left:110px;right:110px;top:230px;display:flex;gap:40px;z-index:3}
+.sc{flex:1;background:rgba(255,255,255,.92);border-radius:28px;padding:36px 40px 40px;text-align:left;box-shadow:0 0 0 4px #E8CD82,0 20px 40px -14px rgba(40,60,20,.35);animation:rise .7s cubic-bezier(.2,1.3,.4,1) both}
+.sc.main{box-shadow:0 0 0 6px #F2CF6B,0 0 40px 6px rgba(255,214,90,.45),0 24px 44px -12px rgba(40,60,20,.35);animation-delay:.12s}
+.sc .lb{display:inline-block;color:#fff;font-weight:900;font-size:26px;padding:6px 20px;border-radius:999px;background:linear-gradient(180deg,#9DBB72,#6E9147)}
+.sc.main .lb{background:linear-gradient(180deg,#F2CF6B,#C9A24A)}
+.sc .v{font-size:54px;font-weight:900;margin-top:20px;line-height:1.3;font-family:"Space Grotesk","Zen Kaku Gothic New",sans-serif}
+.sc .s{font-size:26px;color:#5E7A3A;font-weight:700;margin-top:16px;line-height:1.55}
+/* ルール */
+.rules{position:absolute;left:150px;right:150px;top:200px;bottom:90px;display:flex;flex-direction:column;justify-content:center;gap:18px;z-index:3}
+.rules .pt{font-size:30px;padding:16px 24px}
+.rules .pt small{display:block;font-size:21px;color:#5E7A3A;font-weight:700}
+/* しめ */
+.c-msg{font-size:56px;font-weight:900;line-height:1.4;padding:0 140px;margin-top:14px}
+.c-reg{margin-top:26px;font-size:28px;font-weight:900;background:rgba(255,255,255,.88);border-radius:999px;padding:10px 28px;box-shadow:0 0 0 3px #E8CD82}
+/* 操作バー・お知らせ */
+#nav{position:fixed;right:16px;bottom:14px;display:flex;align-items:center;gap:6px;background:rgba(20,30,15,.78);color:#fff;padding:6px 8px;border-radius:999px;
+  font:700 13px "Space Grotesk",sans-serif;z-index:20;transition:opacity .4s}
+#nav button{border:none;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;min-width:34px;height:30px;font:inherit;cursor:pointer;padding:0 10px}
+#nav button:hover{background:rgba(255,255,255,.28)}
+#nav.hide{opacity:0;pointer-events:none}
+#bar{position:fixed;left:0;bottom:0;height:4px;background:#C9A24A;z-index:21;transition:width .3s}
+#msg{position:fixed;inset:0;display:none;place-items:center;color:#fff;font-size:20px;font-weight:700;text-align:center;z-index:30;padding:20px;line-height:1.8}
+#cf{position:fixed;inset:0;pointer-events:none;z-index:15}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage"><div class="rays"></div><div id="slide"></div></div></div>
+<canvas id="cf"></canvas>
+<div id="nav">
+  <button id="bPrev" title="前（←）">‹</button><span id="cnt">0 / 0</span><button id="bNext" title="次（→・Space・クリック）">›</button>
+  <button id="bReload" title="データを読み直す（R）">↻</button><button id="bFull" title="全画面（F）">⛶</button>
+</div>
+<div id="bar"></div>
+<div id="msg"></div>
+
+<script src="config.js"></script>
+<script src="core.js?v=20261214"></script>
+<script>
+(function(){
+  "use strict";
+  const C = window.LBCore;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const session = C.Session.require();
+  if (!session) return;
+  const IS_ADMIN = C.isAdmin(session);
+  const say = t => { $("msg").innerHTML = t; $("msg").style.display = t ? "grid" : "none"; };
+  if (!C.loadTri) { say("ページを読み込み直してください（Ctrl+F5）。古いファイルが残っています。"); return; }
+
+  /* ---- 16:9 の舞台を画面いっぱいに ---- */
+  function fit(){ const s = Math.min(innerWidth / 1600, innerHeight / 900); $("stage").style.transform = "scale(" + s + ")"; }
+  addEventListener("resize", fit); fit();
+
+  let CFG = null, OP = null, SLIDES = [], cur = 0, step = 0;
+  const MEDAL = ["🥇", "🥈", "🥉"];
+  const PL = n => n + "<small>" + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th") + "</small>";
+  const PLC = n => n === 1 ? "g" : n === 2 ? "s" : n === 3 ? "b" : "o";
+
+  async function load(){
+    say("読み込み中…");
+    const t = await C.loadTri();
+    CFG = t.cfg; OP = CFG.opening;
+    if (!IS_ADMIN && !OP.open){ say("🎤 開会式はまだ準備中です。<br>はじまるまでお待ちください。"); return false; }
+    SLIDES = [{ type: "title" }, { type: "about" }];
+    CFG.events.forEach((e, i) => SLIDES.push({ type: "game", e, no: i + 1, g: OP.games[e.id] || { secret: false, lines: [] } }));
+    const prizes = CFG.prizes.filter(p => p.rank || p.text);
+    if (prizes.length) SLIDES.push({ type: "prizes", list: prizes, steps: prizes.length });
+    SLIDES.push({ type: "schedule" }, { type: "rules" }, { type: "closing" });
+    say("");
+    return true;
+  }
+  // タイトル「ハッシュテイル校 トライアスロン」→ 前半を小さく、最後の言葉を大きく
+  function titleParts(){ const tt = CFG.title, k = tt.lastIndexOf(" "); return k > 0 ? [tt.slice(0, k), tt.slice(k + 1)] : ["", tt]; }
+  const mascot = (l) => '<img class="mas' + (l ? " l" : "") + '" src="assets/mascot.png" alt="" onerror="this.remove()">';
+  // 特別賞のひとこと：「／」で改行。無ければ「も・は・が」のあとで2行に分ける（例 特別賞も／あるかも！？）
+  const spLines = t => { t = String(t); if (/[／\n]/.test(t)) return t.split(/[／\n]/).map(esc).join("<br>");
+    const m = t.slice(2, t.length - 2).search(/[もはが]/); return m >= 0 ? esc(t.slice(0, m + 3)) + "<br>" + esc(t.slice(m + 3)) : esc(t); };
+  const fitFs = (t, base, maxW) => { const n = Array.from(String(t)).reduce((a, c) => a + (/[ -~]/.test(c) ? 0.58 : 1), 0) || 1; return Math.max(20, Math.min(base, Math.floor(maxW / n))); };
+
+  function render(){
+    const S = SLIDES[cur]; if (!S) return;
+    let h = "";
+    const [pre, main] = titleParts();
+    if (S.type === "title"){
+      h = '<div class="sl"><div class="kick">CLOUD HASHTAIL SCHOOL ・ OPENING CEREMONY</div>' +
+        (pre ? '<div class="t-pre">' + esc(pre) + "</div>" : "") +
+        '<div class="t-title brush" style="font-size:' + fitFs(main, 170, 1250) + 'px">' + esc(main) + "</div>" +
+        '<div class="line"><i></i><b></b><i></i></div>' +
+        '<div class="t-sub">' + esc(OP.sub) + "</div>" + (OP.date ? '<div class="t-per">' + esc(OP.date) + "</div>" : "") + "</div>" + mascot() + mascot(true);
+    } else if (S.type === "about"){
+      const evs = CFG.events.map(e => esc(e.name)).join("・");
+      h = '<div class="head"><div class="k">ABOUT</div><div class="nm">' + esc(CFG.title) + " って？</div></div>" +
+        '<div class="flow">' +
+        '<div class="fl" style="animation-delay:0s"><div class="ic">📝</div><div class="t">参加登録</div><div class="d">サイトの<br>「トライアスロン」<br>ページから</div></div><div class="arr">▶</div>' +
+        '<div class="fl" style="animation-delay:.12s"><div class="ic">🎮</div><div class="t">' + CFG.events.length + 'つのゲーム</div><div class="d">' + evs + "</div></div><div class=\"arr\">▶</div>" +
+        '<div class="fl" style="animation-delay:.24s"><div class="ic">💯</div><div class="t">順位で得点</div><div class="d">ゲームごとの順位で<br>得点がもらえる</div></div><div class="arr">▶</div>' +
+        '<div class="fl last" style="animation-delay:.36s"><div class="ic">🏆</div><div class="t">合計で優勝！</div><div class="d">合計得点で<br>総合順位が決まる</div></div></div>' +
+        '<div class="catch">' + esc(CFG.sub || "") + "</div>";
+    } else if (S.type === "game"){
+      const e = S.e, sec = S.g.secret;
+      h = '<div class="g-left"><div class="g-no">GAME ' + String(S.no).padStart(2, "0") + "</div>" +
+        (sec ? '<div class="secret">???</div><div class="g-name brush" style="font-size:64px;margin-top:10px">ひみつの競技</div>'
+             : '<div class="g-ic">' + esc(e.icon) + '</div><div class="g-name brush" style="font-size:' + fitFs(e.name, 92, 540) + 'px">' + esc(e.name) + "</div>" +
+               (e.desc ? '<div class="g-desc">' + esc(e.desc) + "</div>" : "") + (e.link ? '<div class="g-link">🔗 サイトで遊べる</div>' : "")) + "</div>" +
+        '<div class="g-right">' + (S.g.lines.length ? S.g.lines.map((l, i) => '<div class="pt" style="animation-delay:' + (0.15 + i * 0.12) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(l) + "</span></div>").join("")
+          : '<div class="pt"><span class="n">!</span><span>くわしくは当日説明します</span></div>') + "</div>";
+    } else if (S.type === "prizes"){
+      // 表彰台の並び（まん中に1位）。3位 → 2位 → 1位 の順に1枚ずつめくる
+      const n = S.list.length, ARR = { 1: [1], 2: [2, 1], 3: [2, 1, 3], 4: [4, 2, 1, 3], 5: [4, 2, 1, 3, 5] };
+      const order = (ARR[n] || S.list.map((_, i) => i + 1));
+      h = '<div class="head"><div class="k">PRIZE</div><div class="nm">🎁 豪華景品</div></div>' + (CFG.special ? '<div class="special"><div>✨<br>' + spLines(CFG.special) + "</div></div>" : "") +
+        '<div class="zc-row">' + order.map(pos => {
+          const i = pos - 1, p = S.list[i]; if (!p) return "";
+          const open = i >= n - step, big = pos === 1;
+          if (!open) return '<div class="zc hide' + (big ? " first" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + '</div><div class="zc-q">?</div></div>';
+          const still = i !== n - step;
+          return '<div class="zc' + (big ? " first" : "") + (still ? " still" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + "</div>" +
+            '<div class="zc-md">' + (MEDAL[i] || "🎁") + "</div>" + '<div class="zc-tx" style="font-size:' + fitFs(p.text, big ? 46 : 38, big ? 390 : 330) + 'px">' + esc(p.text) + "</div></div>";
+        }).join("") + "</div>" +
+        (CFG.prizeNote && step >= n ? '<div class="znote"><span>🍖 ' + esc(CFG.prizeNote) + "</span></div>" : "");
+    } else if (S.type === "schedule"){
+      h = '<div class="head"><div class="k">SCHEDULE</div><div class="nm">⏰ スケジュール</div></div>' +
+        '<div class="sch"><div class="sc"><span class="lb">🏃 練習期間</span><div class="v">' + esc(OP.practice) + '</div><div class="s">' + esc(OP.practiceNote) + "</div></div>" +
+        '<div class="sc main"><span class="lb">🏆 大会本番</span><div class="v">' + esc(OP.date) + '</div><div class="s">' + esc(OP.dateNote) + "</div></div></div>" + mascot();
+    } else if (S.type === "rules"){
+      const pts = CFG.points.map((p, i) => (i + 1) + "位 " + p + "点").join("・") + "・それより下 " + CFG.rest + "点・記録なし 0点";
+      const rows = [OP.rules[0] || "", "ゲームごとの順位で得点がもらえる"].concat(OP.rules.slice(1)).filter(Boolean);
+      h = '<div class="head"><div class="k">RULES</div><div class="nm">📜 ルール</div></div>' +
+        '<div class="rules">' + rows.map((r, i) => '<div class="pt" style="animation-delay:' + (i * 0.1) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(r) +
+          (r === "ゲームごとの順位で得点がもらえる" ? "<small>" + esc(pts) + "</small>" : "") + "</span></div>").join("") + "</div>";
+    } else if (S.type === "closing"){
+      h = '<div class="sl"><div class="kick">LET\'S GO</div><div class="t-title brush" style="font-size:130px">さあ、はじめよう</div>' +
+        '<div class="line"><i></i><b></b><i></i></div>' + (OP.closing ? '<div class="c-msg">' + esc(OP.closing) + "</div>" : "") +
+        '<div class="c-reg">📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン</div></div>' + mascot() + mascot(true);
+    }
+    $("slide").innerHTML = h;
+    const total = SLIDES.length;
+    $("cnt").textContent = (cur + 1) + " / " + total;
+    $("bar").style.width = ((cur + 1) / total * 100) + "%";
+  }
+
+  /* ---- めくる ---- */
+  function next(){
+    const S = SLIDES[cur]; if (!S) return;
+    if (S.type === "prizes" && step < S.steps){ step++; render(); burst(S.steps - step === 0 ? 200 : 60); return; }
+    if (cur < SLIDES.length - 1){ cur++; step = 0; render(); const t = SLIDES[cur].type; if (t === "title" || t === "closing") burst(220); }
+  }
+  function prev(){
+    const S = SLIDES[cur]; if (!S) return;
+    if (S.type === "prizes" && step > 0){ step--; render(); return; }
+    if (cur > 0){ cur--; const P = SLIDES[cur]; step = P.type === "prizes" ? P.steps : 0; render(); }
+  }
+  addEventListener("keydown", e => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].indexOf(e.key) >= 0){ e.preventDefault(); next(); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].indexOf(e.key) >= 0){ e.preventDefault(); prev(); }
+    else if (e.key === "f" || e.key === "F") full();
+    else if (e.key === "r" || e.key === "R") reload();
+    else if (e.key === "Home"){ cur = 0; step = 0; render(); }
+    wake();
+  });
+  $("wrap").addEventListener("click", e => { if (e.clientX < innerWidth * 0.22) prev(); else next(); });
+  $("bNext").onclick = e => { e.stopPropagation(); next(); };
+  $("bPrev").onclick = e => { e.stopPropagation(); prev(); };
+  $("bFull").onclick = e => { e.stopPropagation(); full(); };
+  $("bReload").onclick = e => { e.stopPropagation(); reload(); };
+  function full(){ if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); }
+  async function reload(){ const keep = cur; if (await load()){ cur = Math.min(keep, SLIDES.length - 1); step = 0; render(); } }
+  let idle = 0;
+  function wake(){ $("nav").classList.remove("hide"); clearTimeout(idle); idle = setTimeout(() => $("nav").classList.add("hide"), 2500); }
+  addEventListener("mousemove", wake); wake();
+
+  /* ---- 紙ふぶき ---- */
+  function burst(n){
+    const cv = $("cf"), g = cv.getContext("2d"); cv.width = innerWidth; cv.height = innerHeight;
+    const COL = ["#F2CF6B", "#7CA455", "#FF8FB8", "#7FD4FF", "#FFFFFF", "#C9A24A", "#B98BFF"];
+    const P = Array.from({ length: n }, () => ({ x: innerWidth * (0.2 + Math.random() * 0.6), y: innerHeight * 0.35, vx: (Math.random() - .5) * 18, vy: -Math.random() * 16 - 6,
+      w: 8 + Math.random() * 8, h: 4 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: COL[(Math.random() * COL.length) | 0] }));
+    const t0 = performance.now();
+    const tick = now => {
+      g.clearRect(0, 0, cv.width, cv.height);
+      P.forEach(p => { p.vy += .38; p.x += p.vx; p.y += p.vy; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); });
+      if (now - t0 < 3200) requestAnimationFrame(tick); else g.clearRect(0, 0, cv.width, cv.height);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  load().then(ok => { if (ok){ render(); burst(200); } }).catch(e => say("読み込めませんでした：" + esc(e.message)));
+})();
+</script>
+</body>
+</html>

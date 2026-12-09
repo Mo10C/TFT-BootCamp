@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ナンバービンゴ ｜ クラウドハッシュテイル校 TOOLS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#7CA455">
+<meta name="description" content="1〜100の数字で遊ぶ5×5のビンゴ。みんなのカードを同じ画面で見られます">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=5.3">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+.panel{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;box-shadow:var(--shadow-soft);overflow:hidden;margin-bottom:14px}
+.phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 17px;border-bottom:1px solid var(--border)}
+.phead h2{font-size:15px;font-weight:900}
+.phead .sub{font-size:11px;color:var(--muted)}
+.pbody{padding:14px 17px 17px}
+.spacer{flex:1}
+.muted{font-size:11.5px;color:var(--muted)}
+.btn{border:none;border-radius:14px;padding:11px 20px;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg,#FF8FB8,#8A6CFF);box-shadow:0 10px 22px -12px #8A6CFF;transition:transform .12s}
+.btn:hover{transform:translateY(-1px)} .btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--border);box-shadow:none}
+.btn.danger{background:var(--surface);color:#C8372D;border:1.5px solid #E9B4AE;box-shadow:none}
+.btn.sm{padding:7px 13px;font-size:12.5px;border-radius:11px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.Y{font-family:"Space Grotesk",sans-serif}
+
+/* ---- ヘッダー ---- */
+.hero{position:relative;border-radius:24px;overflow:hidden;padding:20px 22px;margin-bottom:14px;color:#fff;display:flex;gap:18px;align-items:center;flex-wrap:wrap;
+  background:radial-gradient(circle at 15% 20%,#FF8FB8 0,transparent 40%),radial-gradient(circle at 85% 10%,#7FD4FF 0,transparent 42%),linear-gradient(135deg,#FF6FA5,#8A6CFF 55%,#3FB6FF)}
+.hero .l{flex:1;min-width:240px}
+.hero .ev{display:inline-block;background:rgba(255,255,255,.92);color:#5B43C9;font-weight:900;font-size:12px;padding:4px 12px;border-radius:999px}
+.hero h1{font-family:"Mochiy Pop One",sans-serif;font-size:clamp(28px,5.4vw,46px);line-height:1.2;margin-top:8px;-webkit-text-stroke:7px #3B2A8F;paint-order:stroke fill}
+.hero h1 .y{color:#FFE45C}
+.hero .st{display:inline-block;margin-top:8px;font-weight:900;font-size:13px;padding:4px 12px;border-radius:999px;background:#FFE45C;color:#3B2A8F}
+.hero .st.off{background:rgba(255,255,255,.3);color:#fff}
+.hero .back{display:inline-block;margin:8px 0 0 6px;color:#fff;font-weight:900;font-size:13px;text-decoration:none;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.7);padding:3px 12px;border-radius:999px}
+.ball{width:150px;height:150px;border-radius:50%;flex:none;display:grid;place-items:center;text-align:center;color:#3B2A8F;
+  background:radial-gradient(circle at 35% 30%,#fff 0,#FFF6C8 30%,#FFD84A 75%,#F0A915 100%);box-shadow:0 10px 0 rgba(60,30,120,.25),inset 0 -8px 16px rgba(160,90,0,.25)}
+.ball b{font-family:"Space Grotesk",sans-serif;font-size:64px;line-height:1}
+.ball small{display:block;font-size:11px;font-weight:900}
+.ball.p b{font-size:20px;font-family:inherit;line-height:1.25;padding:0 10px}
+.ball.none b{font-size:16px;font-family:inherit}
+@media (max-width:600px){.ball{width:110px;height:110px}.ball b{font-size:46px}}
+
+/* ---- 管理 ---- */
+.adm{border:2px dashed color-mix(in srgb,#8A6CFF 45%,var(--border))}
+.gacha{font-size:20px;padding:16px 30px;border-radius:18px}
+
+/* ---- カード ---- */
+.card5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:460px;margin:0 auto;position:relative}
+.cl{aspect-ratio:1;border-radius:12px;border:2px solid var(--border);background:var(--surface);display:grid;place-items:center;position:relative;
+  font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(18px,4.6vw,28px);color:var(--ink);user-select:none}
+.cl.op{background:linear-gradient(135deg,#FF8FB8,#8A6CFF);color:#fff;border-color:transparent}
+.cl.op::after{content:"";position:absolute;inset:14%;border-radius:50%;border:3px solid rgba(255,255,255,.75)}
+.cl.ln{background:linear-gradient(135deg,#FFD84A,#F59E0B);color:#3B2A8F}
+.cl.ln::after{border-color:rgba(255,255,255,.9)}
+.cl.pk{outline:3px dashed #E2477E;outline-offset:-5px}
+.cl.rc:not(.op){border-color:#FF6FA8;animation:rc 1.3s ease-in-out infinite}
+@keyframes rc{50%{box-shadow:0 0 0 4px color-mix(in srgb,#FF6FA8 35%,transparent)}}
+.cl.new{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.card5.pickmode .cl:not(.op){cursor:pointer;border-color:#E2477E;border-style:dashed;background:color-mix(in srgb,#FFE6EF 60%,var(--surface))}
+.card5.pickmode .cl:not(.op):hover{transform:scale(1.05)}
+.cin{width:100%;aspect-ratio:1;border-radius:12px;border:2px solid var(--border);background:var(--surface);color:var(--ink);text-align:center;
+  font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:clamp(16px,4.4vw,24px);padding:0;-moz-appearance:textfield}
+.cin::-webkit-outer-spin-button,.cin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.cin.bad{border-color:#E0384D;background:#FFE9EC}
+.cin.ctr{border-color:#FFB627}
+.mysum{text-align:center;font-weight:900;margin-top:12px;font-size:15px}
+.mysum b{font-family:"Space Grotesk",sans-serif;font-size:22px}
+.pickbar{background:linear-gradient(135deg,#FF4F8B,#FFB13D);color:#fff;border-radius:14px;padding:12px 14px;font-weight:900;text-align:center;margin-bottom:12px;animation:rc 1.3s infinite}
+
+/* ---- 出た数字 ---- */
+.board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.board i{font-style:normal;aspect-ratio:1;border-radius:8px;display:grid;place-items:center;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:12px;background:var(--surface-2,#f3f3f7);color:var(--muted)}
+.board i.on{background:#3B2A8F;color:#fff}
+.board i.last{background:#FFD84A;color:#3B2A8F;box-shadow:0 0 0 3px #F0A915}
+.tix{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tk{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 12px 3px 3px;font-size:12px;font-weight:900;border:1.5px solid var(--border)}
+.tk.on{background:color-mix(in srgb,#FF6FA8 14%,var(--surface));border-color:#FF6FA8}
+.tk.off{opacity:.55}
+.hist{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;font-size:12px}
+.hist span{background:var(--surface-2,#f3f3f7);border-radius:8px;padding:2px 8px;font-weight:900}
+.hist span.p{background:#FFE6EF;color:#E2477E}
+
+/* ---- みんなのカード ---- */
+.alls{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.mc{border:1.5px solid var(--border);border-radius:16px;padding:10px;background:var(--surface)}
+.mc.me{border-color:#8A6CFF;box-shadow:0 0 0 2px color-mix(in srgb,#8A6CFF 30%,transparent)}
+.mc.win{border-color:#F0A915;background:color-mix(in srgb,#FFF4CC 45%,var(--surface))}
+.mc .hd{display:flex;align-items:center;gap:7px;margin-bottom:8px;font-weight:900;font-size:13px;min-width:0}
+.mc .hd .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.mc .hd .rk{font-family:"Space Grotesk",sans-serif;font-size:12px;background:var(--surface-2,#f3f3f7);border-radius:999px;padding:1px 8px;flex:none}
+.mc .card5{gap:3px}
+.mc .cl{border-radius:6px;border-width:1.5px;font-size:12.5px}
+.mc .cl.op::after{inset:10%;border-width:2px}
+.mc .ft{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;font-size:11.5px;font-weight:900}
+.mc .ft span{border-radius:999px;padding:1px 8px;background:var(--surface-2,#f3f3f7)}
+.mc .ft .b{background:#FFD84A;color:#3B2A8F}
+.mc .ft .r{background:#FFE6EF;color:#E2477E}
+.av{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none}
+.avf{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;flex:none}
+
+/* ---- ガチャの演出 ---- */
+/* 数字：軽く。上からボールが落ちてきて、ぽんと止まる（画面はふさがない） */
+.fxn{position:fixed;left:50%;top:84px;z-index:80;pointer-events:none;display:none;transform:translateX(-50%);text-align:center}
+.fxn.on{display:block}
+.fxn .bl{width:118px;height:118px;border-radius:50%;margin:0 auto;display:grid;place-items:center;color:#3B2A8F;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:56px;
+  background:radial-gradient(circle at 35% 30%,#fff 0,#FFF6C8 30%,#FFD84A 75%,#F0A915 100%);box-shadow:0 12px 24px -6px rgba(60,30,120,.45),inset 0 -6px 12px rgba(160,90,0,.25);
+  animation:nDrop .7s cubic-bezier(.3,1.5,.5,1) both}
+.fxn .tx{display:inline-block;margin-top:10px;background:#3B2A8F;color:#fff;font-weight:900;font-size:13.5px;padding:6px 14px;border-radius:999px;box-shadow:0 8px 18px -8px rgba(0,0,0,.5);animation:nTx .4s .35s both}
+.fxn.out{animation:nOut .35s ease-in forwards}
+@keyframes nDrop{0%{transform:translateY(-160px) scale(.6) rotate(-90deg);opacity:0}60%{opacity:1}100%{transform:none}}
+@keyframes nTx{0%{transform:translateY(-8px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes nOut{to{opacity:0;transform:translateX(-50%) translateY(-20px) scale(.9)}}
+
+/* 名前のくじ：ソシャゲの UR みたいな、レインボーで豪華な演出 */
+.ur{position:fixed;inset:0;z-index:85;display:none;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 55%,#2a1660 0,#0b0620 70%)}
+.ur.on{display:block;animation:urIn .3s both}
+.ur.out{animation:urOut .5s forwards}
+@keyframes urIn{from{opacity:0}}
+@keyframes urOut{to{opacity:0}}
+.ur .rays{position:absolute;left:50%;top:44%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;opacity:0;
+  background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.16) 0 5deg,transparent 5deg 15deg),conic-gradient(#ff3b6b,#ffb13d,#ffe45c,#4cf29a,#3fb6ff,#9b6bff,#ff4fd8,#ff3b6b);
+  -webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 18%,transparent 48%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 18%,transparent 48%)}
+.ur.s2 .rays{animation:urRays 1s ease-out forwards,urSpin 14s linear infinite}
+@keyframes urRays{to{opacity:.85}}
+@keyframes urSpin{to{transform:rotate(360deg)}}
+.ur .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.ur.s2 .flash{animation:urFlash .7s ease-out}
+@keyframes urFlash{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+/* ボール（Discord のアイコン入り） */
+.ur .orb{position:absolute;left:50%;top:44%;width:min(250px,56vw);height:min(250px,56vw);margin:calc(min(250px,56vw) / -2) 0 0 calc(min(250px,56vw) / -2);border-radius:50%;
+  transform:translateY(70vh) scale(.35);filter:drop-shadow(0 0 30px rgba(255,255,255,.55))}
+.ur .orb::before{content:"";position:absolute;inset:-14px;border-radius:50%;background:conic-gradient(#ff3b6b,#ffb13d,#ffe45c,#4cf29a,#3fb6ff,#9b6bff,#ff4fd8,#ff3b6b);animation:urSpin 1.6s linear infinite}
+.ur .orb::after{content:"";position:absolute;inset:-40px;border-radius:50%;background:conic-gradient(#ff3b6b,#ffb13d,#ffe45c,#4cf29a,#3fb6ff,#9b6bff,#ff4fd8,#ff3b6b);filter:blur(30px);opacity:.75;z-index:-1;animation:urSpin 3s linear infinite reverse}
+.ur .orb .face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#3B2A8F;display:grid;place-items:center;box-shadow:inset 0 0 0 6px #fff,inset 0 -18px 30px rgba(0,0,0,.25)}
+.ur .orb .face img{width:100%;height:100%;object-fit:cover}
+.ur .orb .face b{color:#fff;font-size:min(110px,24vw);font-family:"Mochiy Pop One",sans-serif}
+.ur .orb .face::after{content:"";position:absolute;left:12%;top:8%;width:46%;height:30%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0));transform:rotate(-20deg)}
+.ur.s1 .orb{animation:urCharge .9s ease-in-out forwards}
+.ur.s2 .orb{animation:urShoot .75s cubic-bezier(.2,1.4,.4,1) forwards}
+.ur.s3 .orb{transform:none;animation:urFloat 2.4s ease-in-out infinite}
+@keyframes urCharge{0%{transform:translateY(70vh) scale(.35)}40%{transform:translateY(32vh) scale(.45)}55%{transform:translateY(32vh) scale(.45) rotate(-8deg)}70%{transform:translateY(32vh) scale(.45) rotate(8deg)}85%{transform:translateY(32vh) scale(.42) rotate(-6deg)}100%{transform:translateY(34vh) scale(.4)}}
+@keyframes urShoot{0%{transform:translateY(34vh) scale(.4)}100%{transform:none}}
+@keyframes urFloat{50%{transform:translateY(-10px)}}
+/* UR の札・名前・説明 */
+.ur .rare{position:absolute;left:50%;top:calc(44% - min(250px,56vw) / 2 - 22px);transform:translate(-50%,-100%);opacity:0;
+  font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:min(92px,22vw);letter-spacing:.06em;line-height:1;
+  background:linear-gradient(90deg,#ff3b6b,#ffb13d,#ffe45c,#4cf29a,#3fb6ff,#9b6bff,#ff4fd8,#ff3b6b);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-text-stroke:2px rgba(255,255,255,.85);filter:drop-shadow(0 0 18px rgba(255,255,255,.6))}
+.ur.s3 .rare{animation:urSlam .55s cubic-bezier(.2,1.6,.4,1) forwards,urShine 2s linear infinite}
+@keyframes urSlam{0%{opacity:0;transform:translate(-50%,-100%) scale(3)}100%{opacity:1;transform:translate(-50%,-100%) scale(1)}}
+@keyframes urShine{to{background-position:200% 0}}
+.ur .who{position:absolute;left:0;right:0;top:calc(44% + min(250px,56vw) / 2 + 26px);text-align:center;padding:0 16px}
+.ur .who .nm{display:inline-block;font-family:"Mochiy Pop One",sans-serif;font-size:clamp(30px,7vw,58px);color:#fff;opacity:0;line-height:1.2;
+  background:rgba(14,6,40,.72);border:3px solid transparent;border-radius:22px;padding:8px 26px 10px;
+  background-image:linear-gradient(rgba(14,6,40,.78),rgba(14,6,40,.78)),linear-gradient(90deg,#ff3b6b,#ffb13d,#ffe45c,#4cf29a,#3fb6ff,#9b6bff,#ff4fd8);background-origin:border-box;background-clip:padding-box,border-box;
+  box-shadow:0 0 30px rgba(255,255,255,.35)}
+.ur .who .nm i{font-style:normal;background:linear-gradient(90deg,#ff7a9a,#ffc76b,#fff08a,#7dffb8,#7fd0ff,#c3a4ff,#ff8ae6);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 10px rgba(255,255,255,.45))}
+.ur .who .nm small{font-size:.5em;color:#fff;margin-left:6px}
+.ur .who .lb{display:inline-block;margin-bottom:8px;font-weight:900;font-size:14px;letter-spacing:.2em;color:#ffe45c;opacity:0}
+.ur .who .ds{display:inline-block;margin-top:14px;background:rgba(255,255,255,.95);color:#3B2A8F;font-weight:900;font-size:clamp(14px,3.4vw,18px);padding:10px 20px;border-radius:16px;opacity:0;
+  box-shadow:0 0 0 3px rgba(255,255,255,.35),0 10px 30px rgba(0,0,0,.4)}
+.ur.s3 .who .lb{animation:nTx .4s .15s both}
+.ur.s3 .who .nm{animation:urName .6s .3s cubic-bezier(.2,1.5,.4,1) both}
+.ur.s3 .who .ds{animation:nTx .5s .8s both}
+@keyframes urName{0%{opacity:0;transform:scale(.4) translateY(20px)}100%{opacity:1;transform:none}}
+.ur .skip{position:absolute;right:14px;bottom:14px;color:rgba(255,255,255,.6);font-size:12px;font-weight:900}
+/* きらきら */
+.ur .sp{position:absolute;left:50%;top:44%;width:10px;height:10px;pointer-events:none;opacity:0}
+.ur .sp::before{content:"✦";position:absolute;left:-.5em;top:-.6em;font-size:var(--z);color:var(--c);text-shadow:0 0 10px var(--c)}
+.ur.s3 .sp{animation:urSp var(--d) var(--w) ease-out forwards}
+@keyframes urSp{0%{opacity:1;transform:translate(0,0) scale(.3)}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1) rotate(180deg)}}
+.ur .star{position:absolute;color:#fff;opacity:0;font-size:var(--z);left:var(--l);top:var(--t);text-shadow:0 0 8px #fff}
+.ur.s3 .star{animation:urTw 1.6s var(--w) ease-in-out infinite}
+@keyframes urTw{0%,100%{opacity:0;transform:scale(.5)}50%{opacity:.9;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.ur .rays,.ur .orb::before,.ur .orb::after{animation:none!important}}
+.bingoban{position:fixed;left:50%;top:40%;z-index:90;pointer-events:none;font-family:"Mochiy Pop One",sans-serif;font-size:clamp(54px,14vw,120px);color:#FFE45C;
+  -webkit-text-stroke:10px #E2477E;paint-order:stroke fill;transform:translate(-50%,-50%) scale(0);animation:ban 2.2s cubic-bezier(.2,1.5,.4,1) forwards;white-space:nowrap;text-align:center}
+.bingoban small{display:block;font-size:.3em;-webkit-text-stroke:6px #E2477E}
+@keyframes ban{0%{transform:translate(-50%,-50%) scale(0) rotate(-12deg)}25%{transform:translate(-50%,-50%) scale(1.08) rotate(-6deg)}35%{transform:translate(-50%,-50%) scale(1) rotate(-6deg)}80%{opacity:1}100%{transform:translate(-50%,-50%) scale(1) rotate(-6deg);opacity:0}}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:820px){.cols2{grid-template-columns:1fr}}
+.rkl{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--border);font-size:13px;font-weight:900}
+.rkl:last-child{border-bottom:none}
+.rkl .no{width:26px;text-align:center;font-family:"Space Grotesk",sans-serif}
+.rkl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rkl .v{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div class="brand">
+      <div class="brandmark"><img src="assets/tile-bingo.png" alt="ビンゴ" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+      <div>
+        <h1>ナンバービンゴ</h1>
+        <div class="sub">クラウドハッシュテイル校 TOOLS</div>
+      </div>
+    </div>
+    <span class="badge" id="roleBadge">—</span>
+    <div class="spacer"></div>
+    <a class="iconbtn" href="triathlon.html">🏅 トライアスロン</a>
+    <a class="iconbtn" href="home.html">🏠 HOME</a>
+    <a class="iconbtn" id="editorLink" href="editor.html" style="display:none">⚙️ 管理</a>
+    <button class="iconbtn" id="themeBtn">🌙</button>
+  </div>
+
+  <div class="hero">
+    <div class="l">
+      <span class="ev">🏅 トライアスロン 種目①</span>
+      <h1>ナンバー<span class="y">ビンゴ</span></h1>
+      <span class="st" id="st">—</span><a class="back" href="triathlon.html">← トライアスロン</a>
+    </div>
+    <div class="ball none" id="ball"><div><b>—</b></div></div>
+  </div>
+
+  <div class="panel adm" id="admin" style="display:none">
+    <div class="phead"><h2>⚙️ 管理者（ガチャ係）</h2><span class="sub" id="admSub">—</span></div>
+    <div class="pbody">
+      <div class="row">
+        <button class="btn gacha" id="gBtn">🎰 ガチャを回す</button>
+        <button class="btn ghost sm" id="gUndo">↩ ひとつ前を取り消す</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span class="muted">いまの状態：</span>
+        <button class="btn ghost sm" data-status="entry">📝 カード作成中</button>
+        <button class="btn ghost sm" data-status="play">🎰 ガチャ中</button>
+        <button class="btn ghost sm" data-status="end">🏁 おわり</button>
+        <span class="spacer"></span>
+        <button class="btn danger sm" id="rKeep">ガチャをやり直す（カードは残す）</button>
+        <button class="btn danger sm" id="rAll">ぜんぶ消す</button>
+      </div>
+      <div class="muted" style="margin-top:8px;line-height:1.6">「カード作成中」のあいだは、みんな自分のカードの数字を変えられます。ガチャを回すと自動で「ガチャ中」になり、カードは変えられなくなります。<br>
+        名前のくじが出た人は、自分のカードで開けたい数字を1つ選べます（その人のカードだけ開きます）。みんなのカードの 🎟️ の人のマスを押すと、管理者が代わりに選べます。</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="phead"><h2 id="myTitle">🎫 わたしのカード</h2><span class="sub" id="mySub"></span></div>
+    <div class="pbody" id="my"><div class="muted">読み込み中…</div></div>
+  </div>
+
+  <div class="cols2">
+    <div class="panel">
+      <div class="phead"><h2>🎱 出た数字</h2><span class="sub" id="drSub"></span></div>
+      <div class="pbody"><div class="board" id="board"></div><div class="tix" id="tix"></div><div class="hist" id="hist"></div></div>
+    </div>
+    <div class="panel">
+      <div class="phead"><h2>🏆 順位</h2><span class="sub">ライン数 → 先にビンゴした人 → 開いたマスが多い人</span></div>
+      <div class="pbody" id="rank"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="phead"><h2>👀 みんなのカード</h2><span class="sub" id="allSub"></span></div>
+    <div class="pbody"><div class="alls" id="alls"></div></div>
+  </div>
+</div>
+
+<div class="fxn" id="fxn"><div class="bl" id="fxnB">?</div><div class="tx" id="fxnT"></div></div>
+<div class="ur" id="ur"><div class="rays"></div><div class="orb"><div class="face" id="urFace"></div></div><div class="rare">UR</div>
+  <div class="who"><div class="lb">✦ 名前のくじ ✦</div><br><div class="nm" id="urNm"></div><br><div class="ds" id="urDs"></div></div>
+  <div id="urFx"></div><div class="flash"></div><div class="skip">タップでとじる</div></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="core.js?v=20261214"></script>
+<script src="home-common.js?v=5.3"></script>
+<script>
+(function(){
+  "use strict";
+  const C = window.LBCore;
+  const $ = id => document.getElementById(id);
+  const session = C.Session.require();
+  if (!session) return;
+  const ctx = window.MCCHome ? window.MCCHome.boot(session) : null;
+  const toast = m => (ctx && ctx.toast ? ctx.toast(m) : alert(m));
+  if (!C.watchBingo) { document.querySelector(".wrap").insertAdjacentHTML("afterbegin", '<div class="panel"><div class="pbody">ページを読み込み直してください（Ctrl+F5）。古いファイルが残っています。</div></div>'); return; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const IS_ADMIN = C.isAdmin(session);
+  const ME = "u_" + session.discord.id;
+  const MY = { name: session.discord.name || session.discord.username || "わたし", avatar: session.discord.avatar || "" };
+  const COLORS = ["#FF8A5B", "#4FA8FF", "#9B7BFF", "#2FC48D", "#FFB627", "#FF6FA8", "#22BFC3", "#6F86FF", "#E0662F", "#7CA455"];
+  const colorOf = k => { let h = 0; String(k).split("").forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return COLORS[h % COLORS.length]; };
+  const avHtml = (id, c) => c.avatar ? '<img class="av" src="' + esc(c.avatar) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+    : '<span class="avf" style="background:' + colorOf(id) + '">' + esc(String(c.name || "?").slice(0, 1)) + "</span>";
+  const MEDAL = ["🥇", "🥈", "🥉"];
+
+  let B = null, S = null, first = true, prevDraws = 0, prevLines = 0, draft = null, busy = false;
+  const nameOf = uid => (B && B.cards[uid] && B.cards[uid].name) || "—";
+
+  /* ---------------- 描画 ---------------- */
+  function render(){
+    S = C.bingoState(B);
+    const stTx = { entry: "📝 カード作成中", play: "🎰 ガチャ中！", end: "🏁 おわりました" }[B.status];
+    $("st").textContent = stTx; $("st").classList.toggle("off", B.status === "end");
+    const last = S.last;
+    $("ball").className = "ball" + (!last ? " none" : last.t === "p" ? " p" : "");
+    $("ball").innerHTML = !last ? "<div><b>まだ</b><small>ガチャ前</small></div>" : last.t === "p" ? "<div><b>🎟️ " + esc(nameOf(last.u)) + "</b><small>" + S.step + "回目</small></div>" : "<div><b>" + last.n + "</b><small>" + S.step + "回目</small></div>";
+    if (IS_ADMIN) renderAdmin();
+    renderMine(); renderBoard(); renderRank(); renderAll();
+  }
+
+  function renderAdmin(){
+    $("admin").style.display = "";
+    const left = S.pool.nums.length + S.pool.people.length;
+    $("admSub").textContent = "ガチャ " + S.step + "回 ・ のこり " + S.pool.nums.length + "個の数字 ＋ 名前のくじ " + S.pool.people.length + "枚 ・ カード " + Object.keys(B.cards).length + "人";
+    $("gBtn").disabled = busy || !left || !Object.keys(B.cards).length;
+    $("gUndo").disabled = busy || !S.step;
+    document.querySelectorAll("[data-status]").forEach(b => { b.classList.toggle("ghost", b.dataset.status !== B.status); });
+  }
+
+  // マスの HTML（u … 状態。pickmode … タップして選べる）
+  function cellsHtml(uid, nums, u, opt){
+    const inLine = new Set([].concat(...u.lineList));
+    return nums.map((n, k) => {
+      const op = u.open.has(k), cls = ["cl"];
+      if (op) cls.push("op"); if (inLine.has(k)) cls.push("ln"); if (u.pick && u.pick === n) cls.push("pk");
+      if (!op && u.reach.has(k)) cls.push("rc");
+      if (opt && opt.fresh && op && !opt.fresh.has(k)) cls.push("new");
+      return '<div class="' + cls.join(" ") + '" data-u="' + esc(uid) + '" data-n="' + n + '">' + n + "</div>";
+    }).join("");
+  }
+
+  let myOpenPrev = null;
+  function renderMine(){
+    const c = B.cards[ME], canEdit = B.status === "entry" || (IS_ADMIN && !S.step);
+    if (!c || (canEdit && draft)) {
+      if (!canEdit) {
+        $("mySub").textContent = "";
+        $("my").innerHTML = '<div class="muted">ビンゴがもう始まっているので、カードを作れません。次の回で参加してね！</div>'; return;
+      }
+      if (!draft) draft = c ? c.nums.slice() : Array(25).fill("");
+      $("mySub").textContent = "1〜100の数字を25マスぜんぶに（同じ数字はだめ・真ん中も数字）";
+      $("my").innerHTML = '<div class="card5" id="edit">' + draft.map((v, k) => '<input class="cin' + (k === 12 ? " ctr" : "") + '" type="number" min="1" max="100" inputmode="numeric" data-k="' + k + '" value="' + esc(v) + '">').join("") + "</div>" +
+        '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost sm" id="rndEmpty">🎲 空いているところをランダム</button><button class="btn ghost sm" id="rndAll">🎲 ぜんぶランダム</button>' +
+        (c ? '<button class="btn ghost sm" id="edCancel">やめる</button>' : "") + '<button class="btn" id="edSave">💾 このカードで参加</button></div><div class="mysum muted" id="edMsg" style="font-size:12px"></div>';
+      const inputs = [...document.querySelectorAll("#edit .cin")];
+      const check = () => {
+        draft = inputs.map(i => i.value.trim());
+        const cnt = {}; draft.forEach(v => { if (v) cnt[v] = (cnt[v] || 0) + 1; });
+        inputs.forEach(i => { const v = i.value.trim(); i.classList.toggle("bad", !!v && (!(+v >= 1 && +v <= 100 && Number.isInteger(+v)) || cnt[v] > 1)); });
+        const err = C.bingoCheckNums(draft.map(v => v === "" ? NaN : +v));
+        $("edMsg").textContent = draft.filter(v => v).length + " / 25マス" + (err && draft.every(v => v) ? "　⚠️ " + err : "");
+      };
+      inputs.forEach((i, k) => { i.oninput = check; i.onkeydown = ev => { if (ev.key === "Enter" && inputs[k + 1]) { ev.preventDefault(); inputs[k + 1].focus(); } }; });
+      const fill = all => {
+        const used = new Set(all ? [] : draft.filter(v => v).map(Number)), pool = [];
+        for (let n = 1; n <= 100; n++) if (!used.has(n)) pool.push(n);
+        for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+        inputs.forEach(i => { if (all || !i.value.trim()) i.value = pool.pop(); });
+        check();
+      };
+      $("rndEmpty").onclick = () => fill(false); $("rndAll").onclick = () => fill(true);
+      if ($("edCancel")) $("edCancel").onclick = () => { draft = null; renderMine(); };
+      $("edSave").onclick = async () => {
+        check();
+        const nums = draft.map(v => v === "" ? NaN : +v), err = C.bingoCheckNums(nums);
+        if (err) { toast(err); return; }
+        try { await C.saveBingoCard(ME, MY, nums); draft = null; toast("カードを保存しました！"); } catch (e) { toast(e.message); }
+      };
+      check();
+      return;
+    }
+    const u = S.users[ME];
+    $("mySub").textContent = u.lines ? "🎉 " + u.lines + "ライン！" : u.reach.size ? "リーチ ×" + u.reach.size : "";
+    const pickable = u.pickable && B.status !== "end";
+    $("my").innerHTML = (pickable ? '<div class="pickbar">🎟️ あなたの名前のくじが出た！ 開けたいマスを1つタップしてね</div>' : "") +
+      '<div class="card5' + (pickable ? " pickmode" : "") + '" id="myCard">' + cellsHtml(ME, c.nums, u, { fresh: myOpenPrev }) + "</div>" +
+      '<div class="mysum"><b>' + u.lines + "</b> ライン ・ <b>" + u.open.size + "</b> / 25 マス" + (u.firstStep ? " ・ " + u.firstStep + "回目でビンゴ" : "") + "</div>" +
+      (canEdit ? '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="edOpen">✏️ 数字を変える</button></div>' : "");
+    myOpenPrev = new Set(u.open);
+    if ($("edOpen")) $("edOpen").onclick = () => { draft = c.nums.slice(); renderMine(); };
+    if (pickable) document.querySelectorAll("#myCard .cl:not(.op)").forEach(el => el.onclick = () => pick(ME, +el.dataset.n));
+  }
+  async function pick(uid, n){
+    const who = uid === ME ? "" : nameOf(uid) + " さんのカードで ";
+    if (!confirm(who + "「" + n + "」を開けますか？（あとから変えられません）")) return;
+    try { await C.bingoPick(uid, n); toast("「" + n + "」を開けました！"); } catch (e) { toast(e.message); }
+  }
+
+  function renderBoard(){
+    const lastN = S.last && S.last.t === "n" ? S.last.n : 0;
+    let h = ""; for (let n = 1; n <= 100; n++) h += '<i class="' + (n === lastN ? "on last" : S.drawn.has(n) ? "on" : "") + '">' + n + "</i>";
+    $("board").innerHTML = h;
+    $("drSub").textContent = S.drawn.size + " / 100";
+    const drawnP = new Map(B.draws.filter(d => d.t === "p").map(d => [d.u, true]));
+    const ids = Object.keys(B.cards);
+    $("tix").innerHTML = ids.length ? '<span class="muted" style="align-self:center">🎟️ 名前のくじ：</span>' + ids.map(id => { const c = B.cards[id], on = drawnP.has(id), p = B.picks[id];
+      return '<span class="tk ' + (on ? "on" : "off") + '">' + avHtml(id, c) + esc(c.name) + (on ? (p ? "（" + p.n + " を開けた）" : "（選び中…）") : "") + "</span>"; }).join("") : "";
+    $("hist").innerHTML = B.draws.length ? B.draws.map((d, i) => d.t === "n" ? "<span>" + d.n + "</span>" : '<span class="p">🎟️' + esc(nameOf(d.u)) + "</span>").reverse().join("") : "";
+  }
+
+  function renderRank(){
+    const rows = C.bingoRanking(B, S);
+    $("rank").innerHTML = rows.length ? rows.map(r => { const c = B.cards[r.uid], u = S.users[r.uid];
+      return '<div class="rkl"><span class="no">' + (r.lines ? (r.rank <= 3 ? MEDAL[r.rank - 1] : r.rank) : "—") + "</span>" + avHtml(r.uid, c) + '<span class="nm">' + esc(c.name) + '</span><span class="v">' +
+        (u.lines ? u.lines + "ライン・" + u.firstStep + "回目" : u.reach.size ? "リーチ×" + u.reach.size : u.open.size + "マス") + "</span></div>"; }).join("")
+      : '<div class="muted">まだだれもカードを作っていません</div>';
+  }
+
+  function renderAll(){
+    const rows = C.bingoRanking(B, S);
+    $("allSub").textContent = rows.length + "人 ・ 自動で開きます";
+    $("alls").innerHTML = rows.length ? rows.map(r => { const c = B.cards[r.uid], u = S.users[r.uid], pk = u.pickable && B.status !== "end";
+      return '<div class="mc' + (r.uid === ME ? " me" : "") + (u.lines ? " win" : "") + '"><div class="hd">' + avHtml(r.uid, c) + '<span class="nm">' + esc(c.name) + "</span>" + (u.lines ? '<span class="rk">' + (r.rank <= 3 ? MEDAL[r.rank - 1] : r.rank + "位") + "</span>" : "") + "</div>" +
+        '<div class="card5' + (pk && IS_ADMIN ? " pickmode" : "") + '" data-card="' + esc(r.uid) + '">' + cellsHtml(r.uid, c.nums, u) + "</div>" +
+        '<div class="ft">' + (u.lines ? '<span class="b">🎉 ' + u.lines + "ライン</span>" : "") + (u.reach.size && !u.lines ? '<span class="r">リーチ×' + u.reach.size + "</span>" : "") +
+        "<span>" + u.open.size + "/25</span>" + (pk ? '<span class="r">🎟️ 選び中</span>' : u.pick ? "<span>🎟️ " + u.pick + "</span>" : "") +
+        (IS_ADMIN ? '<span style="margin-left:auto;cursor:pointer" data-del="' + esc(r.uid) + '" title="このカードを消す">🗑</span>' : "") + "</div></div>"; }).join("")
+      : '<div class="muted">まだだれもカードを作っていません</div>';
+    if (IS_ADMIN) {
+      document.querySelectorAll("#alls .card5.pickmode .cl:not(.op)").forEach(el => el.onclick = () => pick(el.dataset.u, +el.dataset.n));
+      document.querySelectorAll("[data-del]").forEach(el => el.onclick = async () => { if (!confirm(nameOf(el.dataset.del) + " さんのカードを消しますか？")) return; try { await C.removeBingoCard(el.dataset.del); } catch (e) { toast(e.message); } });
+    }
+  }
+
+  /* ---------------- ガチャの演出（全員の画面で出る） ----------------
+     数字 … 軽く（上からボールが落ちてきて、1.8秒で消える。画面はふさがない）
+     名前のくじ … UR 演出（アイコンのボールが飛び出す → 虹の光 → UR → 名前と説明） */
+  let fxTimers = [];
+  const later = (f, ms) => fxTimers.push(setTimeout(f, ms));
+  const clearFx = () => { fxTimers.forEach(clearTimeout); fxTimers = []; };
+  function showDraw(d){
+    clearFx();
+    if (d.t === "n") showNum(d); else showUR(d);
+  }
+  function showNum(d){
+    const el = $("fxn");
+    el.classList.remove("on", "out"); void el.offsetWidth;
+    const hit = Object.keys(B.cards).filter(id => B.cards[id].nums.includes(d.n));
+    const mine = B.cards[ME] && B.cards[ME].nums.includes(d.n);
+    $("fxnB").textContent = d.n;
+    $("fxnT").textContent = mine ? "✨ あなたのカードにある！" : hit.length ? hit.length + "人のカードが開きました" : "だれのカードにもなかった…";
+    el.classList.add("on");
+    later(() => el.classList.add("out"), 1800);
+    later(() => el.classList.remove("on", "out"), 2200);
+  }
+  function showUR(d){
+    const ur = $("ur"), c = B.cards[d.u] || { name: "—", avatar: "" };
+    $("fxn").classList.remove("on", "out");
+    $("urFace").innerHTML = c.avatar ? '<img src="' + esc(c.avatar) + '" alt="" onerror="this.outerHTML=\'<b>' + esc(String(c.name).slice(0, 1)) + '</b>\'">' : "<b>" + esc(String(c.name || "?").slice(0, 1)) + "</b>";
+    $("urNm").innerHTML = "<i>" + esc(c.name) + "</i><small>さん</small>";
+    $("urDs").textContent = d.u === ME ? "🎟️ 好きな数字を1つ開けられる！ カードのマスをタップしてね" : "🎟️ 好きな数字を1つ開けられる！";
+    // きらきら（飛び散る ✦ と、またたく星）
+    const COL = ["#ff3b6b", "#ffb13d", "#ffe45c", "#4cf29a", "#3fb6ff", "#9b6bff", "#ff4fd8", "#ffffff"];
+    let h = "";
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2, r = 160 + Math.random() * 360;
+      h += '<i class="sp" style="--x:' + Math.cos(a) * r + "px;--y:" + Math.sin(a) * r + "px;--c:" + COL[i % COL.length] + ";--z:" + (12 + Math.random() * 22) + "px;--d:" + (0.9 + Math.random() * 0.9) + "s;--w:" + (Math.random() * 0.25) + 's"></i>';
+    }
+    for (let i = 0; i < 26; i++) h += '<i class="star" style="--l:' + (Math.random() * 100) + "%;--t:" + (Math.random() * 100) + "%;--z:" + (8 + Math.random() * 14) + "px;--w:" + (Math.random() * 1.6) + 's">✦</i>';
+    $("urFx").innerHTML = h;
+    ur.className = "ur on s1"; void ur.offsetWidth;
+    later(() => { ur.className = "ur on s2"; }, 900);           // 飛び出す＋光る
+    later(() => { ur.className = "ur on s2 s3"; }, 1550);       // UR・名前・説明
+    later(() => closeUR(), 7200);
+  }
+  function closeUR(){
+    const ur = $("ur"); if (!ur.classList.contains("on")) return;
+    clearFx(); ur.classList.add("out");
+    setTimeout(() => { ur.className = "ur"; $("urFx").innerHTML = ""; }, 480);
+  }
+  $("ur").onclick = closeUR;
+  function bingoBanner(sub){
+    const d = document.createElement("div"); d.className = "bingoban"; d.innerHTML = "BINGO!<small>" + esc(sub) + "</small>";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 2400);
+  }
+
+  /* ---------------- 管理者のボタン ---------------- */
+  $("gBtn").onclick = async () => {
+    if (busy) return; busy = true; renderAdmin();
+    try { await C.bingoDraw(); } catch (e) { toast(e.message); }
+    busy = false; if (B) renderAdmin();
+  };
+  $("gUndo").onclick = async () => {
+    if (!confirm("ひとつ前のガチャを取り消しますか？")) return;
+    try { const d = await C.bingoUndo(); if (d) toast("取り消しました：" + (d.t === "n" ? d.n : nameOf(d.u) + " さんのくじ")); } catch (e) { toast(e.message); }
+  };
+  document.querySelectorAll("[data-status]").forEach(b => b.onclick = async () => { try { await C.bingoSetStatus(b.dataset.status); } catch (e) { toast(e.message); } });
+  $("rKeep").onclick = async () => { if (!confirm("ガチャの記録を消して、最初からにします（みんなのカードは残ります）。いいですか？")) return; try { await C.bingoReset(true); toast("やり直しました"); } catch (e) { toast(e.message); } };
+  $("rAll").onclick = async () => { if (!confirm("カードもガチャも、ぜんぶ消します。いいですか？")) return; try { await C.bingoReset(false); toast("ぜんぶ消しました"); } catch (e) { toast(e.message); } };
+
+  /* ---------------- 読み込み（みんなの画面がいっしょに動く） ---------------- */
+  C.watchBingo(next => {
+    const old = B; B = next;
+    const editing = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("cin");
+    if (editing && B.status === "entry") { S = C.bingoState(B); if (IS_ADMIN) renderAdmin(); renderBoard(); renderRank(); renderAll(); return; }
+    render();
+    if (!first && B.draws.length > prevDraws) showDraw(B.draws[B.draws.length - 1]);
+    const myL = S.users[ME] ? S.users[ME].lines : 0;
+    if (!first && myL > prevLines) setTimeout(() => bingoBanner(myL + "ライン！"), B.draws.length > prevDraws ? 2500 : 100);
+    prevDraws = B.draws.length; prevLines = myL; first = false;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>トライアスロン ｜ クラウドハッシュテイル校 TOOLS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#7CA455">
+<meta name="description" content="ハッシュテイル校トライアスロン。3つの競技の順位と得点、参加登録">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=5.3">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+.panel{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;box-shadow:var(--shadow-soft);overflow:hidden;margin-bottom:14px}
+.phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 17px;border-bottom:1px solid var(--border)}
+.phead h2{font-size:15px;font-weight:900}
+.phead .sub{font-size:11px;color:var(--muted)}
+.pbody{padding:14px 17px 17px}
+.spacer{flex:1}
+.muted{font-size:11.5px;color:var(--muted)}
+.btn{border:none;border-radius:14px;padding:11px 20px;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(135deg,#FF8FB8,#8A6CFF);box-shadow:0 10px 22px -12px #8A6CFF;transition:transform .12s}
+.btn:hover{transform:translateY(-1px)} .btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--border);box-shadow:none}
+.btn.danger{background:var(--surface);color:#C8372D;border:1.5px solid #E9B4AE;box-shadow:none}
+.btn.sm{padding:7px 13px;font-size:12.5px;border-radius:11px}
+input[type=text],input[type=number],textarea,select{border:1.5px solid var(--border);border-radius:11px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:13px;padding:8px 10px}
+input[type=text],textarea{width:100%}
+
+/* ---- ヘッダー ---- */
+.hero{position:relative;border-radius:24px;overflow:hidden;padding:24px 22px 22px;margin-bottom:14px;color:#fff;
+  background:radial-gradient(circle at 15% 20%,#FF8FB8 0,transparent 40%),radial-gradient(circle at 85% 10%,#7FD4FF 0,transparent 42%),linear-gradient(135deg,#FF6FA5,#8A6CFF 55%,#3FB6FF)}
+.hero .ev{display:inline-block;background:rgba(255,255,255,.92);color:#5B43C9;font-weight:900;font-size:12px;padding:4px 12px;border-radius:999px;letter-spacing:.04em}
+.hero .ev b{color:#E2477E}
+.hero h1{font-family:"Mochiy Pop One",sans-serif;font-size:clamp(26px,5.4vw,46px);line-height:1.2;margin-top:10px;-webkit-text-stroke:7px #3B2A8F;paint-order:stroke fill;letter-spacing:.02em}
+.hero h1 .y{color:#FFE45C;display:inline-block;white-space:nowrap}
+.hero .rib{display:inline-block;margin-top:10px;background:#FFE45C;color:#3B2A8F;font-family:"Mochiy Pop One",sans-serif;font-size:clamp(13px,2.4vw,18px);padding:6px 16px;border-radius:8px;transform:rotate(-1.5deg);box-shadow:0 5px 0 #F0B322}
+.hero .mine{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 150px)}
+.hero .mine span{background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.7);border-radius:999px;padding:5px 14px;font-weight:900;font-size:13px}
+.hero .mine b{font-family:"Space Grotesk",sans-serif;font-size:17px}
+.hero .mas{position:absolute;right:10px;bottom:-6px;width:min(160px,28vw);filter:drop-shadow(0 6px 10px rgba(40,10,110,.3))}
+@media (max-width:600px){.hero .mas{display:none}.hero .mine{max-width:100%}}
+
+/* ---- 種目 ---- */
+.evs{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:12px;margin-bottom:14px}
+
+.evc{position:relative;border-radius:20px;color:#fff;padding:16px 16px 16px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12);display:flex;flex-direction:column;gap:6px;min-height:170px}
+.evc .no{position:absolute;left:12px;top:12px;width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:900;font-family:"Space Grotesk",sans-serif}
+.evc .ic{font-size:44px;line-height:1;text-align:center;margin-top:4px}
+.evc h3{text-align:center;font-family:"Mochiy Pop One",sans-serif;font-size:21px;text-shadow:0 3px 0 rgba(0,0,0,.18)}
+.evc p{text-align:center;font-size:12.5px;font-weight:700;opacity:.95}
+.evc .me{margin-top:auto;background:rgba(255,255,255,.2);border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:900;text-align:center}
+.evc .me b{font-family:"Space Grotesk",sans-serif;font-size:16px}
+.evc .go{margin-top:6px;align-self:center;background:#fff;color:#3B2A8F;box-shadow:0 5px 0 rgba(0,0,0,.15)}
+.c0{background:linear-gradient(160deg,#3d8bff,#2a5de0)}.c0 .no{color:#2a5de0}
+.c1{background:linear-gradient(160deg,#ff9a2e,#ef6a1f)}.c1 .no{color:#ef6a1f}
+.c2{background:linear-gradient(160deg,#9a6bff,#6c3ee6)}.c2 .no{color:#6c3ee6}
+.c3{background:linear-gradient(160deg,#2fc48d,#16956a)}.c3 .no{color:#16956a}
+.c4{background:linear-gradient(160deg,#ff6fa8,#e2477e)}.c4 .no{color:#e2477e}
+.c5{background:linear-gradient(160deg,#22bfc3,#14898c)}.c5 .no{color:#14898c}
+@media (max-width:760px){
+  .evs{grid-template-columns:1fr;gap:10px}
+  .evc{min-height:0;display:grid;grid-template-columns:56px 1fr;column-gap:12px;row-gap:4px;align-items:center;padding:14px 14px 14px 12px}
+  .evc .no{left:auto;right:12px;top:12px;width:26px;height:26px;font-size:13px}
+  .evc .ic{grid-row:1/3;font-size:40px;margin:0}
+  .evc h3,.evc p{text-align:left}
+  .evc h3{font-size:19px;padding-right:30px}
+  .evc p{font-size:12px}
+  .evc .me,.evc .go{grid-column:1/-1}
+  .evc .go{justify-self:center}
+  .evc .me{margin-top:6px}
+}
+
+/* ---- 参加登録 ---- */
+.reg{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.reg .st{font-weight:900;font-size:15px}
+.reg .btn.big{padding:14px 26px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--border);border-radius:999px;padding:3px 10px 3px 3px;font-size:12px;font-weight:900;background:var(--surface)}
+.chip.me{border-color:#8A6CFF;background:color-mix(in srgb,#8A6CFF 12%,var(--surface))}
+.chip .x{border:none;background:none;color:#C8372D;cursor:pointer;font-weight:900;padding:0 0 0 4px}
+.av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none}
+.avf{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;flex:none}
+.chip .av,.chip .avf{width:24px;height:24px;font-size:10px}
+
+/* ---- 順位表 ---- */
+.tbw{overflow-x:auto;margin:0 -4px}
+table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+.tb th{font-size:11px;color:var(--muted);font-weight:900;text-align:center;padding:6px 6px;border-bottom:1.5px solid var(--border);white-space:nowrap}
+.tb td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
+.tb td.nm{text-align:left}
+.tb td.nm div{display:flex;align-items:center;gap:8px;font-weight:900}
+.tb td.nm .av,.tb td.nm .avf{width:28px;height:28px;font-size:11px}
+.tb tr.me td{background:color-mix(in srgb,#8A6CFF 8%,var(--surface))}
+.tb .tot{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:18px}
+.tb .ep b{font-family:"Space Grotesk",sans-serif;font-size:15px}
+.tb .ep small{display:block;font-size:10.5px;color:var(--muted)}
+.rkb{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;font-family:"Space Grotesk",sans-serif;font-weight:700;background:var(--surface-2)}
+.rkb.m1{background:#F4C542;color:#4A3A10}.rkb.m2{background:#C9D1D9;color:#333}.rkb.m3{background:#D9A066;color:#4A3A10}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{border:1.5px solid var(--border);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font-weight:900;font-size:12.5px;cursor:pointer;font-family:inherit}
+.tab.on{background:#3B2A8F;color:#fff;border-color:#3B2A8F}
+.pts{font-size:12px;color:var(--muted);margin-top:8px}
+
+/* ---- 景品 ---- */
+.prz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:600px){.prz{grid-template-columns:1fr}}
+.pz{border-radius:16px;padding:14px;text-align:center;border:2px solid var(--border);background:var(--surface)}
+.pz .md{font-size:34px;line-height:1}
+.pz .r{font-family:"Mochiy Pop One",sans-serif;font-size:18px;margin-top:4px}
+.pz .t{font-weight:900;font-size:14px;margin-top:4px}
+.pz.p0{border-color:#F4C542;background:color-mix(in srgb,#FFF4CC 55%,var(--surface))}
+.pnote{margin-top:10px;font-size:13px;font-weight:700}
+.special{display:inline-block;margin-top:10px;background:linear-gradient(135deg,#FF4F8B,#FFB13D);color:#fff;font-weight:900;padding:6px 14px;border-radius:999px;transform:rotate(-2deg)}
+
+/* ---- 管理 ---- */
+.adm{border:2px dashed color-mix(in srgb,#8A6CFF 45%,var(--border))}
+.adm h4{font-size:13.5px;font-weight:900;margin:16px 0 8px}
+.adm h4:first-child{margin-top:0}
+.rrow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
+.rrow .nm{flex:1;min-width:0;font-weight:900;font-size:13px;display:flex;align-items:center;gap:8px}
+.rrow .nm .av,.rrow .nm .avf{width:26px;height:26px;font-size:10px}
+.rrow input{width:90px;text-align:center}
+.rrow .cur{font-size:11.5px;color:var(--muted);min-width:90px;text-align:right}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.ebox{border:1.5px solid var(--border);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.ebox label{font-size:11px;font-weight:900;color:var(--muted)}
+.ebox .r2{display:flex;gap:6px}
+.ebox .r2>*{flex:1;min-width:0}
+.ebox input,.ebox select{width:100%;box-sizing:border-box;min-width:0}
+.hint{font-size:11.5px;color:var(--muted);line-height:1.6}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div class="brand">
+      <div class="brandmark"><img src="assets/tile-tri.png" alt="トライアスロン" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+      <div>
+        <h1>トライアスロン</h1>
+        <div class="sub">クラウドハッシュテイル校 TOOLS</div>
+      </div>
+    </div>
+    <span class="badge" id="roleBadge">—</span>
+    <div class="spacer"></div>
+    <a class="iconbtn" href="home.html">🏠 HOME</a>
+    <a class="iconbtn" id="editorLink" href="editor.html" style="display:none">⚙️ 管理</a>
+    <button class="iconbtn" id="themeBtn">🌙</button>
+  </div>
+
+  <div class="hero">
+    <span class="ev">☁️ クラウドハッシュテイル校 <b>EVENT</b></span>
+    <h1 id="ttl">ハッシュテイル校 <span class="y">トライアスロン</span></h1>
+    <div><span class="rib" id="sub">—</span></div>
+    <div class="mine" id="mine"></div>
+    <img class="mas" src="assets/mascot.png" alt="" onerror="this.remove()">
+  </div>
+
+  <div class="evs" id="evs"></div>
+
+  <div class="panel">
+    <div class="phead"><h2>📝 参加登録</h2><span class="sub" id="regSub">—</span></div>
+    <div class="pbody"><div class="reg" id="reg"><div class="muted">読み込み中…</div></div><div class="chips" id="chips"></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="phead"><h2>🏆 総合順位</h2><span class="sub">3種目の得点の合計。同点なら、いい順位をたくさん取った人が上</span></div>
+    <div class="pbody"><div class="tbw" id="total"><div class="muted">読み込み中…</div></div><div class="pts" id="ptsNote"></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="phead"><h2>📊 種目ごとの順位</h2></div>
+    <div class="pbody"><div class="tabs" id="evTabs"></div><div class="tbw" id="evRank"></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="phead"><h2>🎁 景品</h2></div>
+    <div class="pbody" id="prize"></div>
+  </div>
+
+  <div class="panel adm" id="admin" style="display:none">
+    <div class="phead"><h2>⚙️ 管理者メニュー</h2><span class="sub">管理者にだけ見えています</span></div>
+    <div class="pbody">
+      <h4>✍️ 結果の入力</h4>
+      <div class="tabs" id="inTabs"></div>
+      <div id="inBody"></div>
+
+      <h4>👥 参加者を追加・はずす</h4>
+      <div class="row"><select id="addSel" style="min-width:220px"></select><button class="btn sm" id="addBtn">＋ 参加者に入れる</button></div>
+      <div class="hint">参加者の「✕」で登録をはずせます（上の参加登録の一覧）。</div>
+
+      <h4>🛠 設定</h4>
+      <div class="row" style="margin-bottom:8px"><label style="font-weight:900;font-size:13px"><input type="checkbox" id="cfReg"> 参加登録を受け付ける</label></div>
+      <div class="row"><input type="text" id="cfTitle" placeholder="タイトル" style="flex:1;min-width:200px"><input type="text" id="cfSub" placeholder="ひとこと（帯）" style="flex:1;min-width:200px"></div>
+      <h4 style="margin-top:12px">種目</h4>
+      <div class="egrid" id="cfEvs"></div>
+      <h4 style="margin-top:12px">得点（順位ごと）</h4>
+      <div class="row"><input type="text" id="cfPts" style="flex:1;min-width:220px" placeholder="10,8,6,5,4,3,2,1"><span class="hint">それより下の順位：</span><input type="number" id="cfRest" style="width:80px"><span class="hint">点</span></div>
+      <div class="hint">1位から順に「,」で区切って入れます。同じ順位の人は同じ得点です。記録がない種目は0点です。</div>
+      <h4 style="margin-top:12px">景品</h4>
+      <div id="cfPrz"></div>
+      <div class="row" style="margin-top:6px"><input type="text" id="cfNote" placeholder="景品の注意書き" style="flex:2;min-width:220px"><input type="text" id="cfSpecial" placeholder="特別賞のひとこと" style="flex:1;min-width:160px"></div>
+      <h4 style="margin-top:16px">🎤 開会式スライド</h4>
+      <div class="row" style="margin-bottom:6px"><label style="font-weight:900;font-size:13px"><input type="checkbox" id="opOpen"> みんなに公開する（オフのあいだは管理者だけ見られます）</label>
+        <a class="btn ghost sm" href="opening.html" target="_blank" rel="noopener">スライドを開く ↗</a></div>
+      <div class="hint">種目の名前・アイコン・説明、景品、得点は、上の設定がそのまま使われます。ここでは日時・ゲームの説明・ルールを入れます。</div>
+      <div class="egrid" style="margin-top:8px">
+        <div class="ebox"><b>タイトルの下</b><input type="text" id="opSub" placeholder="開会式"><label>しめのひとこと</label><input type="text" id="opClosing"></div>
+        <div class="ebox"><b>🏃 練習期間</b><input type="text" id="opPractice" placeholder="12/10（水）〜 1/3（土）"><label>ひとこと</label><input type="text" id="opPracticeNote"></div>
+        <div class="ebox"><b>🏆 大会本番</b><input type="text" id="opDate" placeholder="1/4（日） 21:00 〜"><label>ひとこと</label><input type="text" id="opDateNote"></div>
+      </div>
+      <h4 style="margin-top:10px">ゲームの説明（1行＝1項目）</h4>
+      <div class="egrid" id="opGames"></div>
+      <h4 style="margin-top:10px">ルール（1行＝1項目。2番目に「順位ごとの得点」が自動で入ります）</h4>
+      <textarea id="opRules" rows="5"></textarea>
+      <div class="row" style="margin-top:12px"><button class="btn" id="cfSave">設定を保存</button><span class="hint" id="cfStat"></span></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="core.js?v=20261214"></script>
+<script src="home-common.js?v=5.3"></script>
+<script>
+(function(){
+  "use strict";
+  const C = window.LBCore;
+  const $ = id => document.getElementById(id);
+  const session = C.Session.require();
+  if (!session) return;
+  const ctx = window.MCCHome ? window.MCCHome.boot(session) : null;
+  const toast = m => (ctx && ctx.toast ? ctx.toast(m) : alert(m));
+  if (!C.loadTri) { document.querySelector(".wrap").insertAdjacentHTML("afterbegin", '<div class="panel"><div class="pbody">ページを読み込み直してください（Ctrl+F5）。古いファイルが残っています。</div></div>'); return; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const IS_ADMIN = C.isAdmin(session);
+  const ME = "u_" + session.discord.id;
+  const COLORS = ["#FF8A5B", "#4FA8FF", "#9B7BFF", "#2FC48D", "#FFB627", "#FF6FA8", "#22BFC3", "#6F86FF", "#E0662F", "#7CA455"];
+  const colorOf = k => { let h = 0; String(k).split("").forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return COLORS[h % COLORS.length]; };
+  const avHtml = m => m.avatar
+    ? '<img class="av" src="' + esc(m.avatar) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+    : '<span class="avf" style="background:' + colorOf(m.id) + '">' + esc(String(m.name || "?").slice(0, 1)) + "</span>";
+  const MEDAL = ["🥇", "🥈", "🥉"];
+
+  let CFG = null, ENT = {}, SCFG = null, STAMPS = {}, BINGO = null, MEM = {}, SC = { rows: [], byEvent: {} }, evTab = "", inTab = "";
+  const person = id => {
+    const e = ENT[id] || {}, m = MEM[id] || {};
+    return { id, name: m.name || e.name || "—", avatar: m.avatar || e.avatar || "" };
+  };
+
+  async function load(){
+    const safe = p => p.catch(() => null);
+    const [t, scfg, st, lp, mem, bg] = await Promise.all([C.loadTri(), safe(C.loadStampCfg()), safe(C.loadStamps()), safe(C.loadLpData()), safe(C.loadMembers()), C.loadBingo ? safe(C.loadBingo()) : null]);
+    CFG = t.cfg; ENT = t.entries || {}; SCFG = scfg; STAMPS = (st && st.users) || {}; BINGO = bg;
+    const lm = (lp && lp.members) || {}, mm = mem || {};
+    MEM = {};
+    Array.from(new Set(Object.keys(lm).concat(Object.keys(mm)))).forEach(id => {
+      const a = lm[id] || {}, b = mm[id] || {};
+      const name = b.name || a.name;
+      if (name) MEM[id] = { id, name, avatar: (b.discord && b.discord.avatar) || a.avatar || "" };
+    });
+    if (!MEM[ME]) MEM[ME] = { id: ME, name: session.discord.name || session.discord.username || "わたし", avatar: session.discord.avatar || "" };
+    if (!evTab || !CFG.events.some(e => e.id === evTab)) evTab = CFG.events[0] && CFG.events[0].id;
+    if (!inTab || !CFG.events.some(e => e.id === inTab)) inTab = CFG.events[0] && CFG.events[0].id;
+    render();
+  }
+
+  function render(){
+    SC = C.triScore(CFG, ENT, SCFG, STAMPS, BINGO);
+    document.title = CFG.title + " ｜ クラウドハッシュテイル校 TOOLS";
+    const tt = CFG.title, k = tt.lastIndexOf(" ");
+    $("ttl").innerHTML = k > 0 ? esc(tt.slice(0, k + 1)) + '<span class="y">' + esc(tt.slice(k + 1)) + "</span>" : '<span class="y">' + esc(tt) + "</span>";
+    $("sub").textContent = CFG.sub || "";
+    $("sub").style.display = CFG.sub ? "" : "none";
+    const my = SC.rows.find(r => r.uid === ME);
+    $("mine").innerHTML = ENT[ME]
+      ? "<span>✅ 参加中</span>" + (my && my.played ? "<span>総合 <b>" + my.rank + "</b> 位</span><span><b>" + my.total + "</b> 点</span>" : "<span>まだ記録がありません</span>")
+      : "<span>" + (CFG.regOpen ? "📝 下の「参加する」から登録できます" : "参加登録は締め切りました") + "</span>";
+    if ((CFG.opening && CFG.opening.open) || IS_ADMIN) $("mine").insertAdjacentHTML("beforeend", '<a href="opening.html" target="_blank" rel="noopener" style="color:#fff;text-decoration:none"><span>🎤 開会式スライド' + (CFG.opening && CFG.opening.open ? "" : "（準備中）") + "</span></a>");
+    renderEvents(my); renderReg(); renderTotal(); renderEvRank(); renderPrize();
+    if (IS_ADMIN) renderAdmin();
+  }
+
+  function renderEvents(my){
+    $("evs").style.setProperty("--n", Math.min(3, CFG.events.length));
+    $("evs").innerHTML = CFG.events.map((e, i) => {
+      const m = my && my.ev[e.id];
+      const me = !ENT[ME] ? "" : m && m.rank ? "<div class=\"me\">あなた：<b>" + m.rank + "</b> 位" + (e.src !== "manual" || e.mode !== "rank" ? "（" + esc(m.label) + "）" : "") + "・<b>" + m.pts + "</b> 点</div>" : '<div class="me">あなた：まだ記録なし</div>';
+      const go = e.link ? '<a class="btn sm go" href="' + esc(e.link) + '">' + esc(e.icon) + " " + esc(e.linkLabel || "ひらく") + " →</a>" : "";
+      return '<div class="evc c' + (i % 6) + '"><span class="no">' + (i + 1) + '</span><div class="ic">' + esc(e.icon) + "</div><h3>" + esc(e.name) + "</h3><p>" + esc(e.desc) + "</p>" + me + go + "</div>";
+    }).join("");
+  }
+
+  function renderReg(){
+    const n = Object.keys(ENT).length, joined = !!ENT[ME];
+    $("regSub").textContent = (CFG.regOpen ? "受付中" : "締め切りました") + " ・ " + n + "人";
+    $("reg").innerHTML = joined
+      ? '<span class="st">✅ 参加登録ずみです</span>' + (CFG.regOpen || IS_ADMIN ? '<button class="btn ghost sm" id="regOff">登録を取り消す</button>' : "")
+      : CFG.regOpen || IS_ADMIN ? '<button class="btn big" id="regOn">🏅 トライアスロンに参加する</button><span class="muted">押すだけで登録できます（Discord の名前で出ます）</span>' : '<span class="st">参加登録は締め切りました</span>';
+    const ids = Object.keys(ENT).sort((a, b) => (ENT[a].at || 0) - (ENT[b].at || 0));
+    $("chips").innerHTML = ids.length ? ids.map(id => { const p = person(id);
+      return '<span class="chip' + (id === ME ? " me" : "") + '">' + avHtml(p) + esc(p.name) + (IS_ADMIN ? '<button class="x" data-rm="' + esc(id) + '" title="はずす">✕</button>' : "") + "</span>"; }).join("")
+      : '<span class="muted">まだだれも登録していません。いちばん乗りしよう！</span>';
+    const on = $("regOn"), off = $("regOff");
+    if (on) on.onclick = () => reg(ME, true);
+    if (off) off.onclick = () => { if (confirm("参加登録を取り消しますか？")) reg(ME, false); };
+    document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const p = person(b.dataset.rm); if (confirm(p.name + " さんを参加者からはずしますか？（入力した結果は残ります）")) reg(b.dataset.rm, false); });
+  }
+  async function reg(uid, on){
+    try {
+      const p = uid === ME ? MEM[ME] : person(uid);
+      await C.triRegister(uid, { name: p.name, avatar: p.avatar }, on);
+      toast(on ? (uid === ME ? "参加登録しました！がんばろう🔥" : p.name + " さんを入れました") : "登録をはずしました");
+      await load();
+    } catch (e) { toast(e.message); }
+  }
+
+  const rkb = r => r ? '<span class="rkb' + (r <= 3 ? " m" + r : "") + '">' + r + "</span>" : "—";
+  function renderTotal(){
+    const rows = SC.rows;
+    if (!rows.length) { $("total").innerHTML = '<div class="muted">参加者がいません</div>'; $("ptsNote").textContent = ""; return; }
+    $("total").innerHTML = '<table class="tb"><thead><tr><th>順位</th><th style="text-align:left">名前</th>' +
+      CFG.events.map(e => "<th>" + esc(e.icon) + " " + esc(e.name) + "</th>").join("") + "<th>合計</th></tr></thead><tbody>" +
+      rows.map(r => { const p = person(r.uid);
+        return '<tr class="' + (r.uid === ME ? "me" : "") + '"><td>' + (r.played ? (r.rank <= 3 ? MEDAL[r.rank - 1] : rkb(r.rank)) : "—") + '</td><td class="nm"><div>' + avHtml(p) + esc(p.name) + "</div></td>" +
+          CFG.events.map(e => { const x = r.ev[e.id]; return '<td class="ep">' + (x.rank ? "<b>" + x.pts + "</b>点<small>" + x.rank + "位" + (e.src !== "manual" || e.mode !== "rank" ? "・" + esc(x.label) : "") + "</small>" : '<span class="muted">—</span>') + "</td>"; }).join("") +
+          '<td><span class="tot">' + r.total + "</span></td></tr>"; }).join("") + "</tbody></table>";
+    $("ptsNote").textContent = "得点：" + CFG.points.map((p, i) => (i + 1) + "位 " + p + "点").join("・") + "・それより下 " + CFG.rest + "点";
+  }
+
+  function renderEvRank(){
+    $("evTabs").innerHTML = CFG.events.map(e => '<button class="tab' + (e.id === evTab ? " on" : "") + '" data-ev="' + esc(e.id) + '">' + esc(e.icon) + " " + esc(e.name) + "</button>").join("");
+    document.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { evTab = b.dataset.ev; renderEvRank(); });
+    const e = CFG.events.find(x => x.id === evTab); if (!e) { $("evRank").innerHTML = ""; return; }
+    const list = SC.byEvent[e.id] || [];
+    const how = e.src === "bingo" ? "ナンバービンゴのライン数で自動（同じなら、先にビンゴした人 → 開いたマスが多い人が上）" : e.src === "stamp" ? "スタンプビンゴのライン数で自動（同じなら、押したマスが多い人 → 先に達成した人が上）" :
+      e.mode === "rank" ? "その種目の順位" : e.mode === "high" ? "数が多いほど上" : "数が少ないほど上";
+    $("evRank").innerHTML = (list.length ? '<table class="tb"><thead><tr><th>順位</th><th style="text-align:left">名前</th><th>記録</th><th>得点</th></tr></thead><tbody>' +
+      list.map(r => { const p = person(r.uid), x = r.ev[e.id];
+        return '<tr class="' + (r.uid === ME ? "me" : "") + '"><td>' + (x.rank <= 3 ? MEDAL[x.rank - 1] : rkb(x.rank)) + '</td><td class="nm"><div>' + avHtml(p) + esc(p.name) + "</div></td><td>" + esc(x.label) + '</td><td><span class="tot" style="font-size:15px">' + x.pts + "</span> 点</td></tr>"; }).join("") +
+      "</tbody></table>" : '<div class="muted">まだ記録がありません</div>') + '<div class="pts">決め方：' + esc(how) + "</div>";
+  }
+
+  function renderPrize(){
+    $("prize").innerHTML = '<div class="prz">' + CFG.prizes.filter(p => p.rank || p.text).map((p, i) => '<div class="pz p' + i + '"><div class="md">' + (MEDAL[i] || "🎁") + '</div><div class="r">' + esc(p.rank) + '</div><div class="t">' + esc(p.text) + "</div></div>").join("") + "</div>" +
+      (CFG.prizeNote ? '<div class="pnote">🍖 ' + esc(CFG.prizeNote) + "</div>" : "") + (CFG.special ? '<span class="special">✨ ' + esc(CFG.special) + "</span>" : "");
+  }
+
+  /* ---------------- 管理者 ---------------- */
+  function renderAdmin(){
+    $("admin").style.display = "";
+    // 結果の入力
+    $("inTabs").innerHTML = CFG.events.map(e => '<button class="tab' + (e.id === inTab ? " on" : "") + '" data-in="' + esc(e.id) + '">' + esc(e.icon) + " " + esc(e.name) + "</button>").join("");
+    document.querySelectorAll("[data-in]").forEach(b => b.onclick = () => { inTab = b.dataset.in; renderAdmin(); });
+    const e = CFG.events.find(x => x.id === inTab);
+    const ids = Object.keys(ENT).sort((a, b) => person(a).name.localeCompare(person(b).name, "ja"));
+    if (!e) $("inBody").innerHTML = "";
+    else if (e.src === "stamp" || e.src === "bingo") $("inBody").innerHTML = '<div class="hint">この種目は ' + (e.src === "bingo" ? '<a href="bingo.html">ナンバービンゴ</a>' : '<a href="stamp.html">スタンプビンゴ</a>') + ' のライン数から自動で計算しています（入力はいりません）。手で入れたいときは、下の「設定」でこの種目の「記録の元」を「手入力」にしてください。</div>';
+    else {
+      const cur = (CFG.results || {})[e.id] || {};
+      const lab = e.mode === "rank" ? "順位（1, 2, 3…）" : "記録（" + (e.mode === "high" ? "多いほど上" : "少ないほど上") + (e.unit ? "・単位 " + e.unit : "") + "）";
+      $("inBody").innerHTML = ids.length ? '<div class="hint" style="margin-bottom:6px">' + esc(lab) + " を入れて「この種目を保存」。空欄の人は記録なし（0点）。同じ順位を入れた人は同じ得点です。</div>" +
+        ids.map(id => { const p = person(id), x = (SC.rows.find(r => r.uid === id) || { ev: {} }).ev[e.id];
+          return '<div class="rrow"><div class="nm">' + avHtml(p) + esc(p.name) + '</div><input type="number" step="any" data-res="' + esc(id) + '" value="' + (cur[id] != null ? esc(cur[id]) : "") + '"><span class="cur">' + (x && x.rank ? x.rank + "位・" + x.pts + "点" : "") + "</span></div>"; }).join("") +
+        '<div class="row" style="margin-top:10px"><button class="btn" id="resSave">この種目を保存</button><button class="btn ghost sm" id="resClear">全員の入力を消す</button></div>'
+        : '<div class="muted">参加者がいません</div>';
+      const sv = $("resSave"); if (sv) sv.onclick = async () => {
+        const map = {}; document.querySelectorAll("[data-res]").forEach(i => { if (i.value.trim() !== "") map[i.dataset.res] = i.value.trim(); });
+        try { CFG.results[e.id] = await C.saveTriResult(e.id, map); toast("「" + e.name + "」の結果を保存しました"); render(); } catch (err) { toast(err.message); }
+      };
+      const cl = $("resClear"); if (cl) cl.onclick = () => document.querySelectorAll("[data-res]").forEach(i => i.value = "");
+    }
+    // 参加者の追加
+    const cand = Object.values(MEM).filter(m => !ENT[m.id]).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+    $("addSel").innerHTML = '<option value="">メンバーを選ぶ…</option>' + cand.map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + "</option>").join("");
+    $("addBtn").onclick = () => { const v = $("addSel").value; if (v) reg(v, true); };
+    // 設定（入力中は描き直さない）
+    if ($("admin").dataset.filled) return;
+    $("admin").dataset.filled = "1";
+    $("cfReg").checked = CFG.regOpen; $("cfTitle").value = CFG.title; $("cfSub").value = CFG.sub;
+    $("cfPts").value = CFG.points.join(","); $("cfRest").value = CFG.rest;
+    $("cfNote").value = CFG.prizeNote; $("cfSpecial").value = CFG.special;
+    const OP = CFG.opening || {};
+    $("opOpen").checked = !!OP.open; $("opSub").value = OP.sub || ""; $("opClosing").value = OP.closing || "";
+    $("opPractice").value = OP.practice || ""; $("opPracticeNote").value = OP.practiceNote || ""; $("opDate").value = OP.date || ""; $("opDateNote").value = OP.dateNote || "";
+    $("opRules").value = (OP.rules || []).join("\n");
+    $("opGames").innerHTML = CFG.events.map(e => { const g = (OP.games || {})[e.id] || { secret: false, lines: [] };
+      return '<div class="ebox opG" data-eid="' + esc(e.id) + '"><b>' + esc(e.icon) + " " + esc(e.name) + '</b><label style="color:var(--ink)"><input type="checkbox" class="opSec"' + (g.secret ? " checked" : "") + '> ひみつにする（「???」で出す）</label>' +
+        '<textarea class="opLines" rows="4">' + esc(g.lines.join("\n")) + "</textarea></div>"; }).join("");
+    $("cfEvs").innerHTML = CFG.events.map((e, i) => '<div class="ebox" data-eid="' + esc(e.id) + '"><b>種目 ' + (i + 1) + "</b>" +
+      '<div class="r2"><input type="text" class="eIc" value="' + esc(e.icon) + '" style="max-width:60px" placeholder="🏅"><input type="text" class="eNm" value="' + esc(e.name) + '" placeholder="種目名"></div>' +
+      '<input type="text" class="eDs" value="' + esc(e.desc) + '" placeholder="ひとこと説明">' +
+      '<label>記録の元</label><select class="eSrc"><option value="manual"' + (e.src === "manual" ? " selected" : "") + '>手入力（管理者が入れる）</option><option value="bingo"' + (e.src === "bingo" ? " selected" : "") + '>ナンバービンゴから自動</option><option value="stamp"' + (e.src === "stamp" ? " selected" : "") + ">スタンプビンゴから自動</option></select>" +
+      '<label>手入力のときの決め方</label><div class="r2"><select class="eMode"><option value="rank"' + (e.mode === "rank" ? " selected" : "") + '>順位を入れる</option><option value="high"' + (e.mode === "high" ? " selected" : "") + '>数が多いほど上</option><option value="low"' + (e.mode === "low" ? " selected" : "") + '>数が少ないほど上</option></select><input type="text" class="eUnit" value="' + esc(e.unit) + '" placeholder="単位（位・点・秒）" style="max-width:110px"></div>' +
+      '<label>ボタン（リンク）</label><div class="r2"><input type="text" class="eLabel" value="' + esc(e.linkLabel) + '" placeholder="ボタンの文字" style="max-width:120px"><input type="text" class="eLink" value="' + esc(e.link) + '" placeholder="URL（空ならボタンなし）"></div></div>').join("");
+    const pz = CFG.prizes.length ? CFG.prizes : [{ rank: "", text: "" }];
+    $("cfPrz").innerHTML = pz.concat([{ rank: "", text: "" }]).map(p => '<div class="row przRow" style="margin-bottom:6px"><input type="text" class="pR" value="' + esc(p.rank) + '" placeholder="1位" style="width:90px"><input type="text" class="pT" value="' + esc(p.text) + '" placeholder="景品" style="flex:1;min-width:200px"></div>').join("");
+    $("cfSave").onclick = async () => {
+      const pts = $("cfPts").value.split(/[,、\s]+/).map(Number).filter(n => isFinite(n) && String(n) !== "");
+      const next = Object.assign({}, CFG, {
+        regOpen: $("cfReg").checked, title: $("cfTitle").value.trim(), sub: $("cfSub").value.trim(),
+        points: pts, rest: +$("cfRest").value || 0, prizeNote: $("cfNote").value.trim(), special: $("cfSpecial").value.trim(),
+        events: [...document.querySelectorAll("#cfEvs .ebox")].map(b => ({ id: b.dataset.eid, icon: b.querySelector(".eIc").value.trim(), name: b.querySelector(".eNm").value.trim(),
+          desc: b.querySelector(".eDs").value.trim(), src: b.querySelector(".eSrc").value, mode: b.querySelector(".eMode").value, unit: b.querySelector(".eUnit").value.trim(),
+          linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim() })),
+        prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim() })).filter(p => p.rank || p.text),
+        opening: { open: $("opOpen").checked, sub: $("opSub").value.trim(), closing: $("opClosing").value.trim(),
+          practice: $("opPractice").value.trim(), practiceNote: $("opPracticeNote").value.trim(), date: $("opDate").value.trim(), dateNote: $("opDateNote").value.trim(),
+          rules: $("opRules").value.split("\n").map(x => x.trim()).filter(Boolean),
+          games: Object.fromEntries([...document.querySelectorAll("#opGames .opG")].map(b => [b.dataset.eid, { secret: b.querySelector(".opSec").checked, lines: b.querySelector(".opLines").value.split("\n").map(x => x.trim()).filter(Boolean) }])) }
+      });
+      try { const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results }); $("cfStat").textContent = "保存しました"; delete $("admin").dataset.filled; render(); }
+      catch (e) { $("cfStat").textContent = "保存できませんでした：" + e.message; }
+    };
+  }
+
+  load().catch(e => { console.error(e); toast("読み込めませんでした：" + e.message); });
+})();
+</script>
+</body>
+</html>
