@@ -114,7 +114,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 /* ---- 景品 ---- */
 .prz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:600px){.prz{grid-template-columns:1fr}}
-.pz{border-radius:16px;padding:14px;text-align:center;border:2px solid var(--border);background:var(--surface)}
+.pz{border-radius:16px;padding:14px;text-align:center;border:2px solid var(--border);background:var(--surface);display:flex;flex-direction:column;justify-content:center}
 .pz .md{font-size:34px;line-height:1}
 .pz .r{font-family:"Mochiy Pop One",sans-serif;font-size:18px;margin-top:4px}
 .pz .t{font-weight:900;font-size:14px;margin-top:4px}
@@ -209,7 +209,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       <div class="row"><input type="text" id="cfPts" style="flex:1;min-width:220px" placeholder="10,8,6,5,4,3,2,1"><span class="hint">それより下の順位：</span><input type="number" id="cfRest" style="width:80px"><span class="hint">点</span></div>
       <div class="hint">1位から順に「,」で区切って入れます。同じ順位の人は同じ得点です。記録がない種目は0点です。</div>
       <h4 style="margin-top:12px">景品</h4>
-      <div class="hint" style="margin-bottom:6px">景品の画像は「✏️ スライドを編集」→ 景品のスライドで入れられます。</div>
+      <div class="hint" style="margin-bottom:6px">「画像」で景品の画像を入れられます（メダルの代わりに出ます。開会式スライドにも同じ画像が出ます）。</div>
       <div id="cfPrz"></div>
       <div class="row" style="margin-top:6px"><input type="text" id="cfNote" placeholder="景品の注意書き" style="flex:2;min-width:220px"><input type="text" id="cfSpecial" placeholder="特別賞のひとこと" style="flex:1;min-width:160px"></div>
       <h4 style="margin-top:16px">🎤 開会式スライド</h4>
@@ -424,7 +424,36 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       };
     });
     const pz = CFG.prizes.length ? CFG.prizes : [{ rank: "", text: "" }];
-    $("cfPrz").innerHTML = pz.concat([{ rank: "", text: "" }]).map((p, i) => '<div class="row przRow" data-i="' + i + '" style="margin-bottom:6px"><input type="text" class="pR" value="' + esc(p.rank) + '" placeholder="1位" style="width:90px"><input type="text" class="pT" value="' + esc(p.text) + '" placeholder="景品" style="flex:1;min-width:200px"></div>').join("");
+    $("cfPrz").innerHTML = pz.concat([{ rank: "", text: "" }]).map((p, i) => '<div class="row przRow" data-i="' + i + '" data-img="' + esc(p.img || "") + '" style="margin-bottom:6px">' +
+      '<img class="pImg" src="' + esc(PIMG[p.img] || (/^https?:/.test(p.img || "") ? p.img : "")) + '" alt="" style="width:40px;height:40px;object-fit:contain;border-radius:8px;background:var(--surface-2,#f3f3f7);' + (p.img ? "" : "visibility:hidden") + '">' +
+      '<input type="text" class="pR" value="' + esc(p.rank) + '" placeholder="1位" style="width:90px"><input type="text" class="pT" value="' + esc(p.text) + '" placeholder="景品" style="flex:1;min-width:200px">' +
+      '<button class="btn ghost sm pPick" type="button">画像</button><button class="btn ghost sm pClr" type="button"' + (p.img ? "" : ' style="display:none"') + '>外す</button></div>').join("");
+    // 景品の画像：選ぶ → 縮めて別のドキュメントに保存（"img:<ID>"）→「設定を保存」で景品に付く
+    document.querySelectorAll("#cfPrz .przRow").forEach(r => {
+      const pv = r.querySelector(".pImg"), clr = r.querySelector(".pClr");
+      const set = (ref, url) => { r.dataset.img = ref; pv.src = url || ""; pv.style.visibility = ref ? "" : "hidden"; clr.style.display = ref ? "" : "none"; $("cfStat").textContent = "「設定を保存」で反映されます"; };
+      clr.onclick = () => set("", "");
+      r.querySelector(".pPick").onclick = () => {
+        if (!C.saveTriImg) { toast("ページを読み込み直してください（Ctrl+F5）"); return; }
+        const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+        inp.onchange = () => {
+          const f = inp.files[0]; if (!f) return;
+          const url = URL.createObjectURL(f), im = new Image();
+          im.onload = async () => {
+            const k = Math.min(1, 900 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+            cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+            cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+            let d = cv.toDataURL("image/webp", .85); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/png");
+            if (d.length > 880000) d = cv.toDataURL("image/jpeg", .7);
+            $("cfStat").textContent = "画像を保存中…";
+            try { const ref = await C.saveTriImg(d); PIMG[ref] = d; set(ref, d); } catch (e) { toast(e.message); $("cfStat").textContent = ""; }
+          };
+          im.onerror = () => toast("画像を読めませんでした");
+          im.src = url;
+        };
+        inp.click();
+      };
+    });
     $("cfSave").onclick = async () => {
       const pts = $("cfPts").value.split(/[,、\s]+/).map(Number).filter(n => isFinite(n) && String(n) !== "");
       const next = Object.assign({}, CFG, {
@@ -433,7 +462,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         events: [...document.querySelectorAll("#cfEvs .ebox")].map(b => ({ id: b.dataset.eid, icon: b.querySelector(".eIc").value.trim(), name: b.querySelector(".eNm").value.trim(),
           desc: b.querySelector(".eDs").value.trim(), src: b.querySelector(".eSrc").value, mode: b.querySelector(".eMode").value, unit: b.querySelector(".eUnit").value.trim(),
           linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim(), img: b.dataset.img || "" })),
-        prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim(), img: (CFG.prizes[+r.dataset.i] || {}).img || "" })).filter(p => p.rank || p.text),
+        prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim(), img: r.dataset.img || "" })).filter(p => p.rank || p.text),
         opening: Object.assign({}, CFG.opening, { open: $("opOpen").checked })
       });
       try { const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results }); $("cfStat").textContent = "保存しました"; delete $("admin").dataset.filled; render(); }
