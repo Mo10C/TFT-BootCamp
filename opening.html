@@ -17,13 +17,14 @@
 /* =============================================================
    opening.html — トライアスロンの開会式スライド（表彰スライド award.html と同じ見た目・操作）
    タイトル → 概要 → ゲーム（種目の数だけ）→ 景品（3位 → 2位 → 1位）→ スケジュール → ルール → しめ
-   ・種目・景品・得点は トライアスロンの設定、日時・説明・ルールは トライアスロン →「管理者メニュー」→「開会式スライド」
-   操作：→ / Space / クリック＝次　← ＝前　F＝全画面　R＝データを読み直す
+   ・スライドの編集：管理者は右下の「✏️ 編集」（または E キー）。順番・表示/非表示・文字・自由なスライド・画像を変えて「保存」
+   ・種目の名前・アイコン・景品・得点は トライアスロンの設定と同じもの
+   操作：→ / Space / クリック＝次　← ＝前　F＝全画面　R＝データを読み直す　E＝編集（管理者）
    ============================================================= */
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2a14}
 body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-select:none;user-select:none;cursor:default}
 #wrap{position:fixed;inset:0;display:grid;place-items:center}
-#stage{position:relative;width:1600px;height:900px;transform-origin:center center;overflow:hidden;border-radius:6px;
+#stage{position:absolute;left:50%;top:50%;margin:-450px 0 0 -800px;width:1600px;height:900px;transform-origin:center center;overflow:hidden;border-radius:6px;
   background:radial-gradient(circle at 20% 15%,#FFFDF0 0,transparent 45%),radial-gradient(circle at 85% 90%,#D6EDB0 0,transparent 50%),linear-gradient(160deg,#FAFFEE,#E6F5CB 60%,#D4ECA9);
   box-shadow:0 30px 80px rgba(0,0,0,.45)}
 #stage::before{content:"";position:absolute;inset:22px;border:4px solid #C9A24A;border-radius:22px;pointer-events:none;z-index:5}
@@ -116,6 +117,48 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
 #bar{position:fixed;left:0;bottom:0;height:4px;background:#C9A24A;z-index:21;transition:width .3s}
 #msg{position:fixed;inset:0;display:none;place-items:center;color:#fff;font-size:20px;font-weight:700;text-align:center;z-index:30;padding:20px;line-height:1.8}
 #cf{position:fixed;inset:0;pointer-events:none;z-index:15}
+
+/* 自由スライド */
+.cu-head{font-size:84px;line-height:1.2;color:#23384D;padding:0 120px}
+.cu-big{font-size:120px;line-height:1.15;color:#23384D;padding:0 100px}
+.cu-body{position:absolute;left:150px;right:150px;top:220px;bottom:100px;display:flex;gap:50px;align-items:center;justify-content:center;z-index:3}
+.cu-body .ls{flex:1;display:flex;flex-direction:column;gap:18px}
+.cu-img{flex:none;max-width:46%;max-height:100%;display:flex;align-items:center;justify-content:center;animation:pop .7s cubic-bezier(.2,1.5,.4,1) both}
+.cu-img img{max-width:100%;max-height:560px;border-radius:22px;background:#fff;padding:12px;box-shadow:0 0 0 6px #E8CD82,0 24px 50px -10px rgba(40,60,20,.35);object-fit:contain}
+.hidden-badge{position:absolute;left:50%;top:44px;transform:translateX(-50%);z-index:9;background:#C8372D;color:#fff;font-weight:900;font-size:22px;padding:6px 18px;border-radius:999px}
+
+/* ---- スライドの編集（管理者） ---- */
+body.editing #wrap{right:440px}
+body.editing #nav{right:456px}
+body.editing #bar{right:440px}
+#ed{position:fixed;top:0;right:0;bottom:0;width:440px;background:#fff;z-index:40;display:none;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.35);
+  font-family:"Zen Kaku Gothic New",sans-serif;-webkit-user-select:text;user-select:text;color:#23384D}
+body.editing #ed{display:flex}
+#ed .eh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e6e2cf;background:#FAFFEE;flex-wrap:wrap}
+#ed .eh b{font-size:15px;flex:1}
+#ed button,#ed .eb{border:1.5px solid #d8d2b8;background:#fff;color:#23384D;border-radius:10px;padding:6px 10px;font:900 12.5px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
+#ed button.go{background:linear-gradient(135deg,#9DBB72,#6E9147);color:#fff;border-color:transparent}
+#ed button:disabled{opacity:.4;cursor:default}
+#ed .scroll{flex:1;overflow:auto;padding:12px 14px 30px}
+#ed h5{font-size:12px;color:#8C6A24;letter-spacing:.1em;margin:14px 0 6px}
+#ed .sli{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:10px;font-size:13px;font-weight:900;cursor:pointer}
+#ed .sli:hover{background:#F4F8EA}
+#ed .sli.cur{background:#E6F5CB;box-shadow:inset 0 0 0 2px #9DBB72}
+#ed .sli.off .nm{opacity:.45;text-decoration:line-through}
+#ed .sli .no{width:22px;text-align:center;font-family:"Space Grotesk",sans-serif;color:#8C6A24}
+#ed .sli .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ed .sli button{padding:2px 7px;font-size:12px}
+#ed label{display:block;font-size:11.5px;font-weight:900;color:#6D8699;margin:10px 0 4px}
+#ed input[type=text],#ed textarea{width:100%;box-sizing:border-box;border:1.5px solid #d8d2b8;border-radius:10px;padding:7px 9px;font:500 13.5px "Zen Kaku Gothic New",sans-serif;color:#23384D;background:#fff}
+#ed textarea{resize:vertical;min-height:70px;line-height:1.5}
+#ed .hint{font-size:11.5px;color:#6D8699;line-height:1.6;margin-top:4px}
+#ed .row{display:flex;gap:6px;align-items:center}
+#ed .row>input{flex:1;min-width:0}
+#ed .stp{border:1.5px dashed #d8d2b8;border-radius:12px;padding:6px 8px;margin-bottom:6px}
+#ed .imgpv{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#f3f3ea}
+#ed .stat{font-size:12px;color:#5E7A3A;font-weight:900}
+#ed .stat.dirty{color:#C8372D}
+@media (max-width:900px){body.editing #wrap{right:0;bottom:55vh}#ed{top:auto;left:0;width:auto;height:55vh}}
 </style>
 </head>
 <body>
@@ -124,12 +167,28 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
 <div id="nav">
   <button id="bPrev" title="前（←）">‹</button><span id="cnt">0 / 0</span><button id="bNext" title="次（→・Space・クリック）">›</button>
   <button id="bReload" title="データを読み直す（R）">↻</button><button id="bFull" title="全画面（F）">⛶</button>
+  <button id="bEdit" title="スライドを編集（E）" style="display:none">✏️ 編集</button>
 </div>
 <div id="bar"></div>
 <div id="msg"></div>
 
+<!-- スライドの編集（管理者だけ） -->
+<div id="ed">
+  <div class="eh"><b>✏️ スライドの編集</b><span class="stat" id="edStat">保存ずみ</span>
+    <button class="go" id="edSave">保存</button><button id="edClose">とじる</button>
+    <label style="margin:0;width:100%;color:#23384D;font-size:12.5px"><input type="checkbox" id="edOpen"> みんなに公開する（オフのあいだは管理者だけ見られます）</label></div>
+  <div class="scroll">
+    <h5>スライドの並び</h5>
+    <div id="edList"></div>
+    <div class="row" style="margin-top:6px"><button id="edAdd">＋ 自由なスライドを足す（いまのスライドの次）</button></div>
+    <div class="hint">✔ をはずすと、そのスライドは出なくなります（消えるわけではありません）。↑↓ で順番を変えられます。</div>
+    <h5 id="edFTitle">このスライドの中身</h5>
+    <div id="edForm"></div>
+  </div>
+</div>
+
 <script src="config.js"></script>
-<script src="core.js?v=20261215"></script>
+<script src="core.js?v=20261216"></script>
 <script>
 (function(){
   "use strict";
@@ -142,127 +201,300 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
   const say = t => { $("msg").innerHTML = t; $("msg").style.display = t ? "grid" : "none"; };
   if (!C.loadTri) { say("ページを読み込み直してください（Ctrl+F5）。古いファイルが残っています。"); return; }
 
-  /* ---- 16:9 の舞台を画面いっぱいに ---- */
-  function fit(){ const s = Math.min(innerWidth / 1600, innerHeight / 900); $("stage").style.transform = "scale(" + s + ")"; }
-  addEventListener("resize", fit); fit();
+  /* ---- 16:9 の舞台を画面いっぱいに（編集中は右の編集パネルのぶんを空ける） ---- */
+  function fit(){ const r = $("wrap").getBoundingClientRect(); const s = Math.min(r.width / 1600, r.height / 900); $("stage").style.transform = "scale(" + s + ")"; }
+  addEventListener("resize", fit);
 
-  let CFG = null, OP = null, SLIDES = [], cur = 0, step = 0;
+  let CFG = null, OP = null, SLIDES = [], cur = 0, step = 0, editing = false, dirty = false;
   const MEDAL = ["🥇", "🥈", "🥉"];
   const PL = n => n + "<small>" + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th") + "</small>";
   const PLC = n => n === 1 ? "g" : n === 2 ? "s" : n === 3 ? "b" : "o";
+  const TYPE_NAME = { title: "タイトル", about: "概要", game: "ゲーム", prizes: "景品", schedule: "スケジュール", rules: "ルール", closing: "しめ", custom: "自由なスライド" };
+  const evOf = id => CFG.events.find(e => e.id === id);
+  const evIcon = (e, big) => e.img ? '<img src="' + esc(e.img) + '" alt="" style="width:' + (big ? 210 : 40) + "px;height:" + (big ? 210 : 40) + 'px;object-fit:contain;vertical-align:middle">' : esc(e.icon);
 
   async function load(){
     say("読み込み中…");
     const t = await C.loadTri();
     CFG = t.cfg; OP = CFG.opening;
     if (!IS_ADMIN && !OP.open){ say("🎤 開会式はまだ準備中です。<br>はじまるまでお待ちください。"); return false; }
-    SLIDES = [{ type: "title" }, { type: "about" }];
-    CFG.events.forEach((e, i) => SLIDES.push({ type: "game", e, no: i + 1, g: OP.games[e.id] || { secret: false, lines: [] } }));
-    const prizes = CFG.prizes.filter(p => p.rank || p.text);
-    if (prizes.length) SLIDES.push({ type: "prizes", list: prizes, steps: prizes.length });
-    SLIDES.push({ type: "schedule" }, { type: "rules" }, { type: "closing" });
+    build();
     say("");
     return true;
   }
-  // タイトル「ハッシュテイル校 トライアスロン」→ 前半を小さく、最後の言葉を大きく
+  // 表示するスライド（編集中は非表示のスライドも出す）
+  function build(){
+    SLIDES = OP.slides.filter(x => editing || x.on).filter(x => x.type !== "prizes" || CFG.prizes.some(p => p.rank || p.text) || editing)
+      .map(x => Object.assign({ s: x }, x.type === "prizes" ? { steps: CFG.prizes.filter(p => p.rank || p.text).length } : {}));
+    if (cur >= SLIDES.length) cur = Math.max(0, SLIDES.length - 1);
+  }
   function titleParts(){ const tt = CFG.title, k = tt.lastIndexOf(" "); return k > 0 ? [tt.slice(0, k), tt.slice(k + 1)] : ["", tt]; }
   const mascot = (l) => '<img class="mas' + (l ? " l" : "") + '" src="assets/mascot.png" alt="" onerror="this.remove()">';
-  // 特別賞のひとこと：「／」で改行。無ければ「も・は・が」のあとで2行に分ける（例 特別賞も／あるかも！？）
   const spLines = t => { t = String(t); if (/[／\n]/.test(t)) return t.split(/[／\n]/).map(esc).join("<br>");
     const m = t.slice(2, t.length - 2).search(/[もはが]/); return m >= 0 ? esc(t.slice(0, m + 3)) + "<br>" + esc(t.slice(m + 3)) : esc(t); };
   const fitFs = (t, base, maxW) => { const n = Array.from(String(t)).reduce((a, c) => a + (/[ -~]/.test(c) ? 0.58 : 1), 0) || 1; return Math.max(20, Math.min(base, Math.floor(maxW / n))); };
+  // 文字の上書き（空なら決まった文字）
+  const F = (S, k, def) => { const v = S.s.f[k]; return v === undefined || v === "" ? def : v; };
+  const DEF_STEPS = () => [
+    { ic: "📝", t: "参加登録", d: "サイトの「トライアスロン」ページから" },
+    { ic: "🎮", t: CFG.events.length + "つのゲーム", d: CFG.events.map(e => e.name).join("・") },
+    { ic: "💯", t: "順位で得点", d: "ゲームごとの順位で得点がもらえる" },
+    { ic: "🏆", t: "合計で優勝！", d: "合計得点で総合順位が決まる" }];
+  const ptsLine = () => CFG.points.map((p, i) => (i + 1) + "位 " + p + "点").join("・") + "・それより下 " + CFG.rest + "点・記録なし 0点";
 
   function render(){
-    const S = SLIDES[cur]; if (!S) return;
+    const S = SLIDES[cur]; if (!S) { $("slide").innerHTML = ""; return; }
+    const t = S.s.type;
     let h = "";
     const [pre, main] = titleParts();
-    if (S.type === "title"){
-      h = '<div class="sl"><div class="kick">CLOUD HASHTAIL SCHOOL ・ OPENING CEREMONY</div>' +
-        (pre ? '<div class="t-pre">' + esc(pre) + "</div>" : "") +
-        '<div class="t-title brush" style="font-size:' + fitFs(main, 170, 1250) + 'px">' + esc(main) + "</div>" +
+    if (t === "title"){
+      const mn = F(S, "main", main);
+      h = '<div class="sl"><div class="kick">' + esc(F(S, "kick", "CLOUD HASHTAIL SCHOOL ・ OPENING CEREMONY")) + "</div>" +
+        (F(S, "pre", pre) ? '<div class="t-pre">' + esc(F(S, "pre", pre)) + "</div>" : "") +
+        '<div class="t-title brush" style="font-size:' + fitFs(mn, 170, 1250) + 'px">' + esc(mn) + "</div>" +
         '<div class="line"><i></i><b></b><i></i></div>' +
-        '<div class="t-sub">' + esc(OP.sub) + "</div>" + (OP.date ? '<div class="t-per">' + esc(OP.date) + "</div>" : "") + "</div>" + mascot() + mascot(true);
-    } else if (S.type === "about"){
-      const evs = CFG.events.map(e => esc(e.name)).join("・");
-      h = '<div class="head"><div class="k">ABOUT</div><div class="nm">' + esc(CFG.title) + " って？</div></div>" +
-        '<div class="flow">' +
-        '<div class="fl" style="animation-delay:0s"><div class="ic">📝</div><div class="t">参加登録</div><div class="d">サイトの<br>「トライアスロン」<br>ページから</div></div><div class="arr">▶</div>' +
-        '<div class="fl" style="animation-delay:.12s"><div class="ic">🎮</div><div class="t">' + CFG.events.length + 'つのゲーム</div><div class="d">' + evs + "</div></div><div class=\"arr\">▶</div>" +
-        '<div class="fl" style="animation-delay:.24s"><div class="ic">💯</div><div class="t">順位で得点</div><div class="d">ゲームごとの順位で<br>得点がもらえる</div></div><div class="arr">▶</div>' +
-        '<div class="fl last" style="animation-delay:.36s"><div class="ic">🏆</div><div class="t">合計で優勝！</div><div class="d">合計得点で<br>総合順位が決まる</div></div></div>' +
-        '<div class="catch">' + esc(CFG.sub || "") + "</div>";
-    } else if (S.type === "game"){
-      const e = S.e, sec = S.g.secret;
-      h = '<div class="g-left"><div class="g-no">GAME ' + String(S.no).padStart(2, "0") + "</div>" +
-        (sec ? '<div class="secret">???</div><div class="g-name brush" style="font-size:64px;margin-top:10px">ひみつの競技</div>'
-             : '<div class="g-ic">' + (e.img ? '<img src="' + esc(e.img) + '" alt="" style="width:210px;height:210px;object-fit:contain">' : esc(e.icon)) + '</div><div class="g-name brush" style="font-size:' + fitFs(e.name, 92, 540) + 'px">' + esc(e.name) + "</div>" +
-               (e.desc ? '<div class="g-desc">' + esc(e.desc) + "</div>" : "") + (e.link ? '<div class="g-link">🔗 サイトで遊べる</div>' : "")) + "</div>" +
-        '<div class="g-right">' + (S.g.lines.length ? S.g.lines.map((l, i) => '<div class="pt" style="animation-delay:' + (0.15 + i * 0.12) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(l) + "</span></div>").join("")
+        '<div class="t-sub">' + esc(OP.sub) + "</div>" + (F(S, "per", OP.date) ? '<div class="t-per">' + esc(F(S, "per", OP.date)) + "</div>" : "") + "</div>" + mascot() + mascot(true);
+    } else if (t === "about"){
+      const st = (S.s.f.steps && S.s.f.steps.length ? S.s.f.steps : DEF_STEPS());
+      h = '<div class="head"><div class="k">' + esc(F(S, "kick", "ABOUT")) + '</div><div class="nm">' + esc(F(S, "head", CFG.title + " って？")) + "</div></div>" +
+        '<div class="flow">' + st.map((x, i) => '<div class="fl' + (i === st.length - 1 ? " last" : "") + '" style="animation-delay:' + (i * 0.12) + 's"><div class="ic">' + esc(x.ic) + '</div><div class="t">' + esc(x.t) + '</div><div class="d">' + esc(x.d) + "</div></div>").join('<div class="arr">▶</div>') + "</div>" +
+        '<div class="catch">' + esc(F(S, "catch", CFG.sub || "")) + "</div>";
+    } else if (t === "game"){
+      const e = evOf(S.s.ev) || { name: "?", icon: "❓" }, g = OP.games[S.s.ev] || { secret: false, lines: [] }, no = OP.slides.filter(x => x.type === "game").indexOf(S.s) + 1, desc = F(S, "desc", e.desc);
+      h = '<div class="g-left"><div class="g-no">GAME ' + String(no).padStart(2, "0") + "</div>" +
+        (g.secret ? '<div class="secret">???</div><div class="g-name brush" style="font-size:64px;margin-top:10px">' + esc(F(S, "secretName", "ひみつの競技")) + "</div>"
+          : '<div class="g-ic">' + evIcon(e, true) + '</div><div class="g-name brush" style="font-size:' + fitFs(e.name, 92, 540) + 'px">' + esc(e.name) + "</div>" +
+            (desc ? '<div class="g-desc">' + esc(desc) + "</div>" : "") + (e.link ? '<div class="g-link">🔗 サイトで遊べる</div>' : "")) + "</div>" +
+        '<div class="g-right">' + (g.lines.length ? g.lines.map((l, i) => '<div class="pt" style="animation-delay:' + (0.15 + i * 0.12) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(l) + "</span></div>").join("")
           : '<div class="pt"><span class="n">!</span><span>くわしくは当日説明します</span></div>') + "</div>";
-    } else if (S.type === "prizes"){
-      // 表彰台の並び（まん中に1位）。3位 → 2位 → 1位 の順に1枚ずつめくる
-      const n = S.list.length, ARR = { 1: [1], 2: [2, 1], 3: [2, 1, 3], 4: [4, 2, 1, 3], 5: [4, 2, 1, 3, 5] };
-      const order = (ARR[n] || S.list.map((_, i) => i + 1));
-      h = '<div class="head"><div class="k">PRIZE</div><div class="nm">🎁 豪華景品</div></div>' + (CFG.special ? '<div class="special"><div>✨<br>' + spLines(CFG.special) + "</div></div>" : "") +
-        '<div class="zc-row">' + order.map(pos => {
-          const i = pos - 1, p = S.list[i]; if (!p) return "";
-          const open = i >= n - step, big = pos === 1;
+    } else if (t === "prizes"){
+      const list = CFG.prizes.filter(p => p.rank || p.text), n = list.length, ARR = { 1: [1], 2: [2, 1], 3: [2, 1, 3], 4: [4, 2, 1, 3], 5: [4, 2, 1, 3, 5] };
+      const st = editing ? n : step;
+      h = '<div class="head"><div class="k">PRIZE</div><div class="nm">' + esc(F(S, "head", "🎁 豪華景品")) + "</div></div>" + (CFG.special ? '<div class="special"><div>✨<br>' + spLines(CFG.special) + "</div></div>" : "") +
+        '<div class="zc-row">' + (ARR[n] || list.map((_, i) => i + 1)).map(pos => {
+          const i = pos - 1, p = list[i]; if (!p) return "";
+          const open = i >= n - st, big = pos === 1;
           if (!open) return '<div class="zc hide' + (big ? " first" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + '</div><div class="zc-q">?</div></div>';
-          const still = i !== n - step;
+          const still = editing || i !== n - st;
           return '<div class="zc' + (big ? " first" : "") + (still ? " still" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + "</div>" +
             '<div class="zc-md">' + (MEDAL[i] || "🎁") + "</div>" + '<div class="zc-tx" style="font-size:' + fitFs(p.text, big ? 46 : 38, big ? 390 : 330) + 'px">' + esc(p.text) + "</div></div>";
-        }).join("") + "</div>" +
-        (CFG.prizeNote && step >= n ? '<div class="znote"><span>🍖 ' + esc(CFG.prizeNote) + "</span></div>" : "");
-    } else if (S.type === "schedule"){
-      h = '<div class="head"><div class="k">SCHEDULE</div><div class="nm">⏰ スケジュール</div></div>' +
-        '<div class="sch"><div class="sc"><span class="lb">🏃 練習期間</span><div class="v">' + esc(OP.practice) + '</div><div class="s">' + esc(OP.practiceNote) + "</div></div>" +
-        '<div class="sc main"><span class="lb">🏆 大会本番</span><div class="v">' + esc(OP.date) + '</div><div class="s">' + esc(OP.dateNote) + "</div></div></div>" + mascot();
-    } else if (S.type === "rules"){
-      const pts = CFG.points.map((p, i) => (i + 1) + "位 " + p + "点").join("・") + "・それより下 " + CFG.rest + "点・記録なし 0点";
-      const rows = [OP.rules[0] || "", "ゲームごとの順位で得点がもらえる"].concat(OP.rules.slice(1)).filter(Boolean);
-      h = '<div class="head"><div class="k">RULES</div><div class="nm">📜 ルール</div></div>' +
+        }).join("") + "</div>" + (n ? "" : '<div class="sl"><div class="empty" style="font-size:30px;color:#6D8699;font-weight:700">景品がまだ入っていません（右の編集で足せます）</div></div>') +
+        (CFG.prizeNote && st >= n ? '<div class="znote"><span>🍖 ' + esc(CFG.prizeNote) + "</span></div>" : "");
+    } else if (t === "schedule"){
+      h = '<div class="head"><div class="k">SCHEDULE</div><div class="nm">' + esc(F(S, "head", "⏰ スケジュール")) + "</div></div>" +
+        '<div class="sch"><div class="sc"><span class="lb">' + esc(F(S, "l1", "🏃 練習期間")) + '</span><div class="v">' + esc(OP.practice) + '</div><div class="s">' + esc(OP.practiceNote) + "</div></div>" +
+        '<div class="sc main"><span class="lb">' + esc(F(S, "l2", "🏆 大会本番")) + '</span><div class="v">' + esc(OP.date) + '</div><div class="s">' + esc(OP.dateNote) + "</div></div></div>" + mascot();
+    } else if (t === "rules"){
+      const showPts = S.s.f.noPoints !== true, PT = "ゲームごとの順位で得点がもらえる";
+      const rows = showPts ? [OP.rules[0] || "", PT].concat(OP.rules.slice(1)).filter(Boolean) : OP.rules.slice();
+      h = '<div class="head"><div class="k">RULES</div><div class="nm">' + esc(F(S, "head", "📜 ルール")) + "</div></div>" +
         '<div class="rules">' + rows.map((r, i) => '<div class="pt" style="animation-delay:' + (i * 0.1) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(r) +
-          (r === "ゲームごとの順位で得点がもらえる" ? "<small>" + esc(pts) + "</small>" : "") + "</span></div>").join("") + "</div>";
-    } else if (S.type === "closing"){
-      h = '<div class="sl"><div class="kick">LET\'S GO</div><div class="t-title brush" style="font-size:130px">さあ、はじめよう</div>' +
+          (showPts && r === PT ? "<small>" + esc(ptsLine()) + "</small>" : "") + "</span></div>").join("") + "</div>";
+    } else if (t === "closing"){
+      h = '<div class="sl"><div class="kick">' + esc(F(S, "kick", "LET'S GO")) + '</div><div class="t-title brush" style="font-size:' + fitFs(F(S, "big", "さあ、はじめよう"), 130, 1300) + 'px">' + esc(F(S, "big", "さあ、はじめよう")) + "</div>" +
         '<div class="line"><i></i><b></b><i></i></div>' + (OP.closing ? '<div class="c-msg">' + esc(OP.closing) + "</div>" : "") +
-        '<div class="c-reg">📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン</div></div>' + mascot() + mascot(true);
+        (F(S, "reg", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン") ? '<div class="c-reg">' + esc(F(S, "reg", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン")) + "</div>" : "") + "</div>" + mascot() + mascot(true);
+    } else if (t === "custom"){
+      const f = S.s.f, ls = (f.lines || []).filter(Boolean);
+      if (!ls.length && !f.img) {
+        h = '<div class="sl"><div class="kick">' + esc(f.kick || "") + '</div><div class="cu-big brush" style="font-size:' + fitFs(f.head || "見出し", 130, 1300) + 'px">' + esc(f.head || "見出し") + "</div>" +
+          '<div class="line"><i></i><b></b><i></i></div>' + (f.sub ? '<div class="c-msg">' + esc(f.sub) + "</div>" : "") + "</div>" + (f.mascot === false ? "" : mascot());
+      } else {
+        h = '<div class="head"><div class="k">' + esc(f.kick || "") + '</div><div class="nm">' + esc(f.head || "") + "</div></div>" +
+          '<div class="cu-body">' + (ls.length ? '<div class="ls">' + ls.map((l, i) => '<div class="pt" style="animation-delay:' + (0.1 + i * 0.1) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(l) + "</span></div>").join("") + "</div>" : "") +
+          (f.img ? '<div class="cu-img"' + (ls.length ? "" : ' style="max-width:100%"') + '><img src="' + esc(f.img) + '" alt=""></div>' : "") + "</div>";
+      }
     }
+    if (editing && !S.s.on) h += '<div class="hidden-badge">非表示のスライド（本番では出ません）</div>';
     $("slide").innerHTML = h;
     const total = SLIDES.length;
     $("cnt").textContent = (cur + 1) + " / " + total;
     $("bar").style.width = ((cur + 1) / total * 100) + "%";
+    if (editing) renderEd();
   }
 
   /* ---- めくる ---- */
   function next(){
     const S = SLIDES[cur]; if (!S) return;
-    if (S.type === "prizes" && step < S.steps){ step++; render(); burst(S.steps - step === 0 ? 200 : 60); return; }
-    if (cur < SLIDES.length - 1){ cur++; step = 0; render(); const t = SLIDES[cur].type; if (t === "title" || t === "closing") burst(220); }
+    if (!editing && S.s.type === "prizes" && step < S.steps){ step++; render(); burst(S.steps - step === 0 ? 200 : 60); return; }
+    if (cur < SLIDES.length - 1){ cur++; step = 0; render(); const t = SLIDES[cur].s.type; if (!editing && (t === "title" || t === "closing")) burst(220); }
   }
   function prev(){
     const S = SLIDES[cur]; if (!S) return;
-    if (S.type === "prizes" && step > 0){ step--; render(); return; }
-    if (cur > 0){ cur--; const P = SLIDES[cur]; step = P.type === "prizes" ? P.steps : 0; render(); }
+    if (!editing && S.s.type === "prizes" && step > 0){ step--; render(); return; }
+    if (cur > 0){ cur--; const P = SLIDES[cur]; step = P.s.type === "prizes" ? (P.steps || 0) : 0; render(); }
   }
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
   addEventListener("keydown", e => {
+    if (typing()) return;
     if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].indexOf(e.key) >= 0){ e.preventDefault(); next(); }
     else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].indexOf(e.key) >= 0){ e.preventDefault(); prev(); }
     else if (e.key === "f" || e.key === "F") full();
     else if (e.key === "r" || e.key === "R") reload();
+    else if ((e.key === "e" || e.key === "E") && IS_ADMIN) toggleEdit();
     else if (e.key === "Home"){ cur = 0; step = 0; render(); }
     wake();
   });
-  $("wrap").addEventListener("click", e => { if (e.clientX < innerWidth * 0.22) prev(); else next(); });
+  $("wrap").addEventListener("click", e => { const r = $("wrap").getBoundingClientRect(); if (e.clientX - r.left < r.width * 0.22) prev(); else next(); });
   $("bNext").onclick = e => { e.stopPropagation(); next(); };
   $("bPrev").onclick = e => { e.stopPropagation(); prev(); };
   $("bFull").onclick = e => { e.stopPropagation(); full(); };
   $("bReload").onclick = e => { e.stopPropagation(); reload(); };
   function full(){ if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); }
-  async function reload(){ const keep = cur; if (await load()){ cur = Math.min(keep, SLIDES.length - 1); step = 0; render(); } }
+  async function reload(){
+    if (dirty && !confirm("保存していない変更があります。読み直すと消えます。いいですか？")) return;
+    const keep = cur; if (await load()){ dirty = false; cur = Math.min(keep, SLIDES.length - 1); step = 0; render(); }
+  }
   let idle = 0;
-  function wake(){ $("nav").classList.remove("hide"); clearTimeout(idle); idle = setTimeout(() => $("nav").classList.add("hide"), 2500); }
+  function wake(){ $("nav").classList.remove("hide"); clearTimeout(idle); if (!editing) idle = setTimeout(() => $("nav").classList.add("hide"), 2500); }
   addEventListener("mousemove", wake); wake();
+
+  /* ================= スライドの編集（管理者） =================
+     ・右のパネルで、スライドの順番・表示/非表示・文字を変えると、左のスライドにすぐ出る
+     ・「保存」でトライアスロンの設定（lboard_index/tri）に保存。種目の名前・アイコン・景品・得点も同じ設定 */
+  if (IS_ADMIN) $("bEdit").style.display = "";
+  $("bEdit").onclick = e => { e.stopPropagation(); toggleEdit(); };
+  function toggleEdit(){
+    const S = SLIDES[cur] && SLIDES[cur].s;
+    editing = !editing; document.body.classList.toggle("editing", editing);
+    build(); if (S) { const i = SLIDES.findIndex(x => x.s === S); cur = i >= 0 ? i : Math.min(cur, SLIDES.length - 1); }
+    step = 0; fit(); render(); wake();
+  }
+  $("edClose").onclick = toggleEdit;
+  const touch = () => { dirty = true; $("edStat").textContent = "● 保存していません"; $("edStat").classList.add("dirty"); };
+  addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  $("edSave").onclick = async () => {
+    $("edStat").textContent = "保存中…";
+    try {
+      const saved = await C.saveTriCfg(CFG);
+      const S = SLIDES[cur] && SLIDES[cur].s;
+      CFG = Object.assign(saved, { results: CFG.results }); OP = CFG.opening;
+      build(); if (S) { const i = OP.slides.findIndex(x => x.id === S.id); const j = SLIDES.findIndex(x => x.s === OP.slides[i]); if (j >= 0) cur = j; }
+      dirty = false; $("edStat").textContent = "保存しました"; $("edStat").classList.remove("dirty"); render();
+    } catch (e) { $("edStat").textContent = "保存できませんでした：" + e.message; }
+  };
+  $("edOpen").onchange = () => { OP.open = $("edOpen").checked; touch(); };
+  $("edAdd").onclick = () => {
+    const S = SLIDES[cur] && SLIDES[cur].s, i = S ? OP.slides.indexOf(S) + 1 : OP.slides.length;
+    const n = { id: "cu" + Date.now().toString(36), type: "custom", on: true, ev: "", f: { kick: "", head: "新しいスライド", lines: [], img: "" } };
+    OP.slides.splice(i, 0, n); build(); cur = SLIDES.findIndex(x => x.s === n); touch(); render();
+  };
+  function slideName(x){
+    if (x.type === "game") { const e = evOf(x.ev); return "ゲーム：" + (e ? e.name : x.ev); }
+    if (x.type === "custom") return "自由：" + (x.f.head || "（見出しなし）");
+    return TYPE_NAME[x.type];
+  }
+  function renderEd(){
+    $("edOpen").checked = !!OP.open;
+    const S = SLIDES[cur] && SLIDES[cur].s;
+    $("edList").innerHTML = OP.slides.map((x, i) => '<div class="sli' + (x === S ? " cur" : "") + (x.on ? "" : " off") + '" data-i="' + i + '">' +
+      '<span class="no">' + (i + 1) + '</span><input type="checkbox" data-on="' + i + '"' + (x.on ? " checked" : "") + ' title="出す・出さない">' +
+      '<span class="nm">' + esc(slideName(x)) + "</span>" +
+      '<button data-up="' + i + '"' + (i ? "" : " disabled") + ">↑</button><button data-dn=\"" + i + '"' + (i < OP.slides.length - 1 ? "" : " disabled") + ">↓</button>" +
+      (x.type === "custom" ? '<button data-rm="' + i + '" title="このスライドを消す">🗑</button>' : "") + "</div>").join("");
+    $("edList").querySelectorAll(".sli").forEach(el => el.onclick = ev => {
+      if (ev.target.closest("button,input")) return;
+      const x = OP.slides[+el.dataset.i], j = SLIDES.findIndex(y => y.s === x); if (j >= 0) { cur = j; step = 0; render(); }
+    });
+    $("edList").querySelectorAll("[data-on]").forEach(el => el.onchange = () => { OP.slides[+el.dataset.on].on = el.checked; touch(); render(); });
+    const move = (i, d) => { const a = OP.slides, x = a[i]; a.splice(i, 1); a.splice(i + d, 0, x); build(); cur = SLIDES.findIndex(y => y.s === x); touch(); render(); };
+    $("edList").querySelectorAll("[data-up]").forEach(el => el.onclick = () => move(+el.dataset.up, -1));
+    $("edList").querySelectorAll("[data-dn]").forEach(el => el.onclick = () => move(+el.dataset.dn, 1));
+    $("edList").querySelectorAll("[data-rm]").forEach(el => el.onclick = () => {
+      if (!confirm("このスライドを消しますか？")) return;
+      OP.slides.splice(+el.dataset.rm, 1); build(); touch(); render();
+    });
+    if (!S) { $("edForm").innerHTML = ""; return; }
+    $("edFTitle").textContent = "このスライドの中身（" + slideName(S) + "）";
+    renderForm(S);
+  }
+
+  /* ---- 中身のフォーム。入力するとすぐスライドに出る ---- */
+  let formFor = null;
+  function renderForm(S){
+    // 入力中は作り直さない（カーソルが飛ばないように）
+    if (formFor === S && $("edForm").contains(document.activeElement)) return;
+    formFor = S;
+    const f = S.f, t = S.type, [pre, main] = titleParts();
+    const inp = (k, lb, ph, src) => '<label>' + esc(lb) + '</label><input type="text" data-k="' + k + '"' + (src ? ' data-src="' + src + '"' : "") + ' value="' + esc(src ? getSrc(src) : (f[k] || "")) + '" placeholder="' + esc(ph || "") + '">';
+    const area = (k, lb, hint, src) => '<label>' + esc(lb) + '</label><textarea data-k="' + k + '"' + (src ? ' data-src="' + src + '"' : "") + ' rows="4">' + esc((src ? getSrc(src) : (f[k] || [])).join("\n")) + "</textarea>" + (hint ? '<div class="hint">' + esc(hint) + "</div>" : "");
+    let h = "";
+    if (t === "title") h = inp("kick", "上の小さい英字", "CLOUD HASHTAIL SCHOOL ・ OPENING CEREMONY") + inp("pre", "タイトルの上の行", pre) + inp("main", "大きいタイトル", main) +
+      inp("sub", "タイトルの下", "開会式", "OP.sub") + inp("per", "日時の行（空なら大会本番の日時）", OP.date) +
+      '<div class="hint">タイトルそのもの（' + esc(CFG.title) + '）は、トライアスロンのページの設定です。ここで入れると、このスライドだけ変わります。</div>';
+    else if (t === "about") {
+      const st = f.steps && f.steps.length ? f.steps : DEF_STEPS();
+      h = inp("head", "見出し", CFG.title + " って？") + '<label>流れ（左から）</label>' + st.map((x, i) => '<div class="stp"><div class="row"><input type="text" data-st="' + i + '" data-sk="ic" value="' + esc(x.ic) + '" style="max-width:52px"><input type="text" data-st="' + i + '" data-sk="t" value="' + esc(x.t) + '"><button data-strm="' + i + '">✕</button></div>' +
+        '<input type="text" data-st="' + i + '" data-sk="d" value="' + esc(x.d) + '" style="margin-top:4px"></div>').join("") +
+        '<button id="stAdd">＋ 流れを足す</button>' + inp("catch", "下のひとこと", CFG.sub || "");
+    } else if (t === "game") {
+      const e = evOf(S.ev) || {}, g = OP.games[S.ev] || (OP.games[S.ev] = { secret: false, lines: [] });
+      h = '<label style="color:#23384D;font-size:13px"><input type="checkbox" id="gSec"' + (g.secret ? " checked" : "") + '> ひみつにする（「???」で出す）</label>' +
+        (g.secret ? inp("secretName", "ひみつのときの名前", "ひみつの競技") : inp("desc", "ひとこと説明（空なら種目の説明）", e.desc || "")) +
+        area("lines", "説明（1行＝1項目）", "", "game:" + S.ev) +
+        '<div class="hint">種目の名前・アイコン（画像）は、トライアスロンのページの設定です（いま：' + esc(e.icon || "") + " " + esc(e.name || "") + "）。</div>";
+    } else if (t === "prizes") {
+      h = inp("head", "見出し", "🎁 豪華景品") + '<label>景品（上から1位・2位・3位…）</label>' +
+        CFG.prizes.map((p, i) => '<div class="row" style="margin-bottom:4px"><input type="text" data-pz="' + i + '" data-pk="rank" value="' + esc(p.rank) + '" style="max-width:70px" placeholder="' + (i + 1) + '位"><input type="text" data-pz="' + i + '" data-pk="text" value="' + esc(p.text) + '" placeholder="景品"><button data-pzrm="' + i + '">✕</button></div>').join("") +
+        '<button id="pzAdd">＋ 景品を足す</button>' + inp("", "下の注意書き", "", "CFG.prizeNote") + inp("", "特別賞のひとこと（「／」で改行）", "", "CFG.special") +
+        '<div class="hint">景品はトライアスロンのページの景品と同じものです（どちらで直しても同じ）。本番では「?」から 3位 → 2位 → 1位 の順にめくれます。</div>';
+    } else if (t === "schedule") h = inp("head", "見出し", "⏰ スケジュール") + inp("l1", "左の札", "🏃 練習期間") + inp("", "練習期間", "", "OP.practice") + inp("", "練習期間のひとこと", "", "OP.practiceNote") +
+      inp("l2", "右の札", "🏆 大会本番") + inp("", "大会本番の日時", "", "OP.date") + inp("", "大会本番のひとこと", "", "OP.dateNote");
+    else if (t === "rules") h = inp("head", "見出し", "📜 ルール") + area("rules", "ルール（1行＝1項目）", "", "OP.rules") +
+      '<label style="color:#23384D;font-size:13px"><input type="checkbox" id="rPts"' + (f.noPoints === true ? "" : " checked") + '> 2番目に「順位ごとの得点」を自動で入れる</label><div class="hint">' + esc(ptsLine()) + "</div>";
+    else if (t === "closing") h = inp("kick", "上の小さい英字", "LET'S GO") + inp("big", "大きい文字", "さあ、はじめよう") + inp("", "ひとこと", "", "OP.closing") + inp("reg", "下の札（空にすると出ません）", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン");
+    else if (t === "custom") h = inp("kick", "上の小さい英字", "例 INFO") + inp("head", "見出し") + area("lines", "項目（1行＝1項目。空で、見出しだけの大きいスライドになります）") +
+      inp("sub", "見出しだけのときのひとこと") +
+      '<label>画像</label><div class="row"><img class="imgpv" id="cuPv" src="' + esc(f.img || "") + '"' + (f.img ? "" : ' style="visibility:hidden"') + '><button id="cuImg">画像を選ぶ</button>' + (f.img ? '<button id="cuImgRm">外す</button>' : "") + "</div>";
+    $("edForm").innerHTML = h;
+    // 入力 → すぐ反映
+    $("edForm").querySelectorAll("[data-k]").forEach(el => el.oninput = () => {
+      const v = el.tagName === "TEXTAREA" ? el.value.split("\n").map(x => x.trim()).filter(Boolean) : el.value;
+      if (el.dataset.src) setSrc(el.dataset.src, v); else S.f[el.dataset.k] = v;
+      touch(); build(); render(); updateListName(S);
+    });
+    $("edForm").querySelectorAll("[data-st]").forEach(el => el.oninput = () => {
+      if (!S.f.steps || !S.f.steps.length) S.f.steps = DEF_STEPS();
+      S.f.steps[+el.dataset.st][el.dataset.sk] = el.value; touch(); render();
+    });
+    $("edForm").querySelectorAll("[data-strm]").forEach(el => el.onclick = () => { if (!S.f.steps || !S.f.steps.length) S.f.steps = DEF_STEPS(); S.f.steps.splice(+el.dataset.strm, 1); formFor = null; touch(); render(); });
+    if ($("stAdd")) $("stAdd").onclick = () => { if (!S.f.steps || !S.f.steps.length) S.f.steps = DEF_STEPS(); S.f.steps.push({ ic: "⭐", t: "", d: "" }); formFor = null; touch(); render(); };
+    $("edForm").querySelectorAll("[data-pz]").forEach(el => el.oninput = () => { CFG.prizes[+el.dataset.pz][el.dataset.pk] = el.value; touch(); build(); render(); });
+    $("edForm").querySelectorAll("[data-pzrm]").forEach(el => el.onclick = () => { CFG.prizes.splice(+el.dataset.pzrm, 1); formFor = null; touch(); build(); render(); });
+    if ($("pzAdd")) $("pzAdd").onclick = () => { CFG.prizes.push({ rank: (CFG.prizes.length + 1) + "位", text: "" }); formFor = null; touch(); build(); render(); };
+    if ($("gSec")) $("gSec").onchange = () => { OP.games[S.ev].secret = $("gSec").checked; formFor = null; touch(); render(); };
+    if ($("rPts")) $("rPts").onchange = () => { S.f.noPoints = !$("rPts").checked; touch(); render(); };
+    if ($("cuImg")) $("cuImg").onclick = () => pickImg(d => { S.f.img = d; formFor = null; touch(); render(); });
+    if ($("cuImgRm")) $("cuImgRm").onclick = () => { S.f.img = ""; formFor = null; touch(); render(); };
+  }
+  function updateListName(S){ const i = OP.slides.indexOf(S), el = $("edList").querySelector('[data-i="' + i + '"] .nm'); if (el) el.textContent = slideName(S); }
+  // OP や CFG の値を読む・書く（スケジュール・ルール・景品など、トライアスロンの設定と同じもの）
+  function getSrc(src){
+    if (src.startsWith("game:")) return (OP.games[src.slice(5)] || { lines: [] }).lines;
+    const [o, k] = src.split("."); return (o === "OP" ? OP : CFG)[k] == null ? "" : (o === "OP" ? OP : CFG)[k];
+  }
+  function setSrc(src, v){
+    if (src.startsWith("game:")) { const id = src.slice(5); (OP.games[id] = OP.games[id] || { secret: false, lines: [] }).lines = v; return; }
+    const [o, k] = src.split("."); (o === "OP" ? OP : CFG)[k] = v;
+  }
+  function pickImg(cb){
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const url = URL.createObjectURL(f), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 900 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        let d = cv.toDataURL("image/webp", .82); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/jpeg", .85);
+        if (d.length > 290000) d = cv.toDataURL("image/jpeg", .6);
+        if (d.length > 290000) { alert("画像が大きすぎます。もう少し小さい画像にしてください"); return; }
+        cb(d);
+      };
+      im.src = url;
+    };
+    inp.click();
+  }
 
   /* ---- 紙ふぶき ---- */
   function burst(n){
@@ -279,7 +511,11 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
     requestAnimationFrame(tick);
   }
 
-  load().then(ok => { if (ok){ render(); burst(200); } }).catch(e => say("読み込めませんでした：" + esc(e.message)));
+  fit();
+  load().then(ok => {
+    if (!ok) return;
+    if (IS_ADMIN && /[?&]edit=1/.test(location.search)) toggleEdit(); else { render(); burst(200); }
+  }).catch(e => say("読み込めませんでした：" + esc(e.message)));
 })();
 </script>
 </body>

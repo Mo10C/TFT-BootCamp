@@ -213,17 +213,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       <div class="row" style="margin-top:6px"><input type="text" id="cfNote" placeholder="景品の注意書き" style="flex:2;min-width:220px"><input type="text" id="cfSpecial" placeholder="特別賞のひとこと" style="flex:1;min-width:160px"></div>
       <h4 style="margin-top:16px">🎤 開会式スライド</h4>
       <div class="row" style="margin-bottom:6px"><label style="font-weight:900;font-size:13px"><input type="checkbox" id="opOpen"> みんなに公開する（オフのあいだは管理者だけ見られます）</label>
-        <a class="btn ghost sm" href="opening.html" target="_blank" rel="noopener">スライドを開く ↗</a></div>
-      <div class="hint">種目の名前・アイコン・説明、景品、得点は、上の設定がそのまま使われます。ここでは日時・ゲームの説明・ルールを入れます。</div>
-      <div class="egrid" style="margin-top:8px">
-        <div class="ebox"><b>タイトルの下</b><input type="text" id="opSub" placeholder="開会式"><label>しめのひとこと</label><input type="text" id="opClosing"></div>
-        <div class="ebox"><b>🏃 練習期間</b><input type="text" id="opPractice" placeholder="12/10（水）〜 1/3（土）"><label>ひとこと</label><input type="text" id="opPracticeNote"></div>
-        <div class="ebox"><b>🏆 大会本番</b><input type="text" id="opDate" placeholder="1/4（日） 21:00 〜"><label>ひとこと</label><input type="text" id="opDateNote"></div>
-      </div>
-      <h4 style="margin-top:10px">ゲームの説明（1行＝1項目）</h4>
-      <div class="egrid" id="opGames"></div>
-      <h4 style="margin-top:10px">ルール（1行＝1項目。2番目に「順位ごとの得点」が自動で入ります）</h4>
-      <textarea id="opRules" rows="5"></textarea>
+        <a class="btn sm" href="opening.html?edit=1" target="_blank" rel="noopener">✏️ スライドを編集</a><a class="btn ghost sm" href="opening.html" target="_blank" rel="noopener">スライドを開く ↗</a></div>
+      <div class="hint">日時・ゲームの説明・ルール・スライドの順番や自由なスライドは「スライドを編集」で、スライドを見ながら直せます。種目の名前・アイコン・景品・得点は、ここの設定がそのまま使われます。</div>
       <div class="row" style="margin-top:12px"><button class="btn" id="cfSave">設定を保存</button><span class="hint" id="cfStat"></span></div>
     </div>
   </div>
@@ -232,7 +223,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261215"></script>
+<script src="core.js?v=20261216"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -395,12 +386,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     $("cfPts").value = CFG.points.join(","); $("cfRest").value = CFG.rest;
     $("cfNote").value = CFG.prizeNote; $("cfSpecial").value = CFG.special;
     const OP = CFG.opening || {};
-    $("opOpen").checked = !!OP.open; $("opSub").value = OP.sub || ""; $("opClosing").value = OP.closing || "";
-    $("opPractice").value = OP.practice || ""; $("opPracticeNote").value = OP.practiceNote || ""; $("opDate").value = OP.date || ""; $("opDateNote").value = OP.dateNote || "";
-    $("opRules").value = (OP.rules || []).join("\n");
-    $("opGames").innerHTML = CFG.events.map(e => { const g = (OP.games || {})[e.id] || { secret: false, lines: [] };
-      return '<div class="ebox opG" data-eid="' + esc(e.id) + '"><b>' + icH(e) + " " + esc(e.name) + '</b><label style="color:var(--ink)"><input type="checkbox" class="opSec"' + (g.secret ? " checked" : "") + '> ひみつにする（「???」で出す）</label>' +
-        '<textarea class="opLines" rows="4">' + esc(g.lines.join("\n")) + "</textarea></div>"; }).join("");
+    $("opOpen").checked = !!OP.open;
     $("cfEvs").innerHTML = CFG.events.map((e, i) => '<div class="ebox" data-eid="' + esc(e.id) + '" data-img="' + esc(e.img || "") + '"><b>種目 ' + (i + 1) + "</b>" +
       '<div class="r2"><input type="text" class="eIc" value="' + esc(e.icon) + '" style="max-width:60px" placeholder="🏅"><input type="text" class="eNm" value="' + esc(e.name) + '" placeholder="種目名"></div>' +
       '<label>アイコンの画像（入れると絵文字の代わりに出ます）</label><div class="imgrow"><img class="eImgPv" src="' + esc(e.img || "") + '" alt=""' + (e.img ? "" : ' style="visibility:hidden"') + '>' +
@@ -443,10 +429,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
           desc: b.querySelector(".eDs").value.trim(), src: b.querySelector(".eSrc").value, mode: b.querySelector(".eMode").value, unit: b.querySelector(".eUnit").value.trim(),
           linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim(), img: b.dataset.img || "" })),
         prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim() })).filter(p => p.rank || p.text),
-        opening: { open: $("opOpen").checked, sub: $("opSub").value.trim(), closing: $("opClosing").value.trim(),
-          practice: $("opPractice").value.trim(), practiceNote: $("opPracticeNote").value.trim(), date: $("opDate").value.trim(), dateNote: $("opDateNote").value.trim(),
-          rules: $("opRules").value.split("\n").map(x => x.trim()).filter(Boolean),
-          games: Object.fromEntries([...document.querySelectorAll("#opGames .opG")].map(b => [b.dataset.eid, { secret: b.querySelector(".opSec").checked, lines: b.querySelector(".opLines").value.split("\n").map(x => x.trim()).filter(Boolean) }])) }
+        opening: Object.assign({}, CFG.opening, { open: $("opOpen").checked })
       });
       try { const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results }); $("cfStat").textContent = "保存しました"; delete $("admin").dataset.filled; render(); }
       catch (e) { $("cfStat").textContent = "保存できませんでした：" + e.message; }

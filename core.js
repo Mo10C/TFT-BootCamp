@@ -6440,7 +6440,42 @@
     const games = {};
     (events || []).forEach(e => { const g = (o.games || {})[e.id] || d.games[e.id] || {}; games[e.id] = { secret: !!g.secret, lines: lines(g.lines, []) }; });
     return { open: !!o.open, sub: str(o.sub, d.sub, 30), practice: str(o.practice, d.practice, 60), practiceNote: str(o.practiceNote, d.practiceNote, 120),
-      date: str(o.date, d.date, 60), dateNote: str(o.dateNote, d.dateNote, 120), games, rules: lines(o.rules, d.rules), closing: str(o.closing, d.closing, 120) };
+      date: str(o.date, d.date, 60), dateNote: str(o.dateNote, d.dateNote, 120), games, rules: lines(o.rules, d.rules), closing: str(o.closing, d.closing, 120),
+      slides: normTriSlides(o.slides, events) };
+  }
+  /* 開会式スライドの並び（スライドの編集で、順番・表示/非表示・文字・自由スライドを変えられる）
+     slides: [{ id, type: "title"|"about"|"game"|"prizes"|"schedule"|"rules"|"closing"|"custom", on, ev（game の種目ID）, f: { 文字の上書き } }]
+     ・決まったスライド（タイトルなど）は消せない（非表示にはできる）。種目のスライドは種目の数だけ自動で入る */
+  const TRI_FIXED = ["title", "about", "prizes", "schedule", "rules", "closing"];
+  function normTriSlideF(f) {
+    const out = {};
+    Object.entries(f && typeof f === "object" ? f : {}).slice(0, 30).forEach(([k, v]) => {
+      if (!/^\w{1,20}$/.test(k)) return;
+      if (typeof v === "boolean") out[k] = v;
+      else if (typeof v === "string") out[k] = k === "img" ? (v.length < 300000 && /^(data:image\/|https?:\/\/|assets\/)/.test(v) ? v : "") : v.slice(0, 300);
+      else if (Array.isArray(v)) out[k] = v.slice(0, 12).map(x => x && typeof x === "object" ? { ic: String(x.ic || "").slice(0, 8), t: String(x.t || "").slice(0, 40), d: String(x.d || "").slice(0, 120) } : String(x == null ? "" : x).slice(0, 160));
+    });
+    return out;
+  }
+  function normTriSlides(list, events) {
+    const evIds = (events || []).map(e => e.id);
+    let out = (Array.isArray(list) ? list : []).filter(x => x && (TRI_FIXED.includes(x.type) || x.type === "custom" || (x.type === "game" && evIds.includes(x.ev))))
+      .slice(0, 40).map((x, i) => ({ id: /^[\w-]{1,24}$/.test(x.id) ? x.id : x.type + "_" + i, type: x.type, on: x.on !== false, ev: x.type === "game" ? x.ev : "", f: normTriSlideF(x.f) }));
+    // 同じものが2つあれば後ろを消す
+    const seen = new Set();
+    out = out.filter(x => { const k = x.type === "custom" ? x.id : x.type + ":" + x.ev; if (seen.has(k)) return false; seen.add(k); return true; });
+    const has = (t, ev) => out.some(x => x.type === t && (t !== "game" || x.ev === ev));
+    // 決まったスライド・種目のスライドが足りなければ、ふつうの位置に足す
+    const at = t => { const i = out.findIndex(x => x.type === t); return i < 0 ? out.length : i; };
+    if (!has("title")) out.unshift({ id: "title", type: "title", on: true, ev: "", f: {} });
+    if (!has("about")) out.splice(at("title") + 1, 0, { id: "about", type: "about", on: true, ev: "", f: {} });
+    evIds.forEach(id => {
+      if (has("game", id)) return;
+      const lastGame = out.map(x => x.type).lastIndexOf("game");
+      out.splice(lastGame >= 0 ? lastGame + 1 : at("about") + 1, 0, { id: "game_" + id, type: "game", on: true, ev: id, f: {} });
+    });
+    ["prizes", "schedule", "rules", "closing"].forEach(t => { if (!has(t)) { const i = t === "closing" ? out.length : at("closing"); out.splice(i, 0, { id: t, type: t, on: true, ev: "", f: {} }); } });
+    return out;
   }
   function normTriCfg(c) {
     const d = defaultTriCfg(); c = c || {};
