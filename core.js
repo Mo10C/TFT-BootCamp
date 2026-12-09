@@ -6522,7 +6522,9 @@
     return {
       title: str(c.title, d.title, 40) || d.title, sub: str(c.sub, d.sub, 60), regOpen: c.regOpen !== false,
       events: evs, points: pts.length ? pts : d.points, rest: isFinite(+c.rest) ? +c.rest : d.rest,
-      prizes: (Array.isArray(c.prizes) ? c.prizes : d.prizes).slice(0, 10).map(p => ({ rank: str(p && p.rank, "", 12), text: str(p && p.text, "", 60) })),
+      // 景品の画像 img は "img:<ID>"（別のドキュメント・saveTriImg）か URL
+      prizes: (Array.isArray(c.prizes) ? c.prizes : d.prizes).slice(0, 10).map(p => ({ rank: str(p && p.rank, "", 12), text: str(p && p.text, "", 60),
+        img: p && typeof p.img === "string" && (/^img:[\w-]{1,40}$/.test(p.img) || /^(https?:\/\/|assets\/)/.test(p.img)) ? p.img : "" })),
       prizeNote: str(c.prizeNote, d.prizeNote, 120), special: str(c.special, d.special, 60),
       results: (c.results && typeof c.results === "object") ? c.results : {}, updatedAt: c.updatedAt || 0,
       opening: normTriOpening(c.opening, evs)

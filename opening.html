@@ -82,6 +82,11 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
 .zc-pl small{font-size:18px;margin-left:2px}
 .zc-pl.g{background:linear-gradient(180deg,#F2CF6B,#C9A24A)}.zc-pl.s{background:linear-gradient(180deg,#D9E1E8,#9FAEBB)}.zc-pl.b{background:linear-gradient(180deg,#E3A877,#B07A45)}.zc-pl.o{background:linear-gradient(180deg,#C8DDA8,#9DBB72)}
 .zc-md{font-size:96px;line-height:1}
+.zc-im{width:100%;height:230px;display:flex;align-items:center;justify-content:center}
+.zc.first .zc-im{height:280px}
+.zc-im img{max-width:100%;max-height:100%;object-fit:contain;border-radius:14px}
+.zc.hasimg{padding-top:18px}
+.zc.hasimg .zc-tx{margin-top:8px}
 .zc-tx{font-size:36px;font-weight:900;line-height:1.4;margin-top:12px;white-space:nowrap}
 .zc.first .zc-tx{font-size:44px}
 .zc-q{width:100%;height:200px;border-radius:16px;display:grid;place-items:center;font-family:"Space Grotesk",sans-serif;font-size:110px;font-weight:700;color:#fff;
@@ -197,7 +202,7 @@ body.editing #ed{display:flex}
 </div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261217"></script>
+<script src="core.js?v=20261218"></script>
 <script>
 (function(){
   "use strict";
@@ -231,6 +236,7 @@ body.editing #ed{display:flex}
     // スライドの画像（別のドキュメント）をまとめて読む
     const refs = [];
     OP.slides.forEach(x => { ["img", "bg", "mas"].forEach(k => x.f[k] && refs.push(x.f[k])); (x.f.imgs || []).forEach(m => refs.push(m.src)); });
+    CFG.prizes.forEach(p => p.img && refs.push(p.img));
     Object.assign(IMG, await C.loadTriImgs(refs.filter(r => !IMG[r])).catch(() => ({})));
     if (!IS_ADMIN && !OP.open){ say("🎤 開会式はまだ準備中です。<br>はじまるまでお待ちください。"); return false; }
     build();
@@ -294,8 +300,9 @@ body.editing #ed{display:flex}
           const open = i >= n - st, big = pos === 1;
           if (!open) return '<div class="zc hide' + (big ? " first" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + '</div><div class="zc-q">?</div></div>';
           const still = editing || i !== n - st;
-          return '<div class="zc' + (big ? " first" : "") + (still ? " still" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + "</div>" +
-            '<div class="zc-md">' + (MEDAL[i] || "🎁") + "</div>" + '<div class="zc-tx" style="font-size:' + fitFs(p.text, big ? 46 : 38, big ? 390 : 330) + 'px">' + esc(p.text) + "</div></div>";
+          const pim = srcOf(p.img);
+          return '<div class="zc' + (big ? " first" : "") + (still ? " still" : "") + (pim ? " hasimg" : "") + '"><div class="zc-pl ' + PLC(pos) + '">' + PL(pos) + "</div>" +
+            (pim ? '<div class="zc-im"><img src="' + esc(pim) + '" alt=""></div>' : '<div class="zc-md">' + (MEDAL[i] || "🎁") + "</div>") + '<div class="zc-tx" style="font-size:' + fitFs(p.text, big ? 46 : 38, big ? 390 : 330) + 'px">' + esc(p.text) + "</div></div>";
         }).join("") + "</div>" + (n ? "" : '<div class="sl"><div class="empty" style="font-size:30px;color:#6D8699;font-weight:700">景品がまだ入っていません（右の編集で足せます）</div></div>') +
         (CFG.prizeNote && st >= n ? '<div class="znote"><span>🍖 ' + esc(CFG.prizeNote) + "</span></div>" : "");
     } else if (t === "schedule"){
@@ -471,7 +478,9 @@ body.editing #ed{display:flex}
         '<div class="hint">種目の名前・アイコン（画像）は、トライアスロンのページの設定です（いま：' + esc(e.icon || "") + " " + esc(e.name || "") + "）。</div>";
     } else if (t === "prizes") {
       h = inp("head", "見出し", "🎁 豪華景品") + '<label>景品（上から1位・2位・3位…）</label>' +
-        CFG.prizes.map((p, i) => '<div class="row" style="margin-bottom:4px"><input type="text" data-pz="' + i + '" data-pk="rank" value="' + esc(p.rank) + '" style="max-width:70px" placeholder="' + (i + 1) + '位"><input type="text" data-pz="' + i + '" data-pk="text" value="' + esc(p.text) + '" placeholder="景品"><button data-pzrm="' + i + '">✕</button></div>').join("") +
+        CFG.prizes.map((p, i) => '<div class="stp"><div class="row"><input type="text" data-pz="' + i + '" data-pk="rank" value="' + esc(p.rank) + '" style="max-width:70px" placeholder="' + (i + 1) + '位"><input type="text" data-pz="' + i + '" data-pk="text" value="' + esc(p.text) + '" placeholder="景品"><button data-pzrm="' + i + '">✕</button></div>' +
+          '<div class="row" style="margin-top:5px">' + (p.img ? '<img class="imgpv" src="' + esc(srcOf(p.img)) + '">' : '<span class="hint" style="margin:0">画像なし（メダルが出ます）</span>') +
+          '<button data-pzimg="' + i + '">' + (p.img ? "画像を変える" : "画像を入れる") + "</button>" + (p.img ? '<button data-pzimgrm="' + i + '">外す</button>' : "") + "</div></div>").join("") +
         '<button id="pzAdd">＋ 景品を足す</button>' + inp("", "下の注意書き", "", "CFG.prizeNote") + inp("", "特別賞のひとこと（「／」で改行）", "", "CFG.special") +
         '<div class="hint">景品はトライアスロンのページの景品と同じものです（どちらで直しても同じ）。本番では「?」から 3位 → 2位 → 1位 の順にめくれます。</div>';
     } else if (t === "schedule") h = inp("head", "見出し", "⏰ スケジュール") + inp("l1", "左の札", "🏃 練習期間") + inp("", "練習期間", "", "OP.practice") + inp("", "練習期間のひとこと", "", "OP.practiceNote") +
@@ -499,7 +508,9 @@ body.editing #ed{display:flex}
     if ($("stAdd")) $("stAdd").onclick = () => { if (!S.f.steps || !S.f.steps.length) S.f.steps = DEF_STEPS(); S.f.steps.push({ ic: "⭐", t: "", d: "" }); formFor = null; touch(); render(); };
     $("edForm").querySelectorAll("[data-pz]").forEach(el => el.oninput = () => { CFG.prizes[+el.dataset.pz][el.dataset.pk] = el.value; touch(); build(); render(); });
     $("edForm").querySelectorAll("[data-pzrm]").forEach(el => el.onclick = () => { CFG.prizes.splice(+el.dataset.pzrm, 1); formFor = null; touch(); build(); render(); });
-    if ($("pzAdd")) $("pzAdd").onclick = () => { CFG.prizes.push({ rank: (CFG.prizes.length + 1) + "位", text: "" }); formFor = null; touch(); build(); render(); };
+    $("edForm").querySelectorAll("[data-pzimg]").forEach(el => el.onclick = () => pickImg(900, r => { CFG.prizes[+el.dataset.pzimg].img = r; formFor = null; touch(); render(); }));
+    $("edForm").querySelectorAll("[data-pzimgrm]").forEach(el => el.onclick = () => { CFG.prizes[+el.dataset.pzimgrm].img = ""; formFor = null; touch(); render(); });
+    if ($("pzAdd")) $("pzAdd").onclick = () => { CFG.prizes.push({ rank: (CFG.prizes.length + 1) + "位", text: "", img: "" }); formFor = null; touch(); build(); render(); };
     if ($("gSec")) $("gSec").onchange = () => { OP.games[S.ev].secret = $("gSec").checked; formFor = null; touch(); render(); };
     if ($("rPts")) $("rPts").onchange = () => { S.f.noPoints = !$("rPts").checked; touch(); render(); };
     if ($("cuImg")) $("cuImg").onclick = () => pickImg(900, r => { S.f.img = r; formFor = null; touch(); render(); });

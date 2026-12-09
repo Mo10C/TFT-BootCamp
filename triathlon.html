@@ -209,6 +209,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       <div class="row"><input type="text" id="cfPts" style="flex:1;min-width:220px" placeholder="10,8,6,5,4,3,2,1"><span class="hint">それより下の順位：</span><input type="number" id="cfRest" style="width:80px"><span class="hint">点</span></div>
       <div class="hint">1位から順に「,」で区切って入れます。同じ順位の人は同じ得点です。記録がない種目は0点です。</div>
       <h4 style="margin-top:12px">景品</h4>
+      <div class="hint" style="margin-bottom:6px">景品の画像は「✏️ スライドを編集」→ 景品のスライドで入れられます。</div>
       <div id="cfPrz"></div>
       <div class="row" style="margin-top:6px"><input type="text" id="cfNote" placeholder="景品の注意書き" style="flex:2;min-width:220px"><input type="text" id="cfSpecial" placeholder="特別賞のひとこと" style="flex:1;min-width:160px"></div>
       <h4 style="margin-top:16px">🎤 開会式スライド</h4>
@@ -223,7 +224,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261217"></script>
+<script src="core.js?v=20261218"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -247,6 +248,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
   // 種目のアイコン（画像があれば画像、なければ絵文字）
   const icH = (e, big) => e.img ? '<img ' + (big ? "" : 'class="ei" ') + 'src="' + esc(e.img) + '" alt="">' : esc(e.icon);
 
+  const PIMG = {};
   let CFG = null, ENT = {}, SCFG = null, STAMPS = {}, BINGO = null, MEM = {}, SC = { rows: [], byEvent: {} }, evTab = "", inTab = "";
   const person = id => {
     const e = ENT[id] || {}, m = MEM[id] || {};
@@ -257,6 +259,9 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     const safe = p => p.catch(() => null);
     const [t, scfg, st, lp, mem, bg] = await Promise.all([C.loadTri(), safe(C.loadStampCfg()), safe(C.loadStamps()), safe(C.loadLpData()), safe(C.loadMembers()), C.loadBingo ? safe(C.loadBingo()) : null]);
     CFG = t.cfg; ENT = t.entries || {}; SCFG = scfg; STAMPS = (st && st.users) || {}; BINGO = bg;
+    // 景品の画像（開会式スライドの編集で入れたもの）
+    const prefs = CFG.prizes.map(p => p.img).filter(r => r && !PIMG[r]);
+    if (prefs.length && C.loadTriImgs) Object.assign(PIMG, await C.loadTriImgs(prefs).catch(() => ({})));
     const lm = (lp && lp.members) || {}, mm = mem || {};
     MEM = {};
     Array.from(new Set(Object.keys(lm).concat(Object.keys(mm)))).forEach(id => {
@@ -347,7 +352,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
   }
 
   function renderPrize(){
-    $("prize").innerHTML = '<div class="prz">' + CFG.prizes.filter(p => p.rank || p.text).map((p, i) => '<div class="pz p' + i + '"><div class="md">' + (MEDAL[i] || "🎁") + '</div><div class="r">' + esc(p.rank) + '</div><div class="t">' + esc(p.text) + "</div></div>").join("") + "</div>" +
+    $("prize").innerHTML = '<div class="prz">' + CFG.prizes.filter(p => p.rank || p.text).map((p, i) => '<div class="pz p' + i + '"><div class="md">' + (p.img && (PIMG[p.img] || /^https?:/.test(p.img)) ? '<img src="' + esc(PIMG[p.img] || p.img) + '" alt="" style="max-width:100%;height:110px;object-fit:contain;border-radius:10px">' : (MEDAL[i] || "🎁")) + '</div><div class="r">' + esc(p.rank) + '</div><div class="t">' + esc(p.text) + "</div></div>").join("") + "</div>" +
       (CFG.prizeNote ? '<div class="pnote">🍖 ' + esc(CFG.prizeNote) + "</div>" : "") + (CFG.special ? '<span class="special">✨ ' + esc(CFG.special) + "</span>" : "");
   }
 
@@ -419,7 +424,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       };
     });
     const pz = CFG.prizes.length ? CFG.prizes : [{ rank: "", text: "" }];
-    $("cfPrz").innerHTML = pz.concat([{ rank: "", text: "" }]).map(p => '<div class="row przRow" style="margin-bottom:6px"><input type="text" class="pR" value="' + esc(p.rank) + '" placeholder="1位" style="width:90px"><input type="text" class="pT" value="' + esc(p.text) + '" placeholder="景品" style="flex:1;min-width:200px"></div>').join("");
+    $("cfPrz").innerHTML = pz.concat([{ rank: "", text: "" }]).map((p, i) => '<div class="row przRow" data-i="' + i + '" style="margin-bottom:6px"><input type="text" class="pR" value="' + esc(p.rank) + '" placeholder="1位" style="width:90px"><input type="text" class="pT" value="' + esc(p.text) + '" placeholder="景品" style="flex:1;min-width:200px"></div>').join("");
     $("cfSave").onclick = async () => {
       const pts = $("cfPts").value.split(/[,、\s]+/).map(Number).filter(n => isFinite(n) && String(n) !== "");
       const next = Object.assign({}, CFG, {
@@ -428,7 +433,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         events: [...document.querySelectorAll("#cfEvs .ebox")].map(b => ({ id: b.dataset.eid, icon: b.querySelector(".eIc").value.trim(), name: b.querySelector(".eNm").value.trim(),
           desc: b.querySelector(".eDs").value.trim(), src: b.querySelector(".eSrc").value, mode: b.querySelector(".eMode").value, unit: b.querySelector(".eUnit").value.trim(),
           linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim(), img: b.dataset.img || "" })),
-        prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim() })).filter(p => p.rank || p.text),
+        prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim(), img: (CFG.prizes[+r.dataset.i] || {}).img || "" })).filter(p => p.rank || p.text),
         opening: Object.assign({}, CFG.opening, { open: $("opOpen").checked })
       });
       try { const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results }); $("cfStat").textContent = "保存しました"; delete $("admin").dataset.filled; render(); }
