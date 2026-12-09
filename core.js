@@ -6390,7 +6390,7 @@
   /* =============================================================
      トライアスロン（triathlon.html）
      lboard_index/tri         … 設定と結果（管理者）
-       { title, sub, regOpen, events: [{ id, name, icon, desc, src（"bingo"＝ナンバービンゴから自動／"stamp"＝スタンプビンゴから自動／"manual"＝手入力）,
+       { title, sub, regOpen, events: [{ id, name, icon, img（アイコンの画像）, desc, src（"bingo"＝ナンバービンゴから自動／"stamp"＝スタンプビンゴから自動／"manual"＝手入力）,
            mode（"rank"＝順位を入れる／"high"＝数が多いほど上／"low"＝少ないほど上）, unit, link, linkLabel }],
          points: [1位の得点, 2位, ...], rest（それより下の順位の得点）,
          prizes: [{ rank, text }], prizeNote, special,
@@ -6449,7 +6449,9 @@
       id: /^[\w-]{1,24}$/.test(e && e.id) ? e.id : "e" + (i + 1),
       name: str(e.name, "種目" + (i + 1), 30), icon: str(e.icon, "🏅", 8), desc: str(e.desc, "", 80),
       src: ["stamp", "bingo"].includes(e.src) ? e.src : "manual", mode: ["rank", "high", "low"].includes(e.mode) ? e.mode : "rank",
-      unit: str(e.unit, "", 10), link: str(e.link, "", 300), linkLabel: str(e.linkLabel, "", 20)
+      unit: str(e.unit, "", 10), link: str(e.link, "", 300), linkLabel: str(e.linkLabel, "", 20),
+      // アイコンの画像（あれば絵文字の代わりに出す）。data:image（管理者が入れた画像を縮めたもの）か URL
+      img: typeof e.img === "string" && e.img.length < 300000 && /^(data:image\/|https?:\/\/|assets\/)/.test(e.img) ? e.img : ""
     }));
     const pts = (Array.isArray(c.points) ? c.points : d.points).map(Number).filter(n => isFinite(n)).slice(0, 50);
     return {

@@ -129,7 +129,7 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
 <div id="msg"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261214"></script>
+<script src="core.js?v=20261215"></script>
 <script>
 (function(){
   "use strict";
@@ -195,7 +195,7 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
       const e = S.e, sec = S.g.secret;
       h = '<div class="g-left"><div class="g-no">GAME ' + String(S.no).padStart(2, "0") + "</div>" +
         (sec ? '<div class="secret">???</div><div class="g-name brush" style="font-size:64px;margin-top:10px">ひみつの競技</div>'
-             : '<div class="g-ic">' + esc(e.icon) + '</div><div class="g-name brush" style="font-size:' + fitFs(e.name, 92, 540) + 'px">' + esc(e.name) + "</div>" +
+             : '<div class="g-ic">' + (e.img ? '<img src="' + esc(e.img) + '" alt="" style="width:210px;height:210px;object-fit:contain">' : esc(e.icon)) + '</div><div class="g-name brush" style="font-size:' + fitFs(e.name, 92, 540) + 'px">' + esc(e.name) + "</div>" +
                (e.desc ? '<div class="g-desc">' + esc(e.desc) + "</div>" : "") + (e.link ? '<div class="g-link">🔗 サイトで遊べる</div>' : "")) + "</div>" +
         '<div class="g-right">' + (S.g.lines.length ? S.g.lines.map((l, i) => '<div class="pt" style="animation-delay:' + (0.15 + i * 0.12) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(l) + "</span></div>").join("")
           : '<div class="pt"><span class="n">!</span><span>くわしくは当日説明します</span></div>') + "</div>";

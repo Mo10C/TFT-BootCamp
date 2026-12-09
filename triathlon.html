@@ -52,6 +52,10 @@ input[type=text],textarea{width:100%}
 .evc{position:relative;border-radius:20px;color:#fff;padding:16px 16px 16px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12);display:flex;flex-direction:column;gap:6px;min-height:170px}
 .evc .no{position:absolute;left:12px;top:12px;width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:900;font-family:"Space Grotesk",sans-serif}
 .evc .ic{font-size:44px;line-height:1;text-align:center;margin-top:4px}
+.evc .ic img{width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 4px 0 rgba(0,0,0,.15))}
+.ei{width:1.35em;height:1.35em;object-fit:contain;vertical-align:-.32em;border-radius:4px}
+.ebox .imgrow{display:flex;align-items:center;gap:6px}
+.ebox .imgrow img{width:40px;height:40px;object-fit:contain;border-radius:8px;background:var(--surface-2,#f3f3f7);flex:none}
 .evc h3{text-align:center;font-family:"Mochiy Pop One",sans-serif;font-size:21px;text-shadow:0 3px 0 rgba(0,0,0,.18)}
 .evc p{text-align:center;font-size:12.5px;font-weight:700;opacity:.95}
 .evc .me{margin-top:auto;background:rgba(255,255,255,.2);border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:900;text-align:center}
@@ -228,7 +232,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261214"></script>
+<script src="core.js?v=20261215"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -249,6 +253,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     ? '<img class="av" src="' + esc(m.avatar) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
     : '<span class="avf" style="background:' + colorOf(m.id) + '">' + esc(String(m.name || "?").slice(0, 1)) + "</span>";
   const MEDAL = ["🥇", "🥈", "🥉"];
+  // 種目のアイコン（画像があれば画像、なければ絵文字）
+  const icH = (e, big) => e.img ? '<img ' + (big ? "" : 'class="ei" ') + 'src="' + esc(e.img) + '" alt="">' : esc(e.icon);
 
   let CFG = null, ENT = {}, SCFG = null, STAMPS = {}, BINGO = null, MEM = {}, SC = { rows: [], byEvent: {} }, evTab = "", inTab = "";
   const person = id => {
@@ -294,8 +300,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     $("evs").innerHTML = CFG.events.map((e, i) => {
       const m = my && my.ev[e.id];
       const me = !ENT[ME] ? "" : m && m.rank ? "<div class=\"me\">あなた：<b>" + m.rank + "</b> 位" + (e.src !== "manual" || e.mode !== "rank" ? "（" + esc(m.label) + "）" : "") + "・<b>" + m.pts + "</b> 点</div>" : '<div class="me">あなた：まだ記録なし</div>';
-      const go = e.link ? '<a class="btn sm go" href="' + esc(e.link) + '">' + esc(e.icon) + " " + esc(e.linkLabel || "ひらく") + " →</a>" : "";
-      return '<div class="evc c' + (i % 6) + '"><span class="no">' + (i + 1) + '</span><div class="ic">' + esc(e.icon) + "</div><h3>" + esc(e.name) + "</h3><p>" + esc(e.desc) + "</p>" + me + go + "</div>";
+      const go = e.link ? '<a class="btn sm go" href="' + esc(e.link) + '">' + icH(e) + " " + esc(e.linkLabel || "ひらく") + " →</a>" : "";
+      return '<div class="evc c' + (i % 6) + '"><span class="no">' + (i + 1) + '</span><div class="ic">' + icH(e, true) + "</div><h3>" + esc(e.name) + "</h3><p>" + esc(e.desc) + "</p>" + me + go + "</div>";
     }).join("");
   }
 
@@ -328,7 +334,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     const rows = SC.rows;
     if (!rows.length) { $("total").innerHTML = '<div class="muted">参加者がいません</div>'; $("ptsNote").textContent = ""; return; }
     $("total").innerHTML = '<table class="tb"><thead><tr><th>順位</th><th style="text-align:left">名前</th>' +
-      CFG.events.map(e => "<th>" + esc(e.icon) + " " + esc(e.name) + "</th>").join("") + "<th>合計</th></tr></thead><tbody>" +
+      CFG.events.map(e => "<th>" + icH(e) + " " + esc(e.name) + "</th>").join("") + "<th>合計</th></tr></thead><tbody>" +
       rows.map(r => { const p = person(r.uid);
         return '<tr class="' + (r.uid === ME ? "me" : "") + '"><td>' + (r.played ? (r.rank <= 3 ? MEDAL[r.rank - 1] : rkb(r.rank)) : "—") + '</td><td class="nm"><div>' + avHtml(p) + esc(p.name) + "</div></td>" +
           CFG.events.map(e => { const x = r.ev[e.id]; return '<td class="ep">' + (x.rank ? "<b>" + x.pts + "</b>点<small>" + x.rank + "位" + (e.src !== "manual" || e.mode !== "rank" ? "・" + esc(x.label) : "") + "</small>" : '<span class="muted">—</span>') + "</td>"; }).join("") +
@@ -337,7 +343,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
   }
 
   function renderEvRank(){
-    $("evTabs").innerHTML = CFG.events.map(e => '<button class="tab' + (e.id === evTab ? " on" : "") + '" data-ev="' + esc(e.id) + '">' + esc(e.icon) + " " + esc(e.name) + "</button>").join("");
+    $("evTabs").innerHTML = CFG.events.map(e => '<button class="tab' + (e.id === evTab ? " on" : "") + '" data-ev="' + esc(e.id) + '">' + icH(e) + " " + esc(e.name) + "</button>").join("");
     document.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { evTab = b.dataset.ev; renderEvRank(); });
     const e = CFG.events.find(x => x.id === evTab); if (!e) { $("evRank").innerHTML = ""; return; }
     const list = SC.byEvent[e.id] || [];
@@ -358,7 +364,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
   function renderAdmin(){
     $("admin").style.display = "";
     // 結果の入力
-    $("inTabs").innerHTML = CFG.events.map(e => '<button class="tab' + (e.id === inTab ? " on" : "") + '" data-in="' + esc(e.id) + '">' + esc(e.icon) + " " + esc(e.name) + "</button>").join("");
+    $("inTabs").innerHTML = CFG.events.map(e => '<button class="tab' + (e.id === inTab ? " on" : "") + '" data-in="' + esc(e.id) + '">' + icH(e) + " " + esc(e.name) + "</button>").join("");
     document.querySelectorAll("[data-in]").forEach(b => b.onclick = () => { inTab = b.dataset.in; renderAdmin(); });
     const e = CFG.events.find(x => x.id === inTab);
     const ids = Object.keys(ENT).sort((a, b) => person(a).name.localeCompare(person(b).name, "ja"));
@@ -393,14 +399,39 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     $("opPractice").value = OP.practice || ""; $("opPracticeNote").value = OP.practiceNote || ""; $("opDate").value = OP.date || ""; $("opDateNote").value = OP.dateNote || "";
     $("opRules").value = (OP.rules || []).join("\n");
     $("opGames").innerHTML = CFG.events.map(e => { const g = (OP.games || {})[e.id] || { secret: false, lines: [] };
-      return '<div class="ebox opG" data-eid="' + esc(e.id) + '"><b>' + esc(e.icon) + " " + esc(e.name) + '</b><label style="color:var(--ink)"><input type="checkbox" class="opSec"' + (g.secret ? " checked" : "") + '> ひみつにする（「???」で出す）</label>' +
+      return '<div class="ebox opG" data-eid="' + esc(e.id) + '"><b>' + icH(e) + " " + esc(e.name) + '</b><label style="color:var(--ink)"><input type="checkbox" class="opSec"' + (g.secret ? " checked" : "") + '> ひみつにする（「???」で出す）</label>' +
         '<textarea class="opLines" rows="4">' + esc(g.lines.join("\n")) + "</textarea></div>"; }).join("");
-    $("cfEvs").innerHTML = CFG.events.map((e, i) => '<div class="ebox" data-eid="' + esc(e.id) + '"><b>種目 ' + (i + 1) + "</b>" +
+    $("cfEvs").innerHTML = CFG.events.map((e, i) => '<div class="ebox" data-eid="' + esc(e.id) + '" data-img="' + esc(e.img || "") + '"><b>種目 ' + (i + 1) + "</b>" +
       '<div class="r2"><input type="text" class="eIc" value="' + esc(e.icon) + '" style="max-width:60px" placeholder="🏅"><input type="text" class="eNm" value="' + esc(e.name) + '" placeholder="種目名"></div>' +
+      '<label>アイコンの画像（入れると絵文字の代わりに出ます）</label><div class="imgrow"><img class="eImgPv" src="' + esc(e.img || "") + '" alt=""' + (e.img ? "" : ' style="visibility:hidden"') + '>' +
+        '<button class="btn ghost sm eImgPick" type="button">画像を選ぶ</button><button class="btn ghost sm eImgClr" type="button"' + (e.img ? "" : ' style="display:none"') + '>外す</button></div>' +
       '<input type="text" class="eDs" value="' + esc(e.desc) + '" placeholder="ひとこと説明">' +
       '<label>記録の元</label><select class="eSrc"><option value="manual"' + (e.src === "manual" ? " selected" : "") + '>手入力（管理者が入れる）</option><option value="bingo"' + (e.src === "bingo" ? " selected" : "") + '>ナンバービンゴから自動</option><option value="stamp"' + (e.src === "stamp" ? " selected" : "") + ">スタンプビンゴから自動</option></select>" +
       '<label>手入力のときの決め方</label><div class="r2"><select class="eMode"><option value="rank"' + (e.mode === "rank" ? " selected" : "") + '>順位を入れる</option><option value="high"' + (e.mode === "high" ? " selected" : "") + '>数が多いほど上</option><option value="low"' + (e.mode === "low" ? " selected" : "") + '>数が少ないほど上</option></select><input type="text" class="eUnit" value="' + esc(e.unit) + '" placeholder="単位（位・点・秒）" style="max-width:110px"></div>' +
       '<label>ボタン（リンク）</label><div class="r2"><input type="text" class="eLabel" value="' + esc(e.linkLabel) + '" placeholder="ボタンの文字" style="max-width:120px"><input type="text" class="eLink" value="' + esc(e.link) + '" placeholder="URL（空ならボタンなし）"></div></div>').join("");
+    // アイコンの画像：選んだ画像を 256px までに縮めて保存（透明はそのまま）
+    document.querySelectorAll("#cfEvs .ebox").forEach(b => {
+      const pv = b.querySelector(".eImgPv"), clr = b.querySelector(".eImgClr");
+      const set = d => { b.dataset.img = d; pv.src = d; pv.style.visibility = d ? "" : "hidden"; clr.style.display = d ? "" : "none"; $("cfStat").textContent = "「設定を保存」で反映されます"; };
+      clr.onclick = () => set("");
+      b.querySelector(".eImgPick").onclick = () => {
+        const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+        inp.onchange = () => {
+          const f = inp.files[0]; if (!f) return;
+          const url = URL.createObjectURL(f), im = new Image();
+          im.onload = () => {
+            const k = Math.min(1, 256 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+            cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+            cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+            let d = cv.toDataURL("image/webp", .9); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/png");
+            set(d);
+          };
+          im.onerror = () => toast("画像を読めませんでした");
+          im.src = url;
+        };
+        inp.click();
+      };
+    });
     const pz = CFG.prizes.length ? CFG.prizes : [{ rank: "", text: "" }];
     $("cfPrz").innerHTML = pz.concat([{ rank: "", text: "" }]).map(p => '<div class="row przRow" style="margin-bottom:6px"><input type="text" class="pR" value="' + esc(p.rank) + '" placeholder="1位" style="width:90px"><input type="text" class="pT" value="' + esc(p.text) + '" placeholder="景品" style="flex:1;min-width:200px"></div>').join("");
     $("cfSave").onclick = async () => {
@@ -410,7 +441,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         points: pts, rest: +$("cfRest").value || 0, prizeNote: $("cfNote").value.trim(), special: $("cfSpecial").value.trim(),
         events: [...document.querySelectorAll("#cfEvs .ebox")].map(b => ({ id: b.dataset.eid, icon: b.querySelector(".eIc").value.trim(), name: b.querySelector(".eNm").value.trim(),
           desc: b.querySelector(".eDs").value.trim(), src: b.querySelector(".eSrc").value, mode: b.querySelector(".eMode").value, unit: b.querySelector(".eUnit").value.trim(),
-          linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim() })),
+          linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim(), img: b.dataset.img || "" })),
         prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim() })).filter(p => p.rank || p.text),
         opening: { open: $("opOpen").checked, sub: $("opSub").value.trim(), closing: $("opClosing").value.trim(),
           practice: $("opPractice").value.trim(), practiceNote: $("opPracticeNote").value.trim(), date: $("opDate").value.trim(), dateNote: $("opDateNote").value.trim(),
