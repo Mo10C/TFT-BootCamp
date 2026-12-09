@@ -6451,10 +6451,40 @@
     const out = {};
     Object.entries(f && typeof f === "object" ? f : {}).slice(0, 30).forEach(([k, v]) => {
       if (!/^\w{1,20}$/.test(k)) return;
+      const okImg = v => typeof v === "string" && (/^img:[\w-]{1,40}$/.test(v) || (v.length < 300000 && /^(data:image\/|https?:\/\/|assets\/)/.test(v)));
       if (typeof v === "boolean") out[k] = v;
-      else if (typeof v === "string") out[k] = k === "img" ? (v.length < 300000 && /^(data:image\/|https?:\/\/|assets\/)/.test(v) ? v : "") : v.slice(0, 300);
+      else if (typeof v === "number") out[k] = isFinite(v) ? Math.round(v * 1000) / 1000 : 0;
+      else if (typeof v === "string") out[k] = ["img", "bg", "mas"].includes(k) ? (okImg(v) ? v : "") : v.slice(0, 300);
+      // 置いた画像 [{ src, x, y（舞台の中の位置・%）, w（幅・%）, r（回転・度） }]
+      else if (k === "imgs" && Array.isArray(v)) out[k] = v.filter(x => x && okImg(x.src)).slice(0, 12).map(x => ({ src: x.src,
+        x: Math.max(-20, Math.min(120, +x.x || 50)), y: Math.max(-20, Math.min(120, +x.y || 50)), w: Math.max(2, Math.min(150, +x.w || 20)), r: Math.max(-180, Math.min(180, +x.r || 0)) }));
       else if (Array.isArray(v)) out[k] = v.slice(0, 12).map(x => x && typeof x === "object" ? { ic: String(x.ic || "").slice(0, 8), t: String(x.t || "").slice(0, 40), d: String(x.d || "").slice(0, 120) } : String(x == null ? "" : x).slice(0, 160));
     });
+    return out;
+  }
+  /* スライドの画像は1枚ずつ別のドキュメント（lboard_index/triimg_<ID>）に置く（設定のドキュメントが1MBをこえないように）
+     スライドの中では "img:<ID>" で指す */
+  async function saveTriImg(dataUrl) {
+    if (!isAdmin()) throw new Error("画像は管理者のみ入れられます");
+    const v = /^data:image\/(png|jpeg|webp|gif);base64,/.test(String(dataUrl || "")) ? String(dataUrl) : "";
+    if (!v) throw new Error("画像を読めませんでした");
+    if (v.length > 900000) throw new Error("画像が大きすぎます（もう少し小さい画像にしてください）");
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const db = openDb();
+    if (db) await db.collection("lboard_index").doc("triimg_" + id).set({ img: v, at: Date.now() });
+    else localStorage.setItem("mcc-lb2-triimg_" + id, v);
+    return "img:" + id;
+  }
+  // "img:<ID>" の画像をまとめて読む { "img:<ID>": dataURL }
+  async function loadTriImgs(refs) {
+    const out = {}, db = openDb();
+    await Promise.all([...new Set((refs || []).filter(r => /^img:[\w-]+$/.test(r)))].map(async r => {
+      const id = r.slice(4);
+      try {
+        if (db) { const s = await db.collection("lboard_index").doc("triimg_" + id).get(); if (s.exists && s.data().img) out[r] = s.data().img; }
+        else { const v = localStorage.getItem("mcc-lb2-triimg_" + id); if (v) out[r] = v; }
+      } catch (e) { console.warn("スライドの画像を読めませんでした", r, e); }
+    }));
     return out;
   }
   function normTriSlides(list, events) {
@@ -6651,7 +6681,7 @@
     loadVcMeta, loadVcRange, vcMonthsBetween, vcHm, vcColor, vcIcon, vcAvatars, loadVcCompanions, loadExamScores, rankOfAbs,
     defaultStampCfg, normStampCfg, STAMP_IDEAS, loadStampCfg, saveStampCfg, requestStampTestPost, loadStamps, pressStamp, removeStamp, stampNeed, stampGrid, stampLines, stampStatus, STAMP_FREE,
     normBingo, BINGO_LINES, bingoCheckNums, bingoState, bingoRanking, loadBingo, watchBingo, saveBingoCard, removeBingoCard, bingoDraw, bingoUndo, bingoPick, bingoSetStatus, bingoReset,
-    defaultTriCfg, normTriCfg, loadTri, saveTriCfg, saveTriResult, triRegister, triScore,
+    saveTriImg, loadTriImgs, defaultTriCfg, normTriCfg, loadTri, saveTriCfg, saveTriResult, triRegister, triScore,
     defaultAlbum, normAlbum, loadAlbum, saveAlbum, albumEntry, saveGradImage, requestGradPost, loadGradPost, cancelGradPost,
     YOSE_MAX, YOSE_COLORS, loadYosegaki, saveYosegaki, removeYosegaki,
     defaultAdmission, normAdmission, loadAdmission, saveAdmission, studentNumbers, admissionRank, isTeacherOf, loadTeacherRoleIds,

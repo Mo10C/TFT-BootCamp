@@ -125,6 +125,15 @@ body{font-family:"Zen Kaku Gothic New",sans-serif;color:#23384D;-webkit-user-sel
 .cu-body .ls{flex:1;display:flex;flex-direction:column;gap:18px}
 .cu-img{flex:none;max-width:46%;max-height:100%;display:flex;align-items:center;justify-content:center;animation:pop .7s cubic-bezier(.2,1.5,.4,1) both}
 .cu-img img{max-width:100%;max-height:560px;border-radius:22px;background:#fff;padding:12px;box-shadow:0 0 0 6px #E8CD82,0 24px 50px -10px rgba(40,60,20,.35);object-fit:contain}
+.pbg{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;pointer-events:none}
+.pimg{position:absolute;z-index:4;transform-origin:center center;-webkit-user-drag:none;user-select:none;pointer-events:none;filter:drop-shadow(0 10px 14px rgba(40,60,20,.25))}
+body.editing .pimg{pointer-events:auto;cursor:move}
+body.editing .pimg.sel{outline:4px dashed #E2477E;outline-offset:6px}
+#ed .imr{display:flex;align-items:center;gap:6px;border:1.5px solid #e6e2cf;border-radius:12px;padding:6px;margin-bottom:6px}
+#ed .imr.sel{border-color:#E2477E;background:#FFF2F7}
+#ed .imr img{width:46px;height:46px;object-fit:contain;border-radius:8px;background:#f3f3ea;flex:none;cursor:pointer}
+#ed .imr .sl2{flex:1;min-width:0;font-size:11px;font-weight:900;color:#6D8699}
+#ed .imr input[type=range]{width:100%;margin:0}
 .hidden-badge{position:absolute;left:50%;top:44px;transform:translateX(-50%);z-index:9;background:#C8372D;color:#fff;font-weight:900;font-size:22px;padding:6px 18px;border-radius:999px}
 
 /* ---- スライドの編集（管理者） ---- */
@@ -188,7 +197,7 @@ body.editing #ed{display:flex}
 </div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261216"></script>
+<script src="core.js?v=20261217"></script>
 <script>
 (function(){
   "use strict";
@@ -205,7 +214,9 @@ body.editing #ed{display:flex}
   function fit(){ const r = $("wrap").getBoundingClientRect(); const s = Math.min(r.width / 1600, r.height / 900); $("stage").style.transform = "scale(" + s + ")"; }
   addEventListener("resize", fit);
 
-  let CFG = null, OP = null, SLIDES = [], cur = 0, step = 0, editing = false, dirty = false;
+  let CFG = null, OP = null, SLIDES = [], cur = 0, step = 0, editing = false, dirty = false, selImg = -1;
+  const IMG = {};   // "img:<ID>" → 画像（読みこみずみ）
+  const srcOf = r => !r ? "" : /^img:/.test(r) ? (IMG[r] || "") : r;
   const MEDAL = ["🥇", "🥈", "🥉"];
   const PL = n => n + "<small>" + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th") + "</small>";
   const PLC = n => n === 1 ? "g" : n === 2 ? "s" : n === 3 ? "b" : "o";
@@ -217,6 +228,10 @@ body.editing #ed{display:flex}
     say("読み込み中…");
     const t = await C.loadTri();
     CFG = t.cfg; OP = CFG.opening;
+    // スライドの画像（別のドキュメント）をまとめて読む
+    const refs = [];
+    OP.slides.forEach(x => { ["img", "bg", "mas"].forEach(k => x.f[k] && refs.push(x.f[k])); (x.f.imgs || []).forEach(m => refs.push(m.src)); });
+    Object.assign(IMG, await C.loadTriImgs(refs.filter(r => !IMG[r])).catch(() => ({})));
     if (!IS_ADMIN && !OP.open){ say("🎤 開会式はまだ準備中です。<br>はじまるまでお待ちください。"); return false; }
     build();
     say("");
@@ -229,7 +244,9 @@ body.editing #ed{display:flex}
     if (cur >= SLIDES.length) cur = Math.max(0, SLIDES.length - 1);
   }
   function titleParts(){ const tt = CFG.title, k = tt.lastIndexOf(" "); return k > 0 ? [tt.slice(0, k), tt.slice(k + 1)] : ["", tt]; }
-  const mascot = (l) => '<img class="mas' + (l ? " l" : "") + '" src="assets/mascot.png" alt="" onerror="this.remove()">';
+  // マスコット（スライドごとに、出さない・別の画像にする ができる）
+  const mascot = (S, l) => S.s.f.noMas ? "" : '<img class="mas' + (l ? " l" : "") + '" src="' + esc(srcOf(S.s.f.mas) || "assets/mascot.png") + '" alt="" onerror="this.remove()">';
+  const MAS_TYPES = ["title", "schedule", "closing", "custom"];
   const spLines = t => { t = String(t); if (/[／\n]/.test(t)) return t.split(/[／\n]/).map(esc).join("<br>");
     const m = t.slice(2, t.length - 2).search(/[もはが]/); return m >= 0 ? esc(t.slice(0, m + 3)) + "<br>" + esc(t.slice(m + 3)) : esc(t); };
   const fitFs = (t, base, maxW) => { const n = Array.from(String(t)).reduce((a, c) => a + (/[ -~]/.test(c) ? 0.58 : 1), 0) || 1; return Math.max(20, Math.min(base, Math.floor(maxW / n))); };
@@ -244,6 +261,7 @@ body.editing #ed{display:flex}
 
   function render(){
     const S = SLIDES[cur]; if (!S) { $("slide").innerHTML = ""; return; }
+    if (render.last !== S.s) { selImg = -1; render.last = S.s; }
     const t = S.s.type;
     let h = "";
     const [pre, main] = titleParts();
@@ -253,7 +271,7 @@ body.editing #ed{display:flex}
         (F(S, "pre", pre) ? '<div class="t-pre">' + esc(F(S, "pre", pre)) + "</div>" : "") +
         '<div class="t-title brush" style="font-size:' + fitFs(mn, 170, 1250) + 'px">' + esc(mn) + "</div>" +
         '<div class="line"><i></i><b></b><i></i></div>' +
-        '<div class="t-sub">' + esc(OP.sub) + "</div>" + (F(S, "per", OP.date) ? '<div class="t-per">' + esc(F(S, "per", OP.date)) + "</div>" : "") + "</div>" + mascot() + mascot(true);
+        '<div class="t-sub">' + esc(OP.sub) + "</div>" + (F(S, "per", OP.date) ? '<div class="t-per">' + esc(F(S, "per", OP.date)) + "</div>" : "") + "</div>" + mascot(S) + mascot(S, true);
     } else if (t === "about"){
       const st = (S.s.f.steps && S.s.f.steps.length ? S.s.f.steps : DEF_STEPS());
       h = '<div class="head"><div class="k">' + esc(F(S, "kick", "ABOUT")) + '</div><div class="nm">' + esc(F(S, "head", CFG.title + " って？")) + "</div></div>" +
@@ -283,7 +301,7 @@ body.editing #ed{display:flex}
     } else if (t === "schedule"){
       h = '<div class="head"><div class="k">SCHEDULE</div><div class="nm">' + esc(F(S, "head", "⏰ スケジュール")) + "</div></div>" +
         '<div class="sch"><div class="sc"><span class="lb">' + esc(F(S, "l1", "🏃 練習期間")) + '</span><div class="v">' + esc(OP.practice) + '</div><div class="s">' + esc(OP.practiceNote) + "</div></div>" +
-        '<div class="sc main"><span class="lb">' + esc(F(S, "l2", "🏆 大会本番")) + '</span><div class="v">' + esc(OP.date) + '</div><div class="s">' + esc(OP.dateNote) + "</div></div></div>" + mascot();
+        '<div class="sc main"><span class="lb">' + esc(F(S, "l2", "🏆 大会本番")) + '</span><div class="v">' + esc(OP.date) + '</div><div class="s">' + esc(OP.dateNote) + "</div></div></div>" + mascot(S);
     } else if (t === "rules"){
       const showPts = S.s.f.noPoints !== true, PT = "ゲームごとの順位で得点がもらえる";
       const rows = showPts ? [OP.rules[0] || "", PT].concat(OP.rules.slice(1)).filter(Boolean) : OP.rules.slice();
@@ -293,18 +311,22 @@ body.editing #ed{display:flex}
     } else if (t === "closing"){
       h = '<div class="sl"><div class="kick">' + esc(F(S, "kick", "LET'S GO")) + '</div><div class="t-title brush" style="font-size:' + fitFs(F(S, "big", "さあ、はじめよう"), 130, 1300) + 'px">' + esc(F(S, "big", "さあ、はじめよう")) + "</div>" +
         '<div class="line"><i></i><b></b><i></i></div>' + (OP.closing ? '<div class="c-msg">' + esc(OP.closing) + "</div>" : "") +
-        (F(S, "reg", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン") ? '<div class="c-reg">' + esc(F(S, "reg", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン")) + "</div>" : "") + "</div>" + mascot() + mascot(true);
+        (F(S, "reg", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン") ? '<div class="c-reg">' + esc(F(S, "reg", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン")) + "</div>" : "") + "</div>" + mascot(S) + mascot(S, true);
     } else if (t === "custom"){
       const f = S.s.f, ls = (f.lines || []).filter(Boolean);
       if (!ls.length && !f.img) {
         h = '<div class="sl"><div class="kick">' + esc(f.kick || "") + '</div><div class="cu-big brush" style="font-size:' + fitFs(f.head || "見出し", 130, 1300) + 'px">' + esc(f.head || "見出し") + "</div>" +
-          '<div class="line"><i></i><b></b><i></i></div>' + (f.sub ? '<div class="c-msg">' + esc(f.sub) + "</div>" : "") + "</div>" + (f.mascot === false ? "" : mascot());
+          '<div class="line"><i></i><b></b><i></i></div>' + (f.sub ? '<div class="c-msg">' + esc(f.sub) + "</div>" : "") + "</div>" + (f.mascot === false ? "" : mascot(S));
       } else {
         h = '<div class="head"><div class="k">' + esc(f.kick || "") + '</div><div class="nm">' + esc(f.head || "") + "</div></div>" +
           '<div class="cu-body">' + (ls.length ? '<div class="ls">' + ls.map((l, i) => '<div class="pt" style="animation-delay:' + (0.1 + i * 0.1) + 's"><span class="n">' + (i + 1) + "</span><span>" + esc(l) + "</span></div>").join("") + "</div>" : "") +
-          (f.img ? '<div class="cu-img"' + (ls.length ? "" : ' style="max-width:100%"') + '><img src="' + esc(f.img) + '" alt=""></div>' : "") + "</div>";
+          (f.img ? '<div class="cu-img"' + (ls.length ? "" : ' style="max-width:100%"') + '><img src="' + esc(srcOf(f.img)) + '" alt=""></div>' : "") + "</div>";
       }
     }
+    // 背景の画像と、置いた画像
+    const sf = S.s.f;
+    if (sf.bg && srcOf(sf.bg)) h = '<div class="pbg" style="background-image:url(' + esc(srcOf(sf.bg)) + ");opacity:" + (sf.bgOp == null ? 1 : sf.bgOp) + '"></div>' + h;
+    (sf.imgs || []).forEach((m, i) => { const u = srcOf(m.src); if (u) h += '<img class="pimg' + (editing && i === selImg ? " sel" : "") + '" data-pi="' + i + '" src="' + esc(u) + '" alt="" draggable="false" style="left:' + m.x + "%;top:" + m.y + "%;width:" + m.w + "%;transform:translate(-50%,-50%) rotate(" + m.r + 'deg)">'; });
     if (editing && !S.s.on) h += '<div class="hidden-badge">非表示のスライド（本番では出ません）</div>';
     $("slide").innerHTML = h;
     const total = SLIDES.length;
@@ -335,7 +357,21 @@ body.editing #ed{display:flex}
     else if (e.key === "Home"){ cur = 0; step = 0; render(); }
     wake();
   });
-  $("wrap").addEventListener("click", e => { const r = $("wrap").getBoundingClientRect(); if (e.clientX - r.left < r.width * 0.22) prev(); else next(); });
+  $("wrap").addEventListener("click", e => { if (editing) return; const r = $("wrap").getBoundingClientRect(); if (e.clientX - r.left < r.width * 0.22) prev(); else next(); });
+  /* 置いた画像をドラッグで動かす（編集中） */
+  $("wrap").addEventListener("pointerdown", e => {
+    if (!editing) return;
+    const el = e.target.closest(".pimg"), S = SLIDES[cur] && SLIDES[cur].s;
+    if (!el || !S) { if (selImg >= 0) { selImg = -1; render(); } return; }
+    e.preventDefault();
+    const i = +el.dataset.pi, m = S.f.imgs[i], R = $("stage").getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, mx = m.x, my = m.y;
+    if (selImg !== i) { selImg = i; formFor = null; render(); }
+    const pe = $("slide").querySelector('.pimg[data-pi="' + i + '"]');
+    const mv = ev => { m.x = Math.round((mx + (ev.clientX - x0) / R.width * 100) * 10) / 10; m.y = Math.round((my + (ev.clientY - y0) / R.height * 100) * 10) / 10;
+      if (pe) { pe.style.left = m.x + "%"; pe.style.top = m.y + "%"; } };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (m.x !== mx || m.y !== my) touch(); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up);
+  });
   $("bNext").onclick = e => { e.stopPropagation(); next(); };
   $("bPrev").onclick = e => { e.stopPropagation(); prev(); };
   $("bFull").onclick = e => { e.stopPropagation(); full(); };
@@ -445,8 +481,10 @@ body.editing #ed{display:flex}
     else if (t === "closing") h = inp("kick", "上の小さい英字", "LET'S GO") + inp("big", "大きい文字", "さあ、はじめよう") + inp("", "ひとこと", "", "OP.closing") + inp("reg", "下の札（空にすると出ません）", "📝 参加登録は HOME → 遊び場 → 🏅 トライアスロン");
     else if (t === "custom") h = inp("kick", "上の小さい英字", "例 INFO") + inp("head", "見出し") + area("lines", "項目（1行＝1項目。空で、見出しだけの大きいスライドになります）") +
       inp("sub", "見出しだけのときのひとこと") +
-      '<label>画像</label><div class="row"><img class="imgpv" id="cuPv" src="' + esc(f.img || "") + '"' + (f.img ? "" : ' style="visibility:hidden"') + '><button id="cuImg">画像を選ぶ</button>' + (f.img ? '<button id="cuImgRm">外す</button>' : "") + "</div>";
+      '<label>画像</label><div class="row"><img class="imgpv" id="cuPv" src="' + esc(srcOf(f.img)) + '"' + (f.img ? "" : ' style="visibility:hidden"') + '><button id="cuImg">画像を選ぶ</button>' + (f.img ? '<button id="cuImgRm">外す</button>' : "") + "</div>";
+    h += imgFormHtml(S);
     $("edForm").innerHTML = h;
+    bindImgForm(S);
     // 入力 → すぐ反映
     $("edForm").querySelectorAll("[data-k]").forEach(el => el.oninput = () => {
       const v = el.tagName === "TEXTAREA" ? el.value.split("\n").map(x => x.trim()).filter(Boolean) : el.value;
@@ -464,7 +502,7 @@ body.editing #ed{display:flex}
     if ($("pzAdd")) $("pzAdd").onclick = () => { CFG.prizes.push({ rank: (CFG.prizes.length + 1) + "位", text: "" }); formFor = null; touch(); build(); render(); };
     if ($("gSec")) $("gSec").onchange = () => { OP.games[S.ev].secret = $("gSec").checked; formFor = null; touch(); render(); };
     if ($("rPts")) $("rPts").onchange = () => { S.f.noPoints = !$("rPts").checked; touch(); render(); };
-    if ($("cuImg")) $("cuImg").onclick = () => pickImg(d => { S.f.img = d; formFor = null; touch(); render(); });
+    if ($("cuImg")) $("cuImg").onclick = () => pickImg(900, r => { S.f.img = r; formFor = null; touch(); render(); });
     if ($("cuImgRm")) $("cuImgRm").onclick = () => { S.f.img = ""; formFor = null; touch(); render(); };
   }
   function updateListName(S){ const i = OP.slides.indexOf(S), el = $("edList").querySelector('[data-i="' + i + '"] .nm'); if (el) el.textContent = slideName(S); }
@@ -477,23 +515,57 @@ body.editing #ed{display:flex}
     if (src.startsWith("game:")) { const id = src.slice(5); (OP.games[id] = OP.games[id] || { secret: false, lines: [] }).lines = v; return; }
     const [o, k] = src.split("."); (o === "OP" ? OP : CFG)[k] = v;
   }
-  function pickImg(cb){
+  /* 画像を選ぶ → 縮めて保存（別のドキュメント）→ cb("img:<ID>")。max … 長い辺の大きさ */
+  function pickImg(max, cb){
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
     inp.onchange = () => {
       const f = inp.files[0]; if (!f) return;
       const url = URL.createObjectURL(f), im = new Image();
-      im.onload = () => {
-        const k = Math.min(1, 900 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+      im.onload = async () => {
+        const k = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement("canvas");
         cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
         cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-        let d = cv.toDataURL("image/webp", .82); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/jpeg", .85);
-        if (d.length > 290000) d = cv.toDataURL("image/jpeg", .6);
-        if (d.length > 290000) { alert("画像が大きすぎます。もう少し小さい画像にしてください"); return; }
-        cb(d);
+        let d = cv.toDataURL("image/webp", .85); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/png");
+        if (d.length > 880000) d = cv.toDataURL("image/jpeg", .7);
+        if (d.length > 880000) { alert("画像が大きすぎます。もう少し小さい画像にしてください"); return; }
+        $("edStat").textContent = "画像を保存中…";
+        try { const r = await C.saveTriImg(d); IMG[r] = d; cb(r); }
+        catch (e) { alert(e.message); $("edStat").textContent = "画像を保存できませんでした"; }
       };
+      im.onerror = () => alert("画像を読めませんでした");
       im.src = url;
     };
     inp.click();
+  }
+  /* ---- 画像の編集（どのスライドでも）：背景・置いた画像・マスコット ---- */
+  function imgFormHtml(S){
+    const f = S.f, ims = f.imgs || [];
+    let h = '<h5 style="margin-top:20px">🖼 画像</h5>';
+    h += '<label>背景の画像</label><div class="row">' + (f.bg ? '<img class="imgpv" src="' + esc(srcOf(f.bg)) + '">' : "") + '<button id="bgPick">' + (f.bg ? "変える" : "背景を選ぶ") + "</button>" + (f.bg ? '<button id="bgRm">外す</button>' : "") + "</div>" +
+      (f.bg ? '<div class="hint">濃さ</div><input type="range" id="bgOp" min="0.1" max="1" step="0.05" value="' + (f.bgOp == null ? 1 : f.bgOp) + '" style="width:100%">' : "");
+    h += '<label>置いた画像（スライドの上でドラッグして動かせます）</label>' + ims.map((m, i) => '<div class="imr' + (i === selImg ? " sel" : "") + '" data-imr="' + i + '"><img src="' + esc(srcOf(m.src)) + '" data-imsel="' + i + '" title="選ぶ">' +
+      '<div class="sl2">大きさ<input type="range" data-imw="' + i + '" min="3" max="100" step="0.5" value="' + m.w + '">回転<input type="range" data-imrr="' + i + '" min="-180" max="180" step="1" value="' + m.r + '"></div>' +
+      '<div style="display:flex;flex-direction:column;gap:3px"><button data-imup="' + i + '" title="手前へ">⤒</button><button data-imrm="' + i + '" title="消す">🗑</button></div></div>').join("") +
+      '<button id="imAdd">＋ 画像を置く</button>';
+    if (MAS_TYPES.includes(S.type)) h += '<label>マスコット</label><div class="row"><label style="margin:0;color:#23384D;font-size:13px"><input type="checkbox" id="masOn"' + (f.noMas ? "" : " checked") + '> 出す</label>' +
+      (f.noMas ? "" : '<img class="imgpv" src="' + esc(srcOf(f.mas) || "assets/mascot.png") + '"><button id="masPick">画像を変える</button>' + (f.mas ? '<button id="masRm">元に戻す</button>' : "")) + "</div>";
+    return h;
+  }
+  function bindImgForm(S){
+    const f = S.f, re = () => { formFor = null; touch(); render(); };
+    const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+    on("bgPick", () => pickImg(1600, r => { f.bg = r; if (f.bgOp == null) f.bgOp = 1; re(); }));
+    on("bgRm", () => { f.bg = ""; re(); });
+    if ($("bgOp")) $("bgOp").oninput = () => { f.bgOp = +$("bgOp").value; touch(); render(); };
+    on("imAdd", () => pickImg(1000, r => { f.imgs = (f.imgs || []).concat([{ src: r, x: 50, y: 50, w: 25, r: 0 }]); selImg = f.imgs.length - 1; re(); }));
+    $("edForm").querySelectorAll("[data-imw]").forEach(el => el.oninput = () => { f.imgs[+el.dataset.imw].w = +el.value; selImg = +el.dataset.imw; touch(); render(); });
+    $("edForm").querySelectorAll("[data-imrr]").forEach(el => el.oninput = () => { f.imgs[+el.dataset.imrr].r = +el.value; selImg = +el.dataset.imrr; touch(); render(); });
+    $("edForm").querySelectorAll("[data-imsel]").forEach(el => el.onclick = () => { selImg = +el.dataset.imsel; re(); });
+    $("edForm").querySelectorAll("[data-imrm]").forEach(el => el.onclick = () => { if (!confirm("この画像を消しますか？")) return; f.imgs.splice(+el.dataset.imrm, 1); selImg = -1; re(); });
+    $("edForm").querySelectorAll("[data-imup]").forEach(el => el.onclick = () => { const i = +el.dataset.imup, m = f.imgs.splice(i, 1)[0]; f.imgs.push(m); selImg = f.imgs.length - 1; re(); });
+    if ($("masOn")) $("masOn").onchange = () => { f.noMas = !$("masOn").checked; re(); };
+    on("masPick", () => pickImg(700, r => { f.mas = r; re(); }));
+    on("masRm", () => { f.mas = ""; re(); });
   }
 
   /* ---- 紙ふぶき ---- */
