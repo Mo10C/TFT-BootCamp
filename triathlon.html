@@ -224,7 +224,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261220"></script>
+<script src="core.js?v=20261221"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -347,11 +347,11 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     const e = CFG.events.find(x => x.id === evTab); if (!e) { $("evRank").innerHTML = ""; return; }
     const list = SC.byEvent[e.id] || [];
     const how = e.src === "bingo" ? "ナンバービンゴで自動：早くビンゴした人が上（同じ回なら、ライン数 → 開いたマスが多い人が上。ビンゴしていない人はその下）" : e.src === "stamp" ? "スタンプビンゴのライン数で自動（同じなら、押したマスが多い人 → 先に達成した人が上）" :
-      e.mode === "rank" ? "その種目の順位" : e.mode === "points" ? "運営が入れた得点（そのまま合計に入る）" : e.mode === "high" ? "数が多いほど上" : "数が少ないほど上";
+      e.fmt === "tables" ? "卓に分けて" + e.games + "試合した合計点（" + (e.mode === "points" ? "合計点がそのまま得点" : "合計点の順位で得点表の点") + "）" : e.mode === "rank" ? "その種目の順位" : e.mode === "points" ? "運営が入れた得点（そのまま合計に入る）" : e.mode === "high" ? "数が多いほど上" : "数が少ないほど上";
     $("evRank").innerHTML = (list.length ? '<table class="tb"><thead><tr><th>順位</th><th style="text-align:left">名前</th><th>記録</th><th>得点</th></tr></thead><tbody>' +
       list.map(r => { const p = person(r.uid), x = r.ev[e.id];
         return '<tr class="' + (r.uid === ME ? "me" : "") + '"><td>' + (x.rank <= 3 ? MEDAL[x.rank - 1] : rkb(x.rank)) + '</td><td class="nm"><div>' + avHtml(p) + esc(p.name) + "</div></td><td>" + esc(x.label) + '</td><td><span class="tot" style="font-size:15px">' + x.pts + "</span> 点</td></tr>"; }).join("") +
-      "</tbody></table>" : '<div class="muted">まだ記録がありません</div>') + '<div class="pts">決め方：' + esc(how) + "</div>";
+      "</tbody></table>" : '<div class="muted">まだ記録がありません</div>') + '<div class="pts">決め方：' + esc(how) + "</div>" + (e.fmt === "tables" ? tablesView(e) : "");
   }
 
   function renderPrize(){
@@ -360,6 +360,99 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
   }
 
   /* ---------------- 管理者 ---------------- */
+  // 種目の設定を1つだけ変えて保存（入力の形・入れるもの など）
+  async function setEv(e, patch, msg){
+    const next = Object.assign({}, CFG, { events: CFG.events.map(x => x.id === e.id ? Object.assign({}, x, patch) : x) });
+    const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results, matches: CFG.matches });
+    delete $("admin").dataset.filled; if (msg) toast(msg); render();
+  }
+  // 入力の形：1回の結果 ／ 卓に分けて何試合か
+  function fmtSw(e){
+    return '<div class="row" style="margin-bottom:8px;gap:6px"><span class="hint" style="margin:0">入力の形：</span>' +
+      [["", "📝 1回の結果を入れる"], ["tables", "🎲 卓に分けて" + e.games + "試合（合計点）"]].map(([f, t]) =>
+        '<button type="button" class="tab' + ((e.fmt || "") === f ? " on" : "") + '" data-ifmt="' + f + '">' + t + "</button>").join("") + "</div>";
+  }
+  function bindFmtSw(e){
+    document.querySelectorAll("[data-ifmt]").forEach(b => b.onclick = async () => {
+      const f = b.dataset.ifmt; if (f === (e.fmt || "")) return;
+      try { await setEv(e, f === "tables" ? { fmt: "tables", mode: e.mode === "rank" || e.mode === "low" ? "points" : e.mode } : { fmt: "" },
+        f === "tables" ? "「" + e.name + "」を卓に分けて試合する形にしました" : "「" + e.name + "」を1回の結果を入れる形にしました"); }
+      catch (err) { toast(err.message); }
+    });
+  }
+  /* ---- 卓に分けて何試合か（例 Roblox：4人卓 × 3試合）。点数は試合ごとに自由に入れる → 合計がその種目の記録 ---- */
+  const TD = {};   // 編集中の卓と点数（保存するまで）
+  function renderTablesIn(e, ids){
+    const G = e.games, N = e.tsize;
+    if (!TD[e.id]) { const m = (CFG.matches || {})[e.id] || { tables: [], scores: {} }; TD[e.id] = JSON.parse(JSON.stringify(m)); }
+    const D = TD[e.id];
+    // 参加をやめた人は卓から外す
+    D.tables = D.tables.map(t => t.filter(u => ENT[u]));
+    const inTable = new Set([].concat(...D.tables));
+    const rest = ids.filter(u => !inTable.has(u));
+    const sumOf = u => { const a = (D.scores[u] || []).slice(0, G).filter(x => x != null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) * 1000) / 1000 : null; };
+    const tOpts = (u, ti) => '<select data-tmove="' + esc(u) + '" style="padding:4px 6px;font-size:12px"><option value="-1">卓なし</option>' +
+      D.tables.map((_, k) => '<option value="' + k + '"' + (k === ti ? " selected" : "") + ">卓" + (k + 1) + "</option>").join("") + '<option value="new">＋ 新しい卓</option></select>';
+    const row = (u, ti) => { const p = person(u), sc = D.scores[u] || [];
+      return '<div class="rrow"><div class="nm">' + avHtml(p) + esc(p.name) + "</div>" + tOpts(u, ti) +
+        Array.from({ length: G }, (_, g) => '<input type="number" step="any" data-sc="' + esc(u) + '" data-g="' + g + '" value="' + (sc[g] != null ? esc(sc[g]) : "") + '" placeholder="' + (g + 1) + '試合目" style="width:84px">').join("") +
+        '<span class="cur" data-sum="' + esc(u) + '" style="min-width:70px">' + (sumOf(u) != null ? "合計 <b>" + sumOf(u) + "</b>" : "") + "</span></div>"; };
+    const modeSw = '<div class="row" style="margin-bottom:8px;gap:6px"><span class="hint" style="margin:0">トライアスロンの得点：</span>' +
+      [["points", "💯 合計点をそのまま得点に"], ["high", "🏅 合計点の順位で得点表の点"]].map(([m, t]) => '<button type="button" class="tab' + (e.mode === m ? " on" : "") + '" data-tmode="' + m + '">' + t + "</button>").join("") + "</div>";
+    $("inBody").innerHTML = fmtSw(e) + modeSw +
+      '<div class="row" style="gap:6px;margin-bottom:8px"><span class="hint" style="margin:0">試合数</span><input type="number" id="tG" min="1" max="10" value="' + G + '" style="width:64px">' +
+      '<span class="hint" style="margin:0">1卓の人数</span><input type="number" id="tN" min="2" max="12" value="' + N + '" style="width:64px"><button class="btn ghost sm" id="tGN" type="button">変える</button>' +
+      '<span class="spacer"></span><button class="btn ghost sm" id="tShuffle" type="button">🎲 ランダムに卓分け（' + N + '人ずつ）</button></div>' +
+      '<div class="hint" style="margin-bottom:8px">卓を分けて、試合ごとの点数を自由に入れてください（小数・マイナスもOK・空欄は未入力）。' + G + "試合の合計がこの種目の記録になります。入れたら「保存」。</div>" +
+      (ids.length ? "" : '<div class="muted">まだ参加者がいません。</div>') +
+      D.tables.map((t, k) => t.length ? '<div style="border:1.5px solid var(--border);border-radius:14px;padding:8px 12px;margin-bottom:10px"><b style="font-size:14px">🎲 卓' + (k + 1) + '</b> <span class="hint" style="margin:0">' + t.length + "人</span>" + t.map(u => row(u, k)).join("") + "</div>" : "").join("") +
+      (rest.length ? '<div style="border:1.5px dashed var(--border);border-radius:14px;padding:8px 12px;margin-bottom:10px"><b style="font-size:14px">まだ卓がない人</b> <span class="hint" style="margin:0">' + rest.length + "人（右の欄で卓を選ぶ）</span>" + rest.map(u => row(u, -1)).join("") + "</div>" : "") +
+      '<div class="row" style="margin-top:6px"><button class="btn" id="tSave" type="button">保存</button><button class="btn ghost sm" id="tUndo" type="button">保存していない変更をやめる</button><span class="hint" id="tStat" style="margin:0"></span></div>';
+    bindFmtSw(e);
+    const dirty = () => { $("tStat").textContent = "● 保存していません"; $("tStat").style.color = "#C8372D"; };
+    document.querySelectorAll("[data-tmode]").forEach(b => b.onclick = async () => { if (b.dataset.tmode === e.mode) return; try { await setEv(e, { mode: b.dataset.tmode }, "得点の付け方を変えました"); } catch (err) { toast(err.message); } });
+    $("tGN").onclick = async () => { const g = +$("tG").value || 3, n = +$("tN").value || 4; try { await setEv(e, { games: g, tsize: n }, g + "試合・" + n + "人卓にしました"); } catch (err) { toast(err.message); } };
+    $("tShuffle").onclick = () => {
+      if (D.tables.some(t => t.length) && !confirm("いまの卓分けをやめて、参加者をランダムに" + N + "人ずつの卓に分けます（入れた点数は残ります）。いいですか？")) return;
+      const a = ids.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      // 余りが出ないように、卓の数を先に決めてから順に配る（例 10人・4人卓 → 4・3・3）
+      const k = Math.max(1, Math.ceil(a.length / N)); D.tables = Array.from({ length: k }, () => []);
+      a.forEach((u, i) => D.tables[i % k].push(u));
+      renderTablesIn(e, ids); dirty();
+    };
+    document.querySelectorAll("[data-tmove]").forEach(sel => sel.onchange = () => {
+      const u = sel.dataset.tmove; D.tables = D.tables.map(t => t.filter(x => x !== u));
+      if (sel.value === "new") D.tables.push([u]); else if (+sel.value >= 0) (D.tables[+sel.value] = D.tables[+sel.value] || []).push(u);
+      D.tables = D.tables.filter(t => t.length); renderTablesIn(e, ids); dirty();
+    });
+    document.querySelectorAll("[data-sc]").forEach(inp => inp.oninput = () => {
+      const u = inp.dataset.sc, g = +inp.dataset.g, a = D.scores[u] = (D.scores[u] || []).slice();
+      while (a.length < G) a.push(null);
+      a[g] = inp.value.trim() === "" || !isFinite(+inp.value) ? null : +inp.value;
+      const v = sumOf(u), el = document.querySelector('[data-sum="' + u + '"]'); if (el) el.innerHTML = v != null ? "合計 <b>" + v + "</b>" : "";
+      dirty();
+    });
+    $("tUndo").onclick = () => { delete TD[e.id]; renderTablesIn(e, ids); };
+    $("tSave").onclick = async () => {
+      try {
+        const r = await C.saveTriMatch(e.id, { tables: D.tables.filter(t => t.length), scores: D.scores });
+        CFG.matches = CFG.matches || {}; CFG.matches[e.id] = r.match; CFG.results[e.id] = r.sums; delete TD[e.id];
+        toast("「" + e.name + "」の卓と点数を保存しました"); render();
+      } catch (err) { toast(err.message); }
+    };
+  }
+  // みんなに見せる卓と点数の表
+  function tablesView(e){
+    const m = (CFG.matches || {})[e.id]; if (!m || !m.tables.length) return "";
+    const G = e.games, sc = u => (m.scores[u] || []);
+    const sum = u => { const a = sc(u).slice(0, G).filter(x => x != null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) * 1000) / 1000 : null; };
+    return '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:12px">' + m.tables.map((t, k) =>
+      '<div style="border:1.5px solid var(--border);border-radius:14px;padding:8px 10px"><b>🎲 卓' + (k + 1) + '</b><table class="tb" style="min-width:0;margin-top:4px"><thead><tr><th style="text-align:left">名前</th>' +
+      Array.from({ length: G }, (_, g) => "<th>" + (g + 1) + "試合</th>").join("") + "<th>合計</th></tr></thead><tbody>" +
+      t.slice().sort((a, b) => (sum(b) ?? -1e9) - (sum(a) ?? -1e9)).map(u => { const p = person(u);
+        return '<tr class="' + (u === ME ? "me" : "") + '"><td class="nm"><div>' + avHtml(p) + esc(p.name) + "</div></td>" + Array.from({ length: G }, (_, g) => "<td>" + (sc(u)[g] != null ? sc(u)[g] : '<span class="muted">-</span>') + "</td>").join("") +
+          '<td><b class="tot" style="font-size:15px">' + (sum(u) != null ? sum(u) : "-") + "</b></td></tr>"; }).join("") + "</tbody></table></div>").join("") + "</div>";
+  }
   function renderAdmin(){
     $("admin").style.display = "";
     // 結果の入力
@@ -369,6 +462,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     const ids = Object.keys(ENT).sort((a, b) => person(a).name.localeCompare(person(b).name, "ja"));
     if (!e) $("inBody").innerHTML = "";
     else if (e.src === "stamp" || e.src === "bingo") $("inBody").innerHTML = '<div class="hint">この種目は ' + (e.src === "bingo" ? '<a href="bingo.html">ナンバービンゴ</a>' : '<a href="stamp.html">スタンプビンゴ</a>') + ' のライン数から自動で計算しています（入力はいりません）。手で入れたいときは、下の「設定」でこの種目の「記録の元」を「手入力」にしてください。</div>';
+    else if (e.fmt === "tables") renderTablesIn(e, ids);
     else {
       const cur = (CFG.results || {})[e.id] || {};
       const lab = e.mode === "rank" ? "順位（1, 2, 3…）" : e.mode === "points" ? "得点（入れた点数がそのまま合計に入ります。マイナスや小数もOK）" : "記録（" + (e.mode === "high" ? "多いほど上" : "少ないほど上") + (e.unit ? "・単位 " + e.unit : "") + "）";
@@ -376,7 +470,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       const sw = '<div class="row" style="margin-bottom:8px;gap:6px"><span class="hint" style="margin:0">入れるもの：</span>' +
         [["rank", "🏅 順位"], ["points", "💯 得点（任意の点数）"], ["high", "📈 記録（多いほど上）"], ["low", "📉 記録（少ないほど上）"]].map(([m, t]) =>
           '<button type="button" class="tab' + (e.mode === m ? " on" : "") + '" data-imode="' + m + '">' + t + "</button>").join("") + "</div>";
-      $("inBody").innerHTML = sw + (ids.length ? '<div class="hint" style="margin-bottom:6px">' + esc(lab) + " を入れて「この種目を保存」。空欄の人は記録なし（0点）。" + (e.mode === "points" ? "" : "同じ順位を入れた人は同じ得点です。") + "</div>" +
+      $("inBody").innerHTML = fmtSw(e) + sw + (ids.length ? '<div class="hint" style="margin-bottom:6px">' + esc(lab) + " を入れて「この種目を保存」。空欄の人は記録なし（0点）。" + (e.mode === "points" ? "" : "同じ順位を入れた人は同じ得点です。") + "</div>" +
         ids.map(id => { const p = person(id), x = (SC.rows.find(r => r.uid === id) || { ev: {} }).ev[e.id];
           return '<div class="rrow"><div class="nm">' + avHtml(p) + esc(p.name) + '</div><input type="number" step="any" data-res="' + esc(id) + '" value="' + (cur[id] != null ? esc(cur[id]) : "") + '"><span class="cur">' + (x && x.rank ? x.rank + "位・" + x.pts + "点" : "") + "</span></div>"; }).join("") +
         '<div class="row" style="margin-top:10px"><button class="btn" id="resSave">この種目を保存</button><button class="btn ghost sm" id="resClear">全員の入力を消す</button></div>'
@@ -386,7 +480,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         if (Object.keys(cur).length && !confirm("入れるものを切りかえます。いま入っている数はそのまま残り、新しい決め方で読み直します。いいですか？")) return;
         try {
           const next = Object.assign({}, CFG, { events: CFG.events.map(x => x.id === e.id ? Object.assign({}, x, { mode: m, unit: m === "rank" ? "位" : m === "points" ? "点" : x.unit }) : x) });
-          const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results });
+          const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results, matches: CFG.matches });
           delete $("admin").dataset.filled; toast("「" + e.name + "」は" + (m === "points" ? "得点" : m === "rank" ? "順位" : "記録") + "を入れる形にしました"); render();
         } catch (err) { toast(err.message); }
       });
@@ -395,6 +489,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         try { CFG.results[e.id] = await C.saveTriResult(e.id, map); toast("「" + e.name + "」の結果を保存しました"); render(); } catch (err) { toast(err.message); }
       };
       const cl = $("resClear"); if (cl) cl.onclick = () => document.querySelectorAll("[data-res]").forEach(i => i.value = "");
+      bindFmtSw(e);
     }
     // 参加者の追加
     const cand = Object.values(MEM).filter(m => !ENT[m.id]).sort((a, b) => a.name.localeCompare(b.name, "ja"));
@@ -477,11 +572,12 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         points: pts, rest: +$("cfRest").value || 0, prizeNote: $("cfNote").value.trim(), special: $("cfSpecial").value.trim(),
         events: [...document.querySelectorAll("#cfEvs .ebox")].map(b => ({ id: b.dataset.eid, icon: b.querySelector(".eIc").value.trim(), name: b.querySelector(".eNm").value.trim(),
           desc: b.querySelector(".eDs").value.trim(), src: b.querySelector(".eSrc").value, mode: b.querySelector(".eMode").value, unit: b.querySelector(".eUnit").value.trim(),
-          linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim(), img: b.dataset.img || "" })),
+          linkLabel: b.querySelector(".eLabel").value.trim(), link: b.querySelector(".eLink").value.trim(), img: b.dataset.img || "",
+          fmt: (CFG.events.find(x => x.id === b.dataset.eid) || {}).fmt || "", games: (CFG.events.find(x => x.id === b.dataset.eid) || {}).games, tsize: (CFG.events.find(x => x.id === b.dataset.eid) || {}).tsize })),
         prizes: [...document.querySelectorAll("#cfPrz .przRow")].map(r => ({ rank: r.querySelector(".pR").value.trim(), text: r.querySelector(".pT").value.trim(), img: r.dataset.img || "" })).filter(p => p.rank || p.text),
         opening: Object.assign({}, CFG.opening, { open: $("opOpen").checked })
       });
-      try { const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results }); $("cfStat").textContent = "保存しました"; delete $("admin").dataset.filled; render(); }
+      try { const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results, matches: CFG.matches }); $("cfStat").textContent = "保存しました"; delete $("admin").dataset.filled; render(); }
       catch (e) { $("cfStat").textContent = "保存できませんでした：" + e.message; }
     };
   }

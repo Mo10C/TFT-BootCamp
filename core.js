@@ -6516,6 +6516,8 @@
       name: str(e.name, "種目" + (i + 1), 30), icon: str(e.icon, "🏅", 8), desc: str(e.desc, "", 80),
       src: ["stamp", "bingo"].includes(e.src) ? e.src : "manual", mode: ["rank", "high", "low", "points"].includes(e.mode) ? e.mode : "rank",
       unit: str(e.unit, "", 10), link: str(e.link, "", 300), linkLabel: str(e.linkLabel, "", 20),
+      // 卓に分けて何試合かする種目（例 Roblox：4人卓で3試合 → 合計点）
+      fmt: e.fmt === "tables" ? "tables" : "", games: Math.max(1, Math.min(10, parseInt(e.games, 10) || 3)), tsize: Math.max(2, Math.min(12, parseInt(e.tsize, 10) || 4)),
       // アイコンの画像（あれば絵文字の代わりに出す）。data:image（管理者が入れた画像を縮めたもの）か URL
       img: typeof e.img === "string" && e.img.length < 300000 && /^(data:image\/|https?:\/\/|assets\/)/.test(e.img) ? e.img : ""
     }));
@@ -6528,8 +6530,46 @@
         img: p && typeof p.img === "string" && (/^img:[\w-]{1,40}$/.test(p.img) || /^(https?:\/\/|assets\/)/.test(p.img)) ? p.img : "" })),
       prizeNote: str(c.prizeNote, d.prizeNote, 120), special: str(c.special, d.special, 60),
       results: (c.results && typeof c.results === "object") ? c.results : {}, updatedAt: c.updatedAt || 0,
+      matches: normTriMatches(c.matches),
       opening: normTriOpening(c.opening, evs)
     };
+  }
+  /* 卓と試合ごとの点数 matches: { <種目ID>: { tables: [[uid, ...], ...], scores: { uid: [1試合目, 2試合目, ...]（空は null） } } } */
+  function normTriMatches(m) {
+    const out = {};
+    Object.entries(m && typeof m === "object" ? m : {}).forEach(([id, v]) => {
+      if (!/^[\w-]{1,24}$/.test(id) || !v) return;
+      const tables = (Array.isArray(v.tables) ? v.tables : (v.tables && typeof v.tables === "object" ? Object.values(v.tables) : [])).slice(0, 40)
+        .map(t => (Array.isArray(t) ? t : (t && typeof t === "object" ? Object.values(t) : [])).filter(u => /^u_[\w-]+$/.test(u)).slice(0, 12));
+      const scores = {};
+      Object.entries(v.scores || {}).forEach(([u, a]) => {
+        if (!/^u_[\w-]+$/.test(u)) return;
+        scores[u] = (Array.isArray(a) ? a : Object.values(a || {})).slice(0, 10).map(x => x === "" || x == null || !isFinite(+x) ? null : +x);
+      });
+      out[id] = { tables, scores };
+    });
+    return out;
+  }
+  // 卓と点数を保存して、種目の結果（合計点）も入れる
+  async function saveTriMatch(eventId, data) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    if (!/^[\w-]{1,24}$/.test(eventId)) throw new Error("種目IDが正しくありません");
+    const m = normTriMatches({ [eventId]: data })[eventId] || { tables: [], scores: {} };
+    // Firestore は配列の中の配列が入らないので、卓は { "0": [...], "1": [...] } の形で保存する
+    const store = { tables: Object.fromEntries(m.tables.map((t, i) => [String(i), t])), scores: m.scores };
+    const sums = {};
+    Object.entries(m.scores).forEach(([u, a]) => { const v = a.filter(x => x != null); if (v.length) sums[u] = Math.round(v.reduce((x, y) => x + y, 0) * 1000) / 1000; });
+    const db = openDb();
+    if (db) {
+      const ref = db.collection("lboard_index").doc(TRI_DOC);
+      try { await ref.update({ ["matches." + eventId]: store, ["results." + eventId]: sums, updatedAt: Date.now() }); }
+      catch (e) { await ref.set({ matches: { [eventId]: store }, results: { [eventId]: sums }, updatedAt: Date.now() }, { merge: true }); }
+    } else {
+      const raw = JSON.parse(localStorage.getItem("mcc-lb2-" + TRI_DOC) || "{}");
+      raw.matches = raw.matches || {}; raw.matches[eventId] = store; raw.results = raw.results || {}; raw.results[eventId] = sums;
+      localStorage.setItem("mcc-lb2-" + TRI_DOC, JSON.stringify(raw));
+    }
+    return { match: m, sums };
   }
   async function loadTri() {
     const db = openDb();
@@ -6624,6 +6664,7 @@
             // points … 入れた数がそのまま得点（多いほど上）
             key = [e.mode === "high" || e.mode === "points" ? -v : +v];
             label = e.mode === "rank" ? "入力 " + v + (e.unit || "位") : e.mode === "points" ? v + "点" : v + (e.unit || "");
+            if (e.fmt === "tables") { const sc = (((cfg.matches || {})[e.id] || {}).scores || {})[r.uid] || []; label = "合計 " + v + "点（" + sc.slice(0, e.games).map(x => x == null ? "-" : x).join(" / ") + "）"; }
           }
         }
         r.ev[e.id] = { v: key, label, rank: null, pts: 0 };
@@ -6685,7 +6726,7 @@
     loadVcMeta, loadVcRange, vcMonthsBetween, vcHm, vcColor, vcIcon, vcAvatars, loadVcCompanions, loadExamScores, rankOfAbs,
     defaultStampCfg, normStampCfg, STAMP_IDEAS, loadStampCfg, saveStampCfg, requestStampTestPost, loadStamps, pressStamp, removeStamp, stampNeed, stampGrid, stampLines, stampStatus, STAMP_FREE,
     normBingo, BINGO_LINES, bingoCheckNums, bingoState, bingoRanking, loadBingo, watchBingo, saveBingoCard, removeBingoCard, bingoDraw, bingoUndo, bingoPick, bingoSetStatus, bingoReset,
-    saveTriImg, loadTriImgs, defaultTriCfg, normTriCfg, loadTri, saveTriCfg, saveTriResult, triRegister, triScore,
+    saveTriImg, loadTriImgs, saveTriMatch, defaultTriCfg, normTriCfg, loadTri, saveTriCfg, saveTriResult, triRegister, triScore,
     defaultAlbum, normAlbum, loadAlbum, saveAlbum, albumEntry, saveGradImage, requestGradPost, loadGradPost, cancelGradPost,
     YOSE_MAX, YOSE_COLORS, loadYosegaki, saveYosegaki, removeYosegaki,
     defaultAdmission, normAdmission, loadAdmission, saveAdmission, studentNumbers, admissionRank, isTeacherOf, loadTeacherRoleIds,
