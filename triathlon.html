@@ -192,7 +192,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
   <div class="panel adm" id="admin" style="display:none">
     <div class="phead"><h2>⚙️ 管理者メニュー</h2><span class="sub">管理者にだけ見えています</span></div>
     <div class="pbody">
-      <h4>✍️ 結果の入力</h4>
+      <h4>✍️ 結果の入力 <span class="hint" style="font-weight:700">（種目のタブを選んで、参加者ごとに順位を入れる）</span></h4>
       <div class="tabs" id="inTabs"></div>
       <div id="inBody"></div>
 
@@ -271,7 +271,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     });
     if (!MEM[ME]) MEM[ME] = { id: ME, name: session.discord.name || session.discord.username || "わたし", avatar: session.discord.avatar || "" };
     if (!evTab || !CFG.events.some(e => e.id === evTab)) evTab = CFG.events[0] && CFG.events[0].id;
-    if (!inTab || !CFG.events.some(e => e.id === inTab)) inTab = CFG.events[0] && CFG.events[0].id;
+    // 結果の入力は、手で入れる種目（ビンゴのような自動の種目でないもの）を最初に開く
+    if (!inTab || !CFG.events.some(e => e.id === inTab)) { const m = CFG.events.find(e => e.src === "manual") || CFG.events[0]; inTab = m && m.id; }
     render();
   }
 
@@ -286,6 +287,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     $("mine").innerHTML = ENT[ME]
       ? "<span>✅ 参加中</span>" + (my && my.played ? "<span>総合 <b>" + my.rank + "</b> 位</span><span><b>" + my.total + "</b> 点</span>" : "<span>まだ記録がありません</span>")
       : "<span>" + (CFG.regOpen ? "📝 下の「参加する」から登録できます" : "参加登録は締め切りました") + "</span>";
+    // 管理者：いちばん下の「結果の入力」へとぶボタン
+    if (IS_ADMIN) $("mine").insertAdjacentHTML("beforeend", '<a href="#admin" style="color:#fff;text-decoration:none"><span>✍️ 結果を入力する</span></a>');
     if ((CFG.opening && CFG.opening.open) || IS_ADMIN) $("mine").insertAdjacentHTML("beforeend", '<a href="opening.html" target="_blank" rel="noopener" style="color:#fff;text-decoration:none"><span>🎤 開会式スライド' + (CFG.opening && CFG.opening.open ? "" : "（準備中）") + "</span></a>");
     renderEvents(my); renderReg(); renderTotal(); renderEvRank(); renderPrize();
     if (IS_ADMIN) renderAdmin();
@@ -373,7 +376,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         ids.map(id => { const p = person(id), x = (SC.rows.find(r => r.uid === id) || { ev: {} }).ev[e.id];
           return '<div class="rrow"><div class="nm">' + avHtml(p) + esc(p.name) + '</div><input type="number" step="any" data-res="' + esc(id) + '" value="' + (cur[id] != null ? esc(cur[id]) : "") + '"><span class="cur">' + (x && x.rank ? x.rank + "位・" + x.pts + "点" : "") + "</span></div>"; }).join("") +
         '<div class="row" style="margin-top:10px"><button class="btn" id="resSave">この種目を保存</button><button class="btn ghost sm" id="resClear">全員の入力を消す</button></div>'
-        : '<div class="muted">参加者がいません</div>';
+        : '<div class="muted">まだ参加者がいません。参加登録した人（または下の「参加者を追加」で入れた人）が、ここに順位を入れる欄として並びます。</div>';
       const sv = $("resSave"); if (sv) sv.onclick = async () => {
         const map = {}; document.querySelectorAll("[data-res]").forEach(i => { if (i.value.trim() !== "") map[i.dataset.res] = i.value.trim(); });
         try { CFG.results[e.id] = await C.saveTriResult(e.id, map); toast("「" + e.name + "」の結果を保存しました"); render(); } catch (err) { toast(err.message); }
