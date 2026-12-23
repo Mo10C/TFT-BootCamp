@@ -403,6 +403,9 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
       '<div class="row" style="gap:6px;margin-bottom:8px"><span class="hint" style="margin:0">試合数</span><input type="number" id="tG" min="1" max="10" value="' + G + '" style="width:64px">' +
       '<span class="hint" style="margin:0">1卓の人数</span><input type="number" id="tN" min="2" max="12" value="' + N + '" style="width:64px"><button class="btn ghost sm" id="tGN" type="button">変える</button>' +
       '<span class="spacer"></span><button class="btn ghost sm" id="tShuffle" type="button">🎲 ランダムに卓分け（' + N + '人ずつ）</button></div>' +
+      '<div class="row" style="gap:6px;margin-bottom:8px;justify-content:flex-end"><select id="tBySrc" style="padding:6px 8px;font-size:12.5px">' +
+        '<option value="total">トライアスロンの総合得点（ほかの種目）</option><option value="event">この種目の合計点（ここまでの試合）</option></select>' +
+        '<button class="btn ghost sm" id="tByScore" type="button">📊 得点が近い人で卓分け</button></div>' +
       '<div class="hint" style="margin-bottom:8px">卓を分けて、試合ごとの点数を自由に入れてください（小数・マイナスもOK・空欄は未入力）。' + G + "試合の合計がこの種目の記録になります。入れたら「保存」。</div>" +
       (ids.length ? "" : '<div class="muted">まだ参加者がいません。</div>') +
       D.tables.map((t, k) => t.length ? '<div style="border:1.5px solid var(--border);border-radius:14px;padding:8px 12px;margin-bottom:10px"><b style="font-size:14px">🎲 卓' + (k + 1) + '</b> <span class="hint" style="margin:0">' + t.length + "人</span>" + t.map(u => row(u, k)).join("") + "</div>" : "").join("") +
@@ -412,6 +415,23 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     const dirty = () => { $("tStat").textContent = "● 保存していません"; $("tStat").style.color = "#C8372D"; };
     document.querySelectorAll("[data-tmode]").forEach(b => b.onclick = async () => { if (b.dataset.tmode === e.mode) return; try { await setEv(e, { mode: b.dataset.tmode }, "得点の付け方を変えました"); } catch (err) { toast(err.message); } });
     $("tGN").onclick = async () => { const g = +$("tG").value || 3, n = +$("tN").value || 4; try { await setEv(e, { games: g, tsize: n }, g + "試合・" + n + "人卓にしました"); } catch (err) { toast(err.message); } };
+    // 得点が近い人どうしを同じ卓に：得点の高い順に並べて、上から順に卓を埋める（同点はランダム）
+    $("tByScore").onclick = () => {
+      const src = $("tBySrc").value;
+      if (D.tables.some(t => t.length) && !confirm("いまの卓分けをやめて、" + (src === "total" ? "総合得点" : "この種目の合計点") + "が近い人どうしの卓に分けます（入れた点数は残ります）。いいですか？")) return;
+      const val = u => {
+        if (src === "event") { const v = sumOf(u); return v == null ? -Infinity : v; }
+        const r = SC.rows.find(x => x.uid === u); return r ? r.total - ((r.ev[e.id] && r.ev[e.id].pts) || 0) : 0;
+      };
+      const a = ids.map(u => ({ u, v: val(u), r: Math.random() })).sort((x, y) => (y.v - x.v) || (x.r - y.r)).map(x => x.u);
+      // 卓の数を先に決めて、人数をなるべくそろえる（例 10人・4人卓 → 4・3・3）。上位の卓から順に埋める
+      const k = Math.max(1, Math.ceil(a.length / N)), base = Math.floor(a.length / k), extra = a.length % k;
+      D.tables = []; let p = 0;
+      for (let t = 0; t < k; t++) { const n = base + (t < extra ? 1 : 0); D.tables.push(a.slice(p, p + n)); p += n; }
+      renderTablesIn(e, ids); dirty();
+      $("tBySrc").value = src;
+      toast((src === "total" ? "総合得点" : "この種目の合計点") + "が高い順に、卓1から分けました");
+    };
     $("tShuffle").onclick = () => {
       if (D.tables.some(t => t.length) && !confirm("いまの卓分けをやめて、参加者をランダムに" + N + "人ずつの卓に分けます（入れた点数は残ります）。いいですか？")) return;
       const a = ids.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
