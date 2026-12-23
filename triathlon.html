@@ -224,7 +224,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261218"></script>
+<script src="core.js?v=20261220"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -346,8 +346,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     document.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { evTab = b.dataset.ev; renderEvRank(); });
     const e = CFG.events.find(x => x.id === evTab); if (!e) { $("evRank").innerHTML = ""; return; }
     const list = SC.byEvent[e.id] || [];
-    const how = e.src === "bingo" ? "ナンバービンゴのライン数で自動（同じなら、先にビンゴした人 → 開いたマスが多い人が上）" : e.src === "stamp" ? "スタンプビンゴのライン数で自動（同じなら、押したマスが多い人 → 先に達成した人が上）" :
-      e.mode === "rank" ? "その種目の順位" : e.mode === "high" ? "数が多いほど上" : "数が少ないほど上";
+    const how = e.src === "bingo" ? "ナンバービンゴで自動：早くビンゴした人が上（同じ回なら、ライン数 → 開いたマスが多い人が上。ビンゴしていない人はその下）" : e.src === "stamp" ? "スタンプビンゴのライン数で自動（同じなら、押したマスが多い人 → 先に達成した人が上）" :
+      e.mode === "rank" ? "その種目の順位" : e.mode === "points" ? "運営が入れた得点（そのまま合計に入る）" : e.mode === "high" ? "数が多いほど上" : "数が少ないほど上";
     $("evRank").innerHTML = (list.length ? '<table class="tb"><thead><tr><th>順位</th><th style="text-align:left">名前</th><th>記録</th><th>得点</th></tr></thead><tbody>' +
       list.map(r => { const p = person(r.uid), x = r.ev[e.id];
         return '<tr class="' + (r.uid === ME ? "me" : "") + '"><td>' + (x.rank <= 3 ? MEDAL[x.rank - 1] : rkb(x.rank)) + '</td><td class="nm"><div>' + avHtml(p) + esc(p.name) + "</div></td><td>" + esc(x.label) + '</td><td><span class="tot" style="font-size:15px">' + x.pts + "</span> 点</td></tr>"; }).join("") +
@@ -371,12 +371,25 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
     else if (e.src === "stamp" || e.src === "bingo") $("inBody").innerHTML = '<div class="hint">この種目は ' + (e.src === "bingo" ? '<a href="bingo.html">ナンバービンゴ</a>' : '<a href="stamp.html">スタンプビンゴ</a>') + ' のライン数から自動で計算しています（入力はいりません）。手で入れたいときは、下の「設定」でこの種目の「記録の元」を「手入力」にしてください。</div>';
     else {
       const cur = (CFG.results || {})[e.id] || {};
-      const lab = e.mode === "rank" ? "順位（1, 2, 3…）" : "記録（" + (e.mode === "high" ? "多いほど上" : "少ないほど上") + (e.unit ? "・単位 " + e.unit : "") + "）";
-      $("inBody").innerHTML = ids.length ? '<div class="hint" style="margin-bottom:6px">' + esc(lab) + " を入れて「この種目を保存」。空欄の人は記録なし（0点）。同じ順位を入れた人は同じ得点です。</div>" +
+      const lab = e.mode === "rank" ? "順位（1, 2, 3…）" : e.mode === "points" ? "得点（入れた点数がそのまま合計に入ります。マイナスや小数もOK）" : "記録（" + (e.mode === "high" ? "多いほど上" : "少ないほど上") + (e.unit ? "・単位 " + e.unit : "") + "）";
+      // 入れるもの（順位 / 得点）をここで切りかえられる
+      const sw = '<div class="row" style="margin-bottom:8px;gap:6px"><span class="hint" style="margin:0">入れるもの：</span>' +
+        [["rank", "🏅 順位"], ["points", "💯 得点（任意の点数）"], ["high", "📈 記録（多いほど上）"], ["low", "📉 記録（少ないほど上）"]].map(([m, t]) =>
+          '<button type="button" class="tab' + (e.mode === m ? " on" : "") + '" data-imode="' + m + '">' + t + "</button>").join("") + "</div>";
+      $("inBody").innerHTML = sw + (ids.length ? '<div class="hint" style="margin-bottom:6px">' + esc(lab) + " を入れて「この種目を保存」。空欄の人は記録なし（0点）。" + (e.mode === "points" ? "" : "同じ順位を入れた人は同じ得点です。") + "</div>" +
         ids.map(id => { const p = person(id), x = (SC.rows.find(r => r.uid === id) || { ev: {} }).ev[e.id];
           return '<div class="rrow"><div class="nm">' + avHtml(p) + esc(p.name) + '</div><input type="number" step="any" data-res="' + esc(id) + '" value="' + (cur[id] != null ? esc(cur[id]) : "") + '"><span class="cur">' + (x && x.rank ? x.rank + "位・" + x.pts + "点" : "") + "</span></div>"; }).join("") +
         '<div class="row" style="margin-top:10px"><button class="btn" id="resSave">この種目を保存</button><button class="btn ghost sm" id="resClear">全員の入力を消す</button></div>'
-        : '<div class="muted">まだ参加者がいません。参加登録した人（または下の「参加者を追加」で入れた人）が、ここに順位を入れる欄として並びます。</div>';
+        : '<div class="muted">まだ参加者がいません。参加登録した人（または下の「参加者を追加」で入れた人）が、ここに順位を入れる欄として並びます。</div>');
+      document.querySelectorAll("[data-imode]").forEach(b => b.onclick = async () => {
+        const m = b.dataset.imode; if (m === e.mode) return;
+        if (Object.keys(cur).length && !confirm("入れるものを切りかえます。いま入っている数はそのまま残り、新しい決め方で読み直します。いいですか？")) return;
+        try {
+          const next = Object.assign({}, CFG, { events: CFG.events.map(x => x.id === e.id ? Object.assign({}, x, { mode: m, unit: m === "rank" ? "位" : m === "points" ? "点" : x.unit }) : x) });
+          const saved = await C.saveTriCfg(next); CFG = Object.assign(saved, { results: CFG.results });
+          delete $("admin").dataset.filled; toast("「" + e.name + "」は" + (m === "points" ? "得点" : m === "rank" ? "順位" : "記録") + "を入れる形にしました"); render();
+        } catch (err) { toast(err.message); }
+      });
       const sv = $("resSave"); if (sv) sv.onclick = async () => {
         const map = {}; document.querySelectorAll("[data-res]").forEach(i => { if (i.value.trim() !== "") map[i.dataset.res] = i.value.trim(); });
         try { CFG.results[e.id] = await C.saveTriResult(e.id, map); toast("「" + e.name + "」の結果を保存しました"); render(); } catch (err) { toast(err.message); }
@@ -401,7 +414,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
         '<button class="btn ghost sm eImgPick" type="button">画像を選ぶ</button><button class="btn ghost sm eImgClr" type="button"' + (e.img ? "" : ' style="display:none"') + '>外す</button></div>' +
       '<input type="text" class="eDs" value="' + esc(e.desc) + '" placeholder="ひとこと説明">' +
       '<label>記録の元</label><select class="eSrc"><option value="manual"' + (e.src === "manual" ? " selected" : "") + '>手入力（管理者が入れる）</option><option value="bingo"' + (e.src === "bingo" ? " selected" : "") + '>ナンバービンゴから自動</option><option value="stamp"' + (e.src === "stamp" ? " selected" : "") + ">スタンプビンゴから自動</option></select>" +
-      '<label>手入力のときの決め方</label><div class="r2"><select class="eMode"><option value="rank"' + (e.mode === "rank" ? " selected" : "") + '>順位を入れる</option><option value="high"' + (e.mode === "high" ? " selected" : "") + '>数が多いほど上</option><option value="low"' + (e.mode === "low" ? " selected" : "") + '>数が少ないほど上</option></select><input type="text" class="eUnit" value="' + esc(e.unit) + '" placeholder="単位（位・点・秒）" style="max-width:110px"></div>' +
+      '<label>手入力のときの決め方</label><div class="r2"><select class="eMode"><option value="rank"' + (e.mode === "rank" ? " selected" : "") + '>順位を入れる</option><option value="high"' + (e.mode === "high" ? " selected" : "") + '>数が多いほど上</option><option value="low"' + (e.mode === "low" ? " selected" : "") + '>数が少ないほど上</option><option value="points"' + (e.mode === "points" ? " selected" : "") + '>得点をそのまま入れる</option></select><input type="text" class="eUnit" value="' + esc(e.unit) + '" placeholder="単位（位・点・秒）" style="max-width:110px"></div>' +
       '<label>ボタン（リンク）</label><div class="r2"><input type="text" class="eLabel" value="' + esc(e.linkLabel) + '" placeholder="ボタンの文字" style="max-width:120px"><input type="text" class="eLink" value="' + esc(e.link) + '" placeholder="URL（空ならボタンなし）"></div></div>').join("");
     // アイコンの画像：選んだ画像を 256px までに縮めて保存（透明はそのまま）
     document.querySelectorAll("#cfEvs .ebox").forEach(b => {

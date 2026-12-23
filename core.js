@@ -6287,11 +6287,12 @@
     for (let n = 1; n <= BINGO_MAX; n++) if (!drawn.has(n)) pool.nums.push(n);
     return { drawn, step: B.draws.length, last: B.draws[B.draws.length - 1] || null, users, pool };
   }
-  // 順位：ライン数が多い → 先にビンゴした（ガチャの回数が少ない） → 開いたマスが多い
+  // 順位：先にビンゴした人（ガチャの回数が少ない）が上 → 同じ回なら、ライン数が多い → 開いたマスが多い
+  //       ビンゴしていない人は、ビンゴした人より下（開いたマスが多い順）
   function bingoRanking(B, S) {
     S = S || bingoState(B);
     const rows = Object.keys(B.cards).map(uid => ({ uid, lines: S.users[uid].lines, first: S.users[uid].firstStep || 1e9, open: S.users[uid].open.size }));
-    const cmp = (a, b) => b.lines - a.lines || a.first - b.first || b.open - a.open;
+    const cmp = (a, b) => a.first - b.first || b.lines - a.lines || b.open - a.open;
     rows.sort((a, b) => cmp(a, b) || String(B.cards[a.uid].name).localeCompare(String(B.cards[b.uid].name), "ja"));
     rows.forEach((r, i) => { const p = rows[i - 1]; r.rank = p && cmp(p, r) === 0 ? p.rank : i + 1; });
     return rows;
@@ -6425,7 +6426,7 @@
       practice: "〇/〇（〇）〜 〇/〇（〇）", practiceNote: "Roblox TFT の遊び方をためしたり、ビンゴのカードを作っておこう！",
       date: "〇/〇（〇） 〇〇:〇〇 〜", dateNote: "VCに集まって、3つのゲームで勝負！",
       games: {
-        bingo: { secret: false, lines: ["1〜100の数字を25マスに入れて、自分だけのカードを作る", "ガチャで出た数字が自動で開く", "名前のくじが出たら、好きな数字を1つ開けられる！", "たて・よこ・ななめでビンゴ！ ライン数で順位が決まる"] },
+        bingo: { secret: false, lines: ["1〜100の数字を25マスに入れて、自分だけのカードを作る", "ガチャで出た数字が自動で開く", "名前のくじが出たら、好きな数字を1つ開けられる！", "たて・よこ・ななめでビンゴ！ 早くビンゴした人が上"] },
         roblox: { secret: false, lines: ["ロブロックス版の TFT で勝負！", "試合の順位で得点が決まる", "Roblox のアカウントを用意しておこう"] },
         secret: { secret: true, lines: ["当日発表…！ お楽しみに！"] }
       },
@@ -6513,7 +6514,7 @@
     const evs = (Array.isArray(c.events) && c.events.length ? c.events : d.events).slice(0, 6).map((e, i) => ({
       id: /^[\w-]{1,24}$/.test(e && e.id) ? e.id : "e" + (i + 1),
       name: str(e.name, "種目" + (i + 1), 30), icon: str(e.icon, "🏅", 8), desc: str(e.desc, "", 80),
-      src: ["stamp", "bingo"].includes(e.src) ? e.src : "manual", mode: ["rank", "high", "low"].includes(e.mode) ? e.mode : "rank",
+      src: ["stamp", "bingo"].includes(e.src) ? e.src : "manual", mode: ["rank", "high", "low", "points"].includes(e.mode) ? e.mode : "rank",
       unit: str(e.unit, "", 10), link: str(e.link, "", 300), linkLabel: str(e.linkLabel, "", 20),
       // アイコンの画像（あれば絵文字の代わりに出す）。data:image（管理者が入れた画像を縮めたもの）か URL
       img: typeof e.img === "string" && e.img.length < 300000 && /^(data:image\/|https?:\/\/|assets\/)/.test(e.img) ? e.img : ""
@@ -6605,8 +6606,8 @@
         if (e.src === "bingo") {
           const u = BS && BS.users[r.uid];
           if (u && BS.step) {
-            key = [-u.lines, u.firstStep || 1e9, -u.open.size];
-            label = u.lines + "ライン" + (u.firstStep ? "（" + u.firstStep + "回目でビンゴ）" : "・" + u.open.size + "マス");
+            key = [u.firstStep || 1e9, -u.lines, -u.open.size];   // 先にビンゴした人が上
+            label = u.firstStep ? u.firstStep + "回目でビンゴ・" + u.lines + "ライン" : "ビンゴなし・" + u.open.size + "マス";
           }
         } else if (e.src === "stamp") {
           const u = stamps && stamps[r.uid];
@@ -6620,8 +6621,9 @@
         } else {
           const v = ((cfg.results || {})[e.id] || {})[r.uid];
           if (v != null && v !== "" && isFinite(+v)) {
-            key = [e.mode === "high" ? -v : +v];
-            label = e.mode === "rank" ? "入力 " + v + (e.unit || "位") : v + (e.unit || "");
+            // points … 入れた数がそのまま得点（多いほど上）
+            key = [e.mode === "high" || e.mode === "points" ? -v : +v];
+            label = e.mode === "rank" ? "入力 " + v + (e.unit || "位") : e.mode === "points" ? v + "点" : v + (e.unit || "");
           }
         }
         r.ev[e.id] = { v: key, label, rank: null, pts: 0 };
@@ -6632,7 +6634,7 @@
       list.forEach((r, i) => {
         const prev = list[i - 1];
         r.ev[e.id].rank = prev && cmp(prev, r) === 0 ? prev.ev[e.id].rank : i + 1;
-        r.ev[e.id].pts = ptsOf(r.ev[e.id].rank);
+        r.ev[e.id].pts = e.src === "manual" && e.mode === "points" ? +(((cfg.results || {})[e.id] || {})[r.uid]) || 0 : ptsOf(r.ev[e.id].rank);
       });
       byEvent[e.id] = list.slice();
     });

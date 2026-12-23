@@ -258,7 +258,7 @@
       <div class="pbody"><div class="board" id="board"></div><div class="tix" id="tix"></div><div class="hist" id="hist"></div></div>
     </div>
     <div class="panel">
-      <div class="phead"><h2>🏆 順位</h2><span class="sub">ライン数 → 先にビンゴした人 → 開いたマスが多い人</span></div>
+      <div class="phead"><h2>🏆 順位</h2><span class="sub">早くビンゴした人が上（同じ回なら、ライン数 → 開いたマスが多い人）</span></div>
       <div class="pbody" id="rank"></div>
     </div>
   </div>
@@ -276,7 +276,7 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261214"></script>
+<script src="core.js?v=20261220"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -407,7 +407,7 @@
     const rows = C.bingoRanking(B, S);
     $("rank").innerHTML = rows.length ? rows.map(r => { const c = B.cards[r.uid], u = S.users[r.uid];
       return '<div class="rkl"><span class="no">' + (r.lines ? (r.rank <= 3 ? MEDAL[r.rank - 1] : r.rank) : "—") + "</span>" + avHtml(r.uid, c) + '<span class="nm">' + esc(c.name) + '</span><span class="v">' +
-        (u.lines ? u.lines + "ライン・" + u.firstStep + "回目" : u.reach.size ? "リーチ×" + u.reach.size : u.open.size + "マス") + "</span></div>"; }).join("")
+        (u.lines ? u.firstStep + "回目でビンゴ・" + u.lines + "ライン" : u.reach.size ? "リーチ×" + u.reach.size : u.open.size + "マス") + "</span></div>"; }).join("")
       : '<div class="muted">まだだれもカードを作っていません</div>';
   }
 
