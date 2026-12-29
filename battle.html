@@ -75,11 +75,12 @@
 .col small{font-size:.55em;margin-left:1px}
 .cap{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;padding:6px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)}
 .cap .k::before{content:"";display:inline-block;width:24px;height:11px;border-radius:6px;background:var(--band);margin-right:6px;vertical-align:-1px}
-.p{display:grid;grid-template-columns:58px 128px minmax(0,1fr);gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);align-items:start}
+.p{display:grid;grid-template-columns:58px 158px minmax(0,1fr);gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);align-items:start}
 .p:last-child{border-bottom:none}
 .p.mine{background:color-mix(in srgb,var(--action) 11%,transparent)}
 .p .pt{font-size:25px;line-height:1.1;white-space:nowrap}
 .p.zero .pt{color:var(--muted)}
+.p .who{display:flex;align-items:center;gap:8px;min-width:0}
 .p .nm{font-weight:900;font-size:14px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
 .p .nm span{display:block;font-size:12px;font-weight:400;color:var(--muted)}
 /* 試合の順位。採用された区間は、うしろに帯をつなげて濃い色にする */
@@ -103,6 +104,8 @@
   .two .cap{padding:6px 7px;font-size:11px}
   .two .p{padding:10px 6px;grid-template-columns:45px minmax(0,1fr);gap:7px 5px}
   .two .p .pt{font-size:21px}
+  .two .p .who{gap:5px}
+  .two .p .av{width:26px;height:26px;font-size:11px}
   .two .p .nm{font-size:13px}
   .tr{grid-template-columns:34px minmax(0,1fr) auto}
   .tr .bar{grid-column:2/-1;grid-row:2;height:9px}
@@ -259,7 +262,7 @@
     $("people").innerHTML = T.map(t => '<section class="col" style="--tc:' + t.color + '"><header><h2>' + esc(t.name) + '</h2><span class="num">' + t.total + "<small>pt</small></span></header>" +
       '<div class="cap"><span>参加者 ' + t.people.length + '</span><span class="k">採用した' + cfg.streak + "戦</span></div>" +
       (t.people.map(u => { const p = S.people[u];
-        return '<div class="p' + (u === ME ? " mine" : "") + (p.n ? "" : " zero") + '"><span class="pt num">' + p.best + '<small>pt</small></span><div class="nm">' + esc(who(u).name) + "<span>" + p.n + '戦</span></div><div class="chips">' + chips(p) + "</div></div>"; }).join("") ||
+        return '<div class="p' + (u === ME ? " mine" : "") + (p.n ? "" : " zero") + '"><span class="pt num">' + p.best + '<small>pt</small></span><div class="who">' + av(u) + '<div class="nm">' + esc(who(u).name) + "<span>" + p.n + '戦</span></div></div><div class="chips">' + chips(p) + "</div></div>"; }).join("") ||
         '<div class="wait">メンバーがいません</div>') + "</section>").join("");
   }
 
