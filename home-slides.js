@@ -114,15 +114,13 @@ window.createHomeSlides = function(root) {
           if (tier && rank) rank.tier = tier;
         }
       }
-      // Same gain as the LP page's 急上昇 section, including seasons with a baseline.
-      return {name:m.name, avatar:m.avatar, abs, rank, delta:stats.dayDelta,
-        gain:lp.baseline ? stats.baseDelta : stats.dayDelta};
+      return {id:m.id, name:m.name, avatar:m.avatar, abs, rank, delta:stats.dayDelta};
     });
   }
   function renderScores(list, rows, rising) {
     list.replaceChildren();
     if (!rows.length) {
-      list.textContent = rising ? 'まだ上昇したプレイヤーはいません' : 'LPを集計中です';
+      list.textContent = rising ? 'この日にLPが上昇したプレイヤーはいません' : 'LPを集計中です';
       return;
     }
     rows.slice(0,4).forEach(({name,avatar,rank,delta,gain},i) => {
@@ -149,17 +147,16 @@ window.createHomeSlides = function(root) {
     const rising = anchor.cloneNode(false);
     rising.hash = 'cheer';
     const top = panel(anchor,'lp','LPランキング','LEADERBOARD','現在のランクと前回比');
-    const up = panel(rising,'rising','急上昇ランキング','RISING STARS','前回計測からの伸び');
+    const up = panel(rising,'rising','急上昇ランキング','RISING STARS','1日の伸び');
     lpData ||= loadScores();
     lpData.then(lp => {
       if (!top.isConnected) return;
       const players = playerRows(lp);
-      if (lp.baseline) rising.querySelector('p').textContent = lp.startZero ?
-        'アンランクからの伸び' : lp.baseline.replaceAll('-','/') + ' からの伸び';
+      const daily = C.lpDailyRising(lp, players);
+      rising.querySelector('p').textContent = daily.label;
       renderScores(top,players.filter(p => p.abs != null && p.rank?.tier)
         .sort((a,b) => b.abs-a.abs || String(a.name).localeCompare(String(b.name),'ja')),false);
-      renderScores(up,players.filter(p => p.gain > 0)
-        .sort((a,b) => b.gain-a.gain || b.abs-a.abs || String(a.name).localeCompare(String(b.name),'ja')),true);
+      renderScores(up,daily.list.map(({m,gain}) => ({...m,gain})),true);
     }).catch(() => {
       lpData = null;
       top.textContent = up.textContent = '集計データを取得できませんでした';

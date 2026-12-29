@@ -271,7 +271,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230-arena1"></script>
+<script src="core.js?v=daily-rising1"></script>
 <script src="arena.js?v=4"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
@@ -801,25 +801,15 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     };
   });
 
-  /* 急上昇: 「基準日から」を優先し、無ければ「前回比」。お祝いなので上がった人だけ。 */
   function renderCheer(){
-    const useBase = !!lp.baseline;
-    const list = rows.map(m => {
-      const st = C.lpStats(lp, m.id);
-      return { m, st, gain: useBase ? st.baseDelta : st.dayDelta };
-    }).filter(x => x.gain != null && x.gain > 0)
-      .sort((a, b) => b.gain - a.gain)
-      .slice(0, 6);
-
-    $("cheerSub").textContent = useBase
-      ? (lp.startZero ? "アンランクからの伸び" : "基準日 " + lp.baseline + " からの伸び")
-      : "前回計測からの伸び（基準日を設定すると期間で集計できます）";
-
+    const daily = C.lpDailyRising(lp, rows);
+    const list = daily.list.slice(0, 6);
+    $("cheerSub").textContent = daily.label;
     const grid = $("cheerGrid");
     grid.innerHTML = "";
     if (!list.length){
       grid.innerHTML = '<div class="cheer-empty" style="grid-column:1/-1">' +
-        'まだ上昇している人がいません。記録が2日ぶん以上たまると、ここに伸びた人が並びます。</div>';
+        '連続する2日分の記録があり、LPが増えた人がここに表示されます。</div>';
       return;
     }
     const medals = ["🥇","🥈","🥉","✨","✨","✨"];

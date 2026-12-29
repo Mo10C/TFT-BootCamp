@@ -2356,6 +2356,28 @@
     }
     return keys.map(k => ({ d: k, v: h[k] }));
   }
+  // 急上昇は全員を同じ1日で比較する。グラフ用のアンランク（仮の0 LP）は使わない。
+  function lpDailyRising(lp, members) {
+    const actual = { ...lp, startZero: false };
+    const cutoff = lpEnded(lp) ? lpEndDay(lp) : shiftDay(dayKey(), -1);
+    let to = "";
+    const records = members.map(m => {
+      const h = lpHistOf(actual, m.id);
+      for (const day of Object.keys(h)) {
+        if (day <= cutoff && day > to) to = day;
+      }
+      return { m, h };
+    });
+    if (!to) return { label: "1日の伸び", list: [] };
+    const from = shiftDay(to, -1);
+    const list = records
+      .filter(({ h }) => Number.isFinite(h[from]) && Number.isFinite(h[to]) && h[to] > h[from])
+      .map(({ m, h }) => ({ m, gain: h[to] - h[from] }))
+      .sort((a, b) => b.gain - a.gain || String(a.m.name).localeCompare(String(b.m.name), "ja"));
+    const md = day => day.slice(5).replace("-", "/");
+    return { label: "1日の伸び（" + md(from) + " → " + md(to) + "）", list };
+  }
+
   function lpStats(lp, id) {
     const h = lpHistOf(lp, id);
     const end = lpEndDay(lp), ended = lpEnded(lp);
@@ -7097,7 +7119,7 @@
     normChild, noLink,
     cachedHomeConfig, homeConfigKey,
     absLP, absToLabel, absToShort, rankShort, tierLines, dayKey, shiftDay, jstNow,
-    loadLpData, loadLpSeason, loadLpCamp, startLpSeason, CAMP_LP_SEASON, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats,
+    loadLpData, loadLpSeason, loadLpCamp, startLpSeason, CAMP_LP_SEASON, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats, lpDailyRising,
     lpAwardStats, lpAwardRank, LP_AWARD_KINDS, AWARD_SRCS, awardPeriod, loadAwardData, awardList, vcCoachSec, coachTokens, vcTeacherChannels, loadAwardShow, saveAwardShow, loadAwardPrizeImgs, saveAwardPrizeImg, awardPrizeKey, awardPrizeKeys, normAwardShow, defaultAwardShow, lpaLabel,
     lpRange, daysBetween, syncLpRoles,
     lpGroupOrder, lpGroupIndex, lpSectionLabel, saveLpGroups,
