@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>チーム対抗戦 ｜ クラウドハッシュテイル校 TOOLS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#7CA455">
+<meta name="description" content="いちばん良かった連続10戦の点を、チームで合わせて競う対抗戦">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=5.3">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+.panel{background:var(--surface);border:1.5px solid var(--border);overflow:hidden;margin-bottom:14px}
+.panel-head{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:13px 17px;border-bottom:1px solid var(--border)}
+.panel-head .sub{font-size:12px;color:var(--muted)}
+.pbody{padding:15px 17px 17px}
+.spacer{flex:1}
+.muted{font-size:12.5px;color:var(--muted);line-height:1.7}
+.num{font-family:"Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;font-weight:700}
+.av{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;border:2px solid var(--tc,var(--border-strong));background:var(--surface-2);
+  display:inline-grid;place-items:center;font-size:13px;font-weight:900}
+
+/* 期間・ひとこと */
+.info{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-bottom:12px}
+.info .st{background:var(--grad);color:#fff;padding:4px 14px;font-weight:900}
+.info .st.off{background:var(--muted);color:var(--surface)}
+.call{font-size:clamp(15px,1.5vw,20px);font-weight:900;margin-bottom:14px;line-height:1.5}
+
+/* 2チーム */
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px 20px}
+.vs .t{min-width:0}
+.vs .t:last-child{text-align:right}
+.vs .nm{font-size:clamp(16px,2vw,28px);font-weight:900;overflow-wrap:anywhere;line-height:1.3}
+.vs .pt{font-size:clamp(46px,8vw,112px);line-height:1;letter-spacing:-.04em}
+.vs .pt small{font-size:.26em;letter-spacing:0;margin-left:.2em}
+.vs .gap{text-align:center;font-size:12px;font-weight:900;color:var(--muted);padding-bottom:10px}
+.vs .gap b{display:block;font-size:clamp(20px,2.6vw,36px);color:var(--ink)}
+.vsbar{display:flex;gap:4px;height:18px;margin-top:12px}
+.vsbar i{min-width:4px;background:var(--tc);transition:flex-grow .6s}
+.vsub{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--muted);margin-top:7px}
+
+/* 3チーム以上 */
+.tl{display:grid;gap:2px}
+.tr{display:grid;grid-template-columns:44px minmax(120px,1.2fr) minmax(0,2.4fr) 170px;gap:4px 14px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--border)}
+.tr:last-child{border-bottom:none}
+.tr.mine,.p.mine>summary{background:color-mix(in srgb,var(--action) 11%,transparent)}
+.tr .rk{font-size:22px;text-align:center}
+.tr .nm{font-weight:900;font-size:15px;overflow-wrap:anywhere;line-height:1.35}
+.tr .mem{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+.tr .bar{height:14px;background:var(--surface-2)}
+.tr .bar i{display:block;height:100%;background:var(--tc);transition:width .6s}
+.tr .pt{font-size:26px;text-align:right;white-space:nowrap}
+.tr .pt small{font-size:12px;margin-left:2px}
+.tr .pt span{display:block;font-size:11px;font-weight:400;color:var(--muted);font-family:var(--sport)}
+
+/* わたし */
+.my{display:flex;gap:12px 26px;align-items:center;flex-wrap:wrap}
+.my .big{font-size:48px;line-height:1}
+.my .big small{font-size:15px;margin-left:3px}
+.my .tx{flex:1;min-width:230px;font-size:13.5px;line-height:1.75;font-weight:700}
+
+/* 個人 */
+.fl{display:flex;gap:6px;flex-wrap:wrap;padding:11px 17px;border-bottom:1px solid var(--border)}
+.fl button{border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:900;padding:7px 13px;cursor:pointer;border-left:6px solid var(--tc,var(--border-strong))}
+.fl button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.p{border-bottom:1px solid var(--border)}
+.p:last-child{border-bottom:none}
+.p summary{display:grid;grid-template-columns:38px 34px minmax(0,1fr) auto 72px;gap:11px;align-items:center;padding:9px 17px;cursor:pointer;list-style:none}
+.p summary::-webkit-details-marker{display:none}
+.p .rk{text-align:center;font-size:17px}
+.p .nm{font-weight:900;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p .nm small{display:block;font-size:11.5px;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.p .nm small::before{content:"";display:inline-block;width:9px;height:9px;background:var(--tc);margin-right:5px}
+.p .pt{text-align:right;font-size:24px}
+.p .pt small{font-size:11px;margin-left:2px}
+.p.zero .pt{color:var(--muted)}
+.p .all{padding:2px 17px 15px}
+.chips{display:flex;gap:3px;flex-wrap:wrap}
+.c{width:25px;height:27px;display:grid;place-items:center;font-size:13.5px;border:1px solid var(--border-strong);color:var(--muted);background:var(--surface)}
+.c.on{background:var(--c,#dfe8d3);color:#14240f;border-color:transparent}
+.c.r1{--c:#F3C433}.c.r2,.c.r3,.c.r4{--c:#A9D36F}.c.r5,.c.r6,.c.r7,.c.r8{--c:#D5DCCB}
+.lg{font-size:11.5px;color:var(--muted);margin-top:7px;line-height:1.6}
+.rules{margin:0;padding-left:1.3em;font-size:13.5px;line-height:1.95}
+.wait{padding:44px 18px;text-align:center;line-height:1.9;font-weight:700}
+@media (max-width:760px){
+  .p summary{grid-template-columns:28px 34px minmax(0,1fr) 66px;padding:9px 12px;gap:9px}
+  .p summary .chips{display:none}
+  .tr{grid-template-columns:34px minmax(0,1fr) auto}
+  .tr .bar{grid-column:2/-1;grid-row:2;height:9px}
+  .vs{gap:8px 10px}
+}
+</style>
+<link rel="stylesheet" href="arena.css?v=2">
+<style>[data-arena=battle] .arena-banner{--stage:url(assets/arena/match.webp)}</style>
+</head>
+<body data-arena="battle">
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <div class="brandmark"></div>
+      <div><h1 id="ttl">チーム対抗戦</h1><div class="sub">クラウドハッシュテイル校 TOOLS</div></div>
+    </div>
+    <span class="badge" id="roleBadge">—</span>
+    <div class="spacer"></div>
+    <a class="iconbtn" href="home.html">🏠 HOME</a>
+    <a class="iconbtn" id="editorLink" href="editor.html?tab=p-battle" style="display:none">⚙️ 管理</a>
+    <button class="iconbtn" id="themeBtn">🌙</button>
+  </div>
+
+  <div class="panel" id="msg"><div class="wait">読み込み中…</div></div>
+  <div id="main" hidden>
+    <div class="panel"><div class="pbody">
+      <div class="info" id="info"></div>
+      <div class="call" id="call"></div>
+      <div id="score"></div>
+    </div></div>
+
+    <div class="panel" id="myP">
+      <div class="panel-head"><h2>わたしの点</h2></div>
+      <div class="pbody" id="my"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>個人の点</h2><span class="sub">名前を押すと、全試合の順位と採用された区間が見られます</span></div>
+      <div class="fl" id="fl"></div>
+      <div id="people"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>ルール</h2></div>
+      <div class="pbody"><ul class="rules" id="rules"></ul></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="core.js?v=20261231-battle1"></script>
+<script src="arena.js?v=1"></script>
+<script src="home-common.js?v=5.3"></script>
+<script>
+(function(){
+  "use strict";
+  const C = window.LBCore, $ = id => document.getElementById(id);
+  const session = C.Session.require();
+  if (!session) return;
+  const ctx = window.MCCHome.boot(session);
+  if (!C.watchBattle) { $("msg").innerHTML = '<div class="wait">古いファイルが残っています。ページを読み込み直してください（Ctrl+F5）。</div>'; return; }
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const IS_ADMIN = C.isAdmin(session), ME = "u_" + session.discord.id;
+  const dt = ms => new Date(ms).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+  let cfg = null, games = null, S = null, mem = {}, lpm = {}, filter = "", busy = false;
+  const open = new Set();
+  const who = u => { const a = mem[u] || {}, b = lpm[u] || {}; return { name: a.name || b.name || "—", avatar: (a.discord && a.discord.avatar) || b.avatar || "" }; };
+  const av = u => { const w = who(u), i = esc(w.name.slice(0, 1));
+    return w.avatar ? '<img class="av" src="' + esc(w.avatar) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;av&quot;>' + i + '</span>\'">' : '<span class="av">' + i + "</span>"; };
+  const phase = () => { const n = Date.now(); return n < cfg.start ? "before" : cfg.end && n > cfg.end ? "end" : "live"; };
+  const left = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? d + "日" + h + "時間" : h ? h + "時間" + m % 60 + "分" : m + "分"; };
+  const chips = (p, only) => p.rows.map((r, i) => {
+    const on = i >= p.from && i <= p.to;
+    return only && !on ? "" : '<span class="c num' + (on ? " on r" + r[1] : "") + '" title="' + esc(dt(r[0] * 1000)) + "　" + r[1] + "位（" + p.pts[i] + 'pt）">' + r[1] + "</span>";
+  }).join("");
+
+  function render(){
+    if (!cfg) return;
+    $("ttl").textContent = cfg.title; document.title = cfg.title + " ｜ クラウドハッシュテイル校 TOOLS";
+    const ready = cfg.start && cfg.teams.length;
+    const show = ready && (cfg.open || IS_ADMIN);
+    $("main").hidden = !show; $("msg").hidden = show && cfg.open;
+    if (!show || !cfg.open) $("msg").innerHTML = show ? '<div class="pbody muted"><b>まだ公開していません。</b>いまは管理者だけに見えています。管理コンソールの「チーム対抗戦」で公開できます。</div>'
+      : '<div class="wait">チーム対抗戦は準備中です。' + (IS_ADMIN ? '<br><a href="editor.html?tab=p-battle" style="text-decoration:underline">管理コンソールで、期間とチームを決める →</a>' : "<br>はじまるまで、もう少しお待ちください。") + "</div>";
+    if (!show) return;
+    S = C.battleScore(cfg, games);
+    renderInfo(); renderScore(); renderMy(); renderPeople(); renderRules();
+  }
+
+  function renderInfo(){
+    const ph = phase();
+    $("info").innerHTML = '<span class="st' + (ph === "live" ? "" : " off") + '">' + { before: "開始前", live: "開催中", end: "終了" }[ph] + "</span><span>" +
+      dt(cfg.start) + " 〜 " + (cfg.end ? dt(cfg.end) : "") + "</span>" +
+      (ph === "before" ? "<span>開始まで " + left(cfg.start - Date.now()) + "</span>" : ph === "live" && cfg.end ? "<span>のこり " + left(cfg.end - Date.now()) + "</span>" : "") +
+      (games.at ? '<span class="muted">最終更新 ' + dt(games.at) + "</span>" : "");
+    $("call").textContent = callText(ph);
+  }
+  // 実況のひとこと
+  function callText(ph){
+    const T = S.teams, a = T[0], b = T[1];
+    if (ph === "before") return "まもなく開幕！ 期間中のランク戦が、そのままチームの点になります。";
+    if (!a.total && !(b && b.total)) return "まだ試合がありません。最初の1戦をとるのはどのチーム？";
+    if (!b) return a.name + "、" + a.total + "pt！";
+    const gap = Math.round((a.total - b.total) * 10) / 10, tops = T.filter(t => t.total === a.total);
+    if (ph === "end") return tops.length > 1 ? tops.map(t => t.name).join("・") + " が同点で優勝！" : a.name + " が優勝！ " + b.name + " と " + gap + "pt差でした。";
+    if (tops.length > 1) return tops.map(t => t.name).join("・") + " が同点で並んでいます！";
+    const rest = a.members.concat(b.members).filter(u => !S.people[u].full).length;
+    if (gap <= Math.max(3, a.total * .02)) return a.name + " がわずか " + gap + "pt リード。1試合でひっくり返る差です！";
+    return a.name + " が " + gap + "pt リード。" + (rest ? b.name + " の反撃なるか？ 上位2チームで、" + cfg.streak + "戦に届いていない人はあと " + rest + "人。" : b.name + " は記録の更新で追いかけます。");
+  }
+
+  const detail = t => cfg.streak + "戦到達 " + t.done + " / " + t.members.length + "人" + (t.bonus ? "・ボーナス " + (t.bonus > 0 ? "+" : "") + t.bonus + "pt" : "");
+  function renderScore(){
+    const T = S.teams;
+    if (T.length === 2) {
+      const [a, b] = cfg.teams.map(t => T.find(x => x.id === t.id));   // 左右は入れ替えない
+      const side = t => '<div class="t" style="--tc:' + t.color + '"><div class="nm">' + esc(t.name) + '</div><div class="pt num">' + t.total + "<small>pt</small></div></div>";
+      $("score").innerHTML = '<div class="vs">' + side(a) + '<div class="gap">点差<b class="num">' + Math.round(Math.abs(a.total - b.total) * 10) / 10 + "</b></div>" + side(b) + "</div>" +
+        '<div class="vsbar">' + [a, b].map(t => '<i style="--tc:' + t.color + ";flex:" + Math.max(0, t.total || (a.total + b.total > 0 ? 0 : 1)) + ' 1 0"></i>').join("") + "</div>" +
+        '<div class="vsub"><span>' + detail(a) + "</span><span>" + detail(b) + "</span></div>";
+      return;
+    }
+    const max = Math.max(1, ...T.map(t => t.total));
+    $("score").innerHTML = '<div class="tl">' + T.map(t => '<div class="tr' + (t.members.includes(ME) ? " mine" : "") + '" style="--tc:' + t.color + '"><span class="rk num">' + t.rank + "</span>" +
+      '<div class="nm">' + esc(t.name) + '<span class="mem">' + t.people.slice(0, 4).map(u => esc(who(u).name)).join("・") + (t.people.length > 4 ? " ほか" + (t.people.length - 4) + "人" : "") + "</span></div>" +
+      '<div class="bar"><i style="width:' + Math.max(0, t.total / max * 100) + '%"></i></div><div class="pt num">' + t.total + "<small>pt</small><span>" + detail(t) + "</span></div></div>").join("") + "</div>";
+  }
+
+  function renderMy(){
+    const p = S.people[ME];
+    $("myP").hidden = !p;
+    if (!p) return;
+    const t = cfg.teams.find(x => x.id === p.team), ph = phase();
+    let tx = "";
+    if (ph === "live") tx = !p.full ? "あと <b>" + (cfg.streak - p.n) + "戦</b>で" + cfg.streak + "戦に届きます。" + "それまでは、何位でも点が増えます。"
+      : p.need === 8 ? "次の試合は、何位でも記録更新です！" : p.need ? "次の試合で <b>" + p.need + "位" + (p.need > 1 ? "以内" : "") + "</b>なら記録更新です！"
+      : "次の1試合では更新できませんが、点が下がることはありません。続けて上位をとれば更新できます。";
+    $("my").innerHTML = '<div class="my" style="--tc:' + t.color + '">' + av(ME) + '<div class="big num">' + p.best + "<small>pt</small></div>" +
+      '<div class="tx">' + esc(t.name) + "　" + p.n + "戦<br>" + tx + "</div>" +
+      (ph === "before" ? "" : '<button class="btn mini grad" id="imp" type="button"' + (busy ? " disabled" : "") + ">" + (busy ? "取り込み中…" : "自分の試合を今すぐ反映") + "</button>") + "</div>" +
+      (p.n ? '<div class="chips" style="margin-top:13px">' + chips(p) + '</div><div class="lg">数字は順位（左が古い試合）。色つきが、点に採用されている' + (p.full ? "連続" + cfg.streak + "戦" : "試合") + "です。</div>" : "");
+    if ($("imp")) $("imp").onclick = async () => {
+      busy = true; renderMy();
+      try {
+        const cur = (await C.loadReviewUser(ME)).matches;
+        const r = await C.importReviewSelf(session, { cur, count: 40 });
+        await C.putBattleGames({ [ME]: C.battleRows(cfg, r.list) });   // 新しい試合が無くても、点に入っていない試合があればここで入る
+        ctx.toast(r.added ? "新しい試合を " + r.added + "件 反映しました" : "新しい試合はありませんでした");
+      } catch (e) { ctx.toast("反映できませんでした：" + e.message); }
+      busy = false; render();
+    };
+  }
+
+  function renderPeople(){
+    if (filter && !cfg.teams.some(t => t.id === filter)) filter = "";
+    $("fl").innerHTML = '<button type="button" data-t="" aria-pressed="' + !filter + '">全員</button>' + cfg.teams.map(t => '<button type="button" data-t="' + esc(t.id) + '" style="--tc:' + t.color + '" aria-pressed="' + (filter === t.id) + '">' + esc(t.name) + "</button>").join("");
+    $("fl").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.t; renderPeople(); });
+    const L = Object.values(S.people).filter(p => !filter || p.team === filter)
+      .sort((a, b) => b.best - a.best || a.n - b.n || who(a.uid).name.localeCompare(who(b.uid).name, "ja"));
+    L.forEach((p, i) => { p.rk = i && L[i - 1].best === p.best ? L[i - 1].rk : i + 1; });
+    $("people").innerHTML = L.map(p => { const t = cfg.teams.find(x => x.id === p.team);
+      return '<details class="p' + (p.uid === ME ? " mine" : "") + (p.n ? "" : " zero") + '" data-u="' + esc(p.uid) + '" style="--tc:' + t.color + '"' + (open.has(p.uid) ? " open" : "") + '><summary><span class="rk num">' + (p.n ? p.rk : "—") + "</span>" + av(p.uid) +
+        '<span class="nm">' + esc(who(p.uid).name) + "<small>" + esc(t.name) + "・" + p.n + "戦</small></span>" +
+        '<span class="chips">' + (cfg.streak <= 12 ? chips(p, true) : "") + '</span><span class="pt num">' + p.best + "<small>pt</small></span></summary>" +
+        '<div class="all">' + (p.n ? '<div class="chips">' + chips(p) + '</div><div class="lg">' + (p.full ? (p.from + 1) + "戦目〜" + (p.to + 1) + "戦目を採用（全" + p.n + "戦）" : "全試合を採用（" + cfg.streak + "戦まで あと" + (cfg.streak - p.n) + "戦）") + "</div>"
+          : '<div class="muted">まだ期間中のランク戦がありません</div>') + "</div></details>"; }).join("") || '<div class="wait">メンバーがいません</div>';
+    $("people").querySelectorAll("details").forEach(d => d.ontoggle = () => { if (d.open) open.add(d.dataset.u); else open.delete(d.dataset.u); });
+  }
+
+  function renderRules(){
+    const L = ["期間中のランク戦（ダブルアップ・ノーマルなどは入りません）が、自動で集計されます。",
+      "順位の点は " + cfg.points.map((p, i) => (i + 1) + "位 " + p + "pt").join("、") + "。",
+      "1人の点は、<b>連続する" + cfg.streak + "戦で合計がいちばん高い区間</b>の点です。最大 " + Math.max(...cfg.points) * cfg.streak + "pt。",
+      cfg.streak + "戦に届いていない人は、全試合の合計です。" + cfg.streak + "戦をこえたら、負けても点は下がりません。",
+      { sum: "チームの点は、メンバー全員の点の合計です。", avg: "チームの点は、メンバー全員の点の平均です（試合をしていない人は0ptとして入ります）。", top: "チームの点は、点の高い上位" + cfg.topN + "人の合計です。" }[cfg.mode] + (cfg.teams.some(t => t.bonus) ? "ボーナスの点も足します。" : ""),
+      "試合はおよそ1時間ごとに反映されます。すぐ反映したいときは「自分の試合を今すぐ反映」を押してください。"];
+    $("rules").innerHTML = L.map(x => "<li>" + x + "</li>").join("") + (cfg.note ? "<li>" + esc(cfg.note).replace(/\n/g, "<br>") + "</li>" : "");
+  }
+
+  Promise.all([C.loadMembers(), (C.loadLpCamp || C.loadLpData)().catch(() => null)]).then(([m, l]) => { mem = m || {}; lpm = (l && l.members) || {}; render(); });
+  C.watchBattle((c, g) => { cfg = c; games = g; render(); },
+    () => { if (!cfg) $("msg").innerHTML = '<div class="wait">読み込めませんでした。時間をおいて、ページを読み込み直してください。</div>'; });
+  setInterval(() => { if (cfg && S && !$("main").hidden) renderInfo(); }, 60000);
+})();
+</script>
+</body>
+</html>
