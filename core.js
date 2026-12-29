@@ -110,6 +110,196 @@
   }
 
   /* =============================================================
+     合宿の回（Set18・Set19 …）ごとにページとデータを分ける
+       lboard_index/sets … 合宿の回の一覧（全set共通）
+         { sets: [{ id:"19", name, sub, img, roleIds:[...], enabled, suffix:"", lpSeason }], active:"19", title, subtitle }
+     ・いま開催中の回（active）は、これまでどおりのドキュメント名（members・schedule …）を使う
+       → 毎晩の集計（Worker）や Bot はそのまま動く
+     ・しまった回は、ドキュメント名のうしろに suffix（"__s18" など）を付けたものに写してある
+     ・どの回を見ているかは、メインメニュー（menu.html）で選ぶ（この端末に覚える）
+     ・その回の Discord ロール（roleIds）を持っている人だけ見られる（管理者・運営はぜんぶ見られる）
+     ============================================================= */
+  const SETS_DOC = "sets", SET_LS = "mcc-set", SETS_LS = "mcc-sets-cache";
+  // 回ごとに分けるドキュメント（それ以外の lp・メッセージ・振り返り などは全set共通）
+  const SET_SCOPED = ["members", "schedule", "admission", "album", "awardshow", "yosegaki", "stamp", "stamps", "snapshot",
+    "profile_cards", "tri", "tri_entries", "bingo", "exam", "exam_answers", "nazo", "nazo_state", "home", "registry",
+    "gradpost", "lol", "valo", "games"];
+  const SET_SCOPED_NAMES = {
+    home: "HOMEの設定（タイル・デザイン）", members: "メンバー名簿", schedule: "予定表", registry: "大会の一覧",
+    admission: "入学許可書", album: "合宿のきろく（アルバム）", awardshow: "表彰スライド", yosegaki: "寄せ書き",
+    stamp: "スタンプカードの設定", stamps: "みんなのスタンプ", snapshot: "先生スナップショット", profile_cards: "プロフィールカード",
+    gradpost: "卒業証書の投稿", games: "合宿中の試合数", lol: "LoL 参加者", valo: "VALORANT 参加者",
+    exam: "中間試験", exam_answers: "中間試験の回答", nazo: "謎解きの設定", nazo_state: "謎解きの進み具合",
+    tri: "トライアスロン", tri_entries: "トライアスロンの参加登録", bingo: "ナンバービンゴ"
+  };
+  // 新しい回を始めるとき、ふつうはコピー（両方に残す）にするもの。ほかは前の回に移して空にする
+  const SET_COPY_DEFAULT = ["home", "tri", "tri_entries", "bingo"];
+  const SET_NO_PAGE = /(^|\/)(login|menu)\.html$/i;          // 回を選ばなくてよいページ
+  const SET_NO_CHIP = /(^|\/)(login|menu|award|opening)\.html$/i;   // 右下の「いまの回」札を出さないページ
+  function defaultSets() {
+    return { sets: [{ id: "18", name: "Set18", sub: "", img: "", roleIds: [], enabled: true, suffix: "" }], active: "18",
+      title: "メインメニュー", subtitle: "参加する合宿をえらんでね" };
+  }
+  function normSets(d) {
+    const def = defaultSets(); d = d || {};
+    const sets = (Array.isArray(d.sets) && d.sets.length ? d.sets : def.sets).slice(0, 20).map(s => ({
+      id: String(s.id || "").replace(/[^\w-]/g, "").slice(0, 12) || "x",
+      name: String(s.name || ("Set" + s.id)).slice(0, 40), sub: String(s.sub || "").slice(0, 80),
+      img: typeof s.img === "string" && s.img.length < 400000 ? s.img : "",
+      roleIds: (Array.isArray(s.roleIds) ? s.roleIds : []).map(String).filter(x => /^\d+$/.test(x)).slice(0, 30),
+      enabled: s.enabled !== false, suffix: /^(__s[\w-]+)?$/.test(s.suffix || "") ? (s.suffix || "") : "",
+      lpSeason: typeof s.lpSeason === "string" ? s.lpSeason.replace(/[^\w-]/g, "").slice(0, 20) : undefined,
+      color: /^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : ""
+    }));
+    const active = sets.some(s => s.id === d.active) ? d.active : (sets.find(s => !s.suffix) || sets[0]).id;
+    return { sets, active, title: String(d.title || def.title).slice(0, 40), subtitle: String(d.subtitle == null ? def.subtitle : d.subtitle).slice(0, 80) };
+  }
+  function cachedSets() { try { return normSets(JSON.parse(localStorage.getItem(SETS_LS) || "null")); } catch (e) { return normSets(null); } }
+  // いま見ている回（選んでいなければ開催中の回）
+  function currentSet() {
+    const S = cachedSets();
+    let id = "";
+    try { id = new URLSearchParams(location.search).get("set") || localStorage.getItem(SET_LS) || ""; } catch (e) { }
+    return S.sets.find(s => s.id === id) || S.sets.find(s => s.id === S.active) || S.sets[0];
+  }
+  function chooseSet(id) { try { localStorage.setItem(SET_LS, String(id)); } catch (e) { } }
+  // ドキュメント名を、いま見ている回のものにする
+  function setDocName(name) {
+    if (SET_NO_PAGE.test(location.pathname)) return name;
+    if (SET_SCOPED.indexOf(name) < 0) return name;
+    const s = currentSet();
+    return s && s.suffix ? name + s.suffix : name;
+  }
+  // Firestore の lboard_index/<名前> を、いま見ている回のドキュメントに読みかえる（どのページの読み書きもここを通る）
+  let rawFirestore = null;
+  function scopeDb(db) {
+    if (!db || db.__setScoped) return db;
+    const wrapCol = col => new Proxy(col, { get(t, p) {
+      if (p === "doc") return (n, ...a) => (typeof n === "string" ? t.doc(setDocName(n), ...a) : t.doc(n, ...a));
+      const v = t[p]; return typeof v === "function" ? v.bind(t) : v;
+    } });
+    return new Proxy(db, { get(t, p) {
+      if (p === "__setScoped") return true;
+      if (p === "collection") return (n, ...a) => (n === "lboard_index" ? wrapCol(t.collection(n, ...a)) : t.collection(n, ...a));
+      const v = t[p]; return typeof v === "function" ? v.bind(t) : v;
+    } });
+  }
+  (function installSetScope() {
+    try {
+      if (typeof window.firebase === "undefined" || !firebase.firestore || firebase.__setScope) return;
+      const orig = firebase.firestore;
+      rawFirestore = (...a) => orig.apply(firebase, a);
+      firebase.firestore = new Proxy(orig, { apply(t, th, args) { return scopeDb(Reflect.apply(t, th, args)); } });
+      firebase.__setScope = true;
+    } catch (e) { console.warn("合宿の回の切りかえを入れられませんでした", e); }
+  })();
+  function rawDb() {
+    const fb = CFG.firebase || {};
+    if (!(fb.apiKey && fb.projectId && typeof window.firebase !== "undefined" && firebase.firestore)) return null;
+    if (!firebase.apps.length) firebase.initializeApp(fb);
+    return rawFirestore ? rawFirestore() : firebase.firestore();
+  }
+  async function loadSets() {
+    const db = rawDb();
+    let d = null;
+    try { if (db) { const s = await db.collection("lboard_index").doc(SETS_DOC).get(); d = s.exists ? s.data() : null; } else d = JSON.parse(localStorage.getItem("mcc-lb2-" + SETS_DOC) || "null"); }
+    catch (e) { console.warn("合宿の回の一覧を読めませんでした", e); return cachedSets(); }
+    const S = normSets(d);
+    try { localStorage.setItem(SETS_LS, JSON.stringify(S)); } catch (e) { }
+    return S;
+  }
+  async function saveSets(S) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const c = normSets(S); c.updatedAt = Date.now();
+    const db = rawDb();
+    if (db) await db.collection("lboard_index").doc(SETS_DOC).set(c);
+    else localStorage.setItem("mcc-lb2-" + SETS_DOC, JSON.stringify(c));
+    try { localStorage.setItem(SETS_LS, JSON.stringify(c)); } catch (e) { }
+    return c;
+  }
+  // その回を見られるか（管理者・運営はいつでも。ロールの指定がない回はだれでも）
+  function canSeeSet(set, session) {
+    if (!set) return false;
+    session = session || Session.get();
+    if (isAdmin(session)) return true;
+    const roles = (session && session.discord && session.discord.roles) || [];
+    if (isStaffRoles(roles)) return true;
+    if (set.enabled === false) return false;
+    if (!set.roleIds || !set.roleIds.length) return true;
+    return roles.some(r => r && set.roleIds.indexOf(String(r.id)) >= 0);
+  }
+  // その回のメンバーか（LPランキングなどで、ほかの回の人を出さないため）。roles … その人のロール [{id}]
+  function inSetRoles(roles, set) {
+    set = set || currentSet();
+    if (!set || !set.roleIds || !set.roleIds.length) return true;
+    return (roles || []).some(r => r && set.roleIds.indexOf(String(r.id || r)) >= 0);
+  }
+  /* ページを開いたとき：見られない回なら メインメニューへ。回の一覧が変わっていたら（新しい回を始めた直後など）読み直す */
+  async function guardSet(session) {
+    if (SET_NO_PAGE.test(location.pathname)) return;
+    const before = currentSet();
+    const S = await loadSets();
+    const now = currentSet();
+    if (!before || !now || before.id !== now.id || before.suffix !== now.suffix) { location.reload(); return; }
+    if (!canSeeSet(now, session)) {
+      // ロールが付いたばかりかもしれないので、一度だけ Discord から取り直す
+      const s2 = await refreshMyRoles(session, true);
+      if (!canSeeSet(now, s2)) location.replace("menu.html?denied=" + encodeURIComponent(now.id));
+    }
+    try { const q = new URLSearchParams(location.search).get("set"); if (q && S.sets.some(x => x.id === q)) chooseSet(q); } catch (e) { }
+  }
+  // 右下の札「🗂 Set19 ▸ メインメニュー」
+  function setChip() {
+    if (SET_NO_CHIP.test(location.pathname) || document.getElementById("setChip")) return;
+    const s = currentSet(); if (!s) return;
+    const a = document.createElement("a");
+    a.id = "setChip"; a.href = "menu.html"; a.title = "メインメニュー（合宿の回をえらぶ）";
+    a.textContent = "🗂 " + s.name + (s.suffix ? "（記録）" : "") + " ▸ メインメニュー";
+    a.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:900;background:rgba(35,56,77,.88);color:#fff;font:900 12px/1.2 'Zen Kaku Gothic New',sans-serif;" +
+      "padding:7px 12px;border-radius:999px;text-decoration:none;box-shadow:0 6px 16px rgba(0,0,0,.2)";
+    document.body.appendChild(a);
+  }
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setChip); else setTimeout(setChip, 0);
+  }
+  /* 新しい回を始める（メインメニューの管理者ボタン）
+     いま開催中の回のドキュメントを "__s<その回>" に写し、items で「move」にしたものは空にする。
+     o = { id:"19", name:"Set19", sub, roleIds, items: { members:"move", home:"copy", ... } } */
+  async function startNewSet(o, onLog) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const db = rawDb(); if (!db) throw new Error("データベースにつながっていません");
+    const log = m => { try { onLog && onLog(m); } catch (e) { } };
+    const S = await loadSets();
+    const cur = S.sets.find(s => s.id === S.active);
+    const id = String(o.id || "").replace(/[^\w-]/g, "");
+    if (!id) throw new Error("新しい回のIDを入れてください（例 19）");
+    if (S.sets.some(s => s.id === id)) throw new Error("その回はもうあります");
+    const suf = "__s" + cur.id;
+    const col = db.collection("lboard_index");
+    for (const n of SET_SCOPED) {
+      const how = (o.items && o.items[n]) || (SET_COPY_DEFAULT.indexOf(n) >= 0 ? "copy" : "move");
+      const snap = await col.doc(n).get();
+      if (!snap.exists) continue;
+      log((SET_SCOPED_NAMES[n] || n) + " を " + cur.name + " に保存…");
+      await col.doc(n + suf).set(snap.data());
+      // 写せたかたしかめてから空にする
+      const chk = await col.doc(n + suf).get();
+      if (!chk.exists) throw new Error((SET_SCOPED_NAMES[n] || n) + " を保存できませんでした。ここで止めます");
+      if (how === "move") { await col.doc(n).delete(); log("　→ " + (o.name || "新しい回") + " では空から"); }
+      else log("　→ " + (o.name || "新しい回") + " にも同じものを残しました");
+    }
+    const next = normSets(Object.assign({}, S, {
+      sets: S.sets.map(s => s.id === cur.id ? Object.assign({}, s, { suffix: suf, lpSeason: s.lpSeason || ("set" + s.id) }) : s)
+        .concat([{ id, name: o.name || ("Set" + id), sub: o.sub || "", img: o.img || "", roleIds: o.roleIds || [], enabled: true, suffix: "", lpSeason: "" }]),
+      active: id
+    }));
+    await saveSets(next);
+    chooseSet(id);
+    log("✅ " + next.sets.find(s => s.id === id).name + " を始めました");
+    return next;
+  }
+
+  /* =============================================================
      セッション（ログイン状態）
      ============================================================= */
   const SESSION_KEY = "mcc-lb2-session";
@@ -126,7 +316,7 @@
     },
     // 未ログインなら login.html へ（?board= を引き継ぐ）
     require() {
-      if (this.isComplete()) return this.get();
+      if (this.isComplete()) { const s = this.get(); setTimeout(() => guardSet(s).catch(e => console.warn(e)), 0); return s; }
       const p = new URLSearchParams(location.search);
       const q = p.get("board") ? ("?board=" + encodeURIComponent(p.get("board"))) : "";
       location.replace("login.html" + q);
@@ -1411,13 +1601,15 @@
      初回描画をこれで行うことで、Firestore の応答を待つ間に
      既定の並び順が一瞬見えてしまうのを防ぐ。 */
   const HOME_CACHE_KEY = "mcc-lb2-home-cache";
+  // 合宿の回ごとにHOMEの設定がちがうので、覚えておく場所も回ごとに分ける
+  const homeCacheKey = () => { const st = currentSet(); return HOME_CACHE_KEY + (st ? ":" + st.id + (st.suffix || "") : ""); };
   function cacheHomeConfig(cfg) {
-    try { localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(cfg)); } catch (e) { }
+    try { localStorage.setItem(homeCacheKey(), JSON.stringify(cfg)); } catch (e) { }
   }
   // 同期的に返る（await 不要）。キャッシュが無ければ null。
   function cachedHomeConfig() {
     try {
-      const raw = localStorage.getItem(HOME_CACHE_KEY);
+      const raw = localStorage.getItem(homeCacheKey());
       if (raw) return normHomeConfig(JSON.parse(raw));
     } catch (e) { }
     return null;
@@ -1669,6 +1861,8 @@
      合宿まわり（卒業証書・表彰スライド・寄せ書き・入学許可書・担当の先生）は
      CAMP_LP_SEASON のシーズンを読む（切りかえ前なら、いまの lp がそれ）。
      ============================================================= */
+  // 合宿まわりが使うLPのシーズン：見ている回に lpSeason があればそれ（""＝いまのシーズン）。なければ set18
+  const campLpSeason = () => { const s = currentSet(); return s && typeof s.lpSeason === "string" ? s.lpSeason : "set18"; };
   const CAMP_LP_SEASON = "set18";
   async function loadLpSeason(key) {
     if (!key) return loadLpData();
@@ -1679,7 +1873,7 @@
     }
     return loadLpData();   // まだ切りかえていない＝いまのシーズンがそれ
   }
-  const loadLpCamp = () => loadLpSeason(CAMP_LP_SEASON);
+  const loadLpCamp = () => loadLpSeason(campLpSeason());
 
   /* 新しいシーズンを始める（管理コンソール →「LP」）
      1) いまの lp を丸ごと lp_<archiveKey> に写す（記録・しめきり・並び順・名簿もそのまま）
@@ -1843,13 +2037,13 @@
      ★ これまではログインした時点のロールのままだったので、あとから「生徒」ロールを付けた人が
         LPランキングで「その他」に入ったままになっていた。 */
   let myRolesP = null;
-  function refreshMyRoles(session) {
-    if (myRolesP) return myRolesP;
+  function refreshMyRoles(session, force) {
+    if (myRolesP && !force) return myRolesP;
     myRolesP = (async () => {
       session = session || Session.get();
       if (!session || !session.discord || !session.discord.id) return session;
       const flag = "mcc-lb2-roles-fresh-" + session.discord.id + "-" + dayKey();
-      try { if (localStorage.getItem(flag)) return session; } catch (e) { }
+      try { if (!force && localStorage.getItem(flag)) return session; } catch (e) { }
       try {
         const m = await Promise.race([DiscordAuth.guildMember(session.discord.id), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 6000))]);
         if (m && m.inGuild && Array.isArray(m.roles)) {
@@ -3102,7 +3296,10 @@
     const p = Session.toPlayer(session);
     if (!p) return false;
     syncMyRank(session).catch(() => {});
-    const flag = "mcc-lb2-member-done-" + p.id + "-" + dayKey();
+    // 見られない回の名簿には入れない（メインメニューなど回を選ばないページでも入れない）
+    // しまった回（記録）の名簿にも入れない
+    if (SET_NO_PAGE.test(location.pathname) || !canSeeSet(currentSet(), session) || (currentSet() || {}).suffix) return false;
+    const flag = "mcc-lb2-member-done-" + p.id + "-" + (currentSet() || {}).id + "-" + dayKey();
     try { if (!force && localStorage.getItem(flag)) return false; } catch (e) { }
 
     // ランクは rankLogin に入れる（毎日の自動集計が書く rank を古い値で上書きしないため）
@@ -6695,6 +6892,7 @@
 
   /* ---- 公開 ---- */
   window.LBCore = {
+    loadSets, saveSets, normSets, cachedSets, currentSet, chooseSet, canSeeSet, inSetRoles, startNewSet, campLpSeason, SET_SCOPED, SET_SCOPED_NAMES, SET_COPY_DEFAULT,
     VERSION: "5.3",           // 各ページはこれを見て core.js が古くないか判定する
     SEATS_PER_TABLE,
     pointsFor, makeStore,

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>メインメニュー ｜ クラウドハッシュテイル校 TOOLS</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#7CA455">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=5.3">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+/* =============================================================
+   menu.html — メインメニュー（ログインしたら最初に来るページ・全set共通）
+   ・合宿の回（Set18・Set19 …）のPOPを並べる。押すとその回のHOME（home.html）へ
+   ・その回の Discord ロールを持っている人にだけPOPが出る（管理者・運営はぜんぶ見える）
+   ・回の名前・画像・ロール、新しい回を始める は 管理者だけ（このページの下）
+   ============================================================= */
+.panel{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;box-shadow:var(--shadow-soft);overflow:hidden;margin-bottom:14px}
+.phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 17px;border-bottom:1px solid var(--border)}
+.phead h2{font-size:15px;font-weight:900}
+.phead .sub{font-size:11px;color:var(--muted)}
+.pbody{padding:14px 17px 17px}
+.spacer{flex:1}
+.muted{font-size:12px;color:var(--muted);line-height:1.7}
+.btn{border:none;border-radius:14px;padding:11px 20px;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;color:#fff;
+  background:linear-gradient(135deg,#9DBB72,#6E9147);box-shadow:0 10px 22px -12px #6E9147;transition:transform .12s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{transform:translateY(-1px)} .btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--border);box-shadow:none}
+.btn.danger{background:linear-gradient(135deg,#E9806F,#C8372D);box-shadow:0 10px 22px -12px #C8372D}
+.btn.sm{padding:7px 13px;font-size:12.5px;border-radius:11px}
+input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:11px;background:var(--surface);color:var(--ink);font-family:inherit;font-size:13px;padding:8px 10px;width:100%;box-sizing:border-box}
+
+.hello{margin:6px 0 18px}
+.hello h2{font-family:"Mochiy Pop One",sans-serif;font-size:clamp(24px,4.6vw,36px);line-height:1.25}
+.hello p{color:var(--muted);font-weight:700;margin-top:6px}
+/* 合宿の回のPOP */
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:22px}
+.setpop{position:relative;display:block;border-radius:24px;overflow:hidden;text-decoration:none;color:#fff;min-height:220px;cursor:pointer;
+  background:linear-gradient(135deg,var(--c1,#9DBB72),var(--c2,#4E7A2E));box-shadow:0 18px 34px -18px rgba(40,60,20,.55);transition:transform .15s,box-shadow .15s}
+.setpop:hover{transform:translateY(-3px);box-shadow:0 24px 40px -18px rgba(40,60,20,.6)}
+.setpop .bg{position:absolute;inset:0;background-size:cover;background-position:center}
+.setpop .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55))}
+.setpop .in{position:relative;z-index:1;height:100%;min-height:220px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px 22px}
+.setpop .nm{font-family:"Mochiy Pop One",sans-serif;font-size:42px;line-height:1.1;text-shadow:0 4px 0 rgba(0,0,0,.2)}
+.setpop .sb{font-weight:900;font-size:14px;margin-top:6px;opacity:.95}
+.setpop .tags{position:absolute;left:16px;top:14px;z-index:1;display:flex;gap:6px;flex-wrap:wrap}
+.setpop .tag{background:rgba(255,255,255,.92);color:#2E4A1A;font-weight:900;font-size:11.5px;padding:4px 10px;border-radius:999px}
+.setpop .tag.live{background:#FFE45C;color:#3B2A8F}
+.setpop .tag.lock{background:rgba(35,56,77,.85);color:#fff}
+.setpop .go{position:absolute;right:16px;bottom:16px;z-index:1;background:#fff;color:#2E4A1A;font-weight:900;font-size:13px;padding:7px 14px;border-radius:999px}
+.setpop.off{filter:grayscale(.7);opacity:.75}
+.empty{padding:26px;text-align:center;color:var(--muted);font-weight:700;line-height:1.9}
+/* 管理 */
+.adm{border:2px dashed color-mix(in srgb,#7CA455 50%,var(--border))}
+.adm h4{font-size:13.5px;font-weight:900;margin:16px 0 8px}
+.adm h4:first-child{margin-top:0}
+.sbox{border:1.5px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
+.sbox .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.sbox label.lb{display:block;font-size:11px;font-weight:900;color:var(--muted);margin:8px 0 4px}
+.rolepick{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;padding:2px}
+.rolepick label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--border);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900;cursor:pointer;background:var(--surface)}
+.rolepick label.on{border-color:#7CA455;background:color-mix(in srgb,#7CA455 14%,var(--surface))}
+.rolepick .dot{width:9px;height:9px;border-radius:50%}
+.imgpv{width:120px;height:68px;border-radius:10px;object-fit:cover;background:var(--surface-2,#eef3e6)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
+.items .it{display:flex;align-items:center;gap:8px;border:1.5px solid var(--border);border-radius:10px;padding:6px 10px;font-size:12.5px;font-weight:900}
+.items .it span{flex:1}
+.items select{width:auto;padding:4px 6px;font-size:12px}
+.log{white-space:pre-wrap;font-family:"Space Grotesk","Zen Kaku Gothic New",monospace;font-size:12px;background:var(--surface-2,#f4f7ee);border-radius:10px;padding:10px;margin-top:8px;max-height:220px;overflow:auto;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <div class="brandmark"><img src="assets/emblem.png" alt="クラウドハッシュテイル校" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
+      <div>
+        <h1>クラウドハッシュテイル校 TOOLS</h1>
+        <div class="sub">メインメニュー</div>
+      </div>
+    </div>
+    <span class="badge" id="roleBadge">—</span>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="logoutBtn">ログアウト</button>
+    <button class="iconbtn" id="themeBtn">🌙</button>
+  </div>
+
+  <div class="mecard">
+    <img id="meAvatar" alt="">
+    <div class="who">
+      <div class="nm" id="meName">—</div>
+      <div class="rid num" id="meRiot">—</div>
+      <div class="rank" id="meRank">—</div>
+      <div class="roles" id="meRoles"></div>
+    </div>
+  </div>
+
+  <div class="hello"><h2 id="mTitle">メインメニュー</h2><p id="mSub">参加する合宿をえらんでね</p></div>
+  <div class="sets" id="sets"><div class="empty">読み込み中…</div></div>
+  <div class="muted" style="text-align:center;margin:-8px 0 20px">ロールが付いたのに出てこないときは <button class="btn ghost sm" id="reRoles" type="button">🔄 ロールを読み直す</button></div>
+
+  <div class="panel adm" id="admin" style="display:none">
+    <div class="phead"><h2>⚙️ 合宿の回の設定</h2><span class="sub">管理者にだけ見えています</span></div>
+    <div class="pbody">
+      <h4>メインメニューの見出し</h4>
+      <div class="sbox"><div class="row"><input type="text" id="aTitle" placeholder="メインメニュー" style="flex:1;min-width:180px"><input type="text" id="aSub" placeholder="参加する合宿をえらんでね" style="flex:2;min-width:220px"></div></div>
+      <h4>回ごとの設定 <span class="muted" style="font-weight:700">（見られるのは、えらんだロールを持つ人だけ。ロールを1つもえらばないと、だれでも見られます）</span></h4>
+      <div id="aSets"></div>
+      <div class="row" style="display:flex;gap:8px;align-items:center"><button class="btn" id="aSave" type="button">保存</button><span class="muted" id="aStat"></span></div>
+
+      <h4 style="margin-top:22px">🚀 新しい合宿の回を始める</h4>
+      <div class="sbox">
+        <div class="muted">いま開催中の回（<b id="aCurName">—</b>）のデータを「記録」として保存して、新しい回を始めます。<br>
+          ・前の回は、メインメニューの POP からそのまま見られます（データは消えません）<br>
+          ・毎晩の集計や Discord Bot は、新しい回のデータで動きます<br>
+          ・下の一覧で「前の回に移す」にしたものは、新しい回では空から始まります。「両方に残す」は同じものを新しい回にも残します</div>
+        <div class="row"><input type="text" id="nId" placeholder="回のID（例 19）" style="width:130px"><input type="text" id="nName" placeholder="名前（例 Set19）" style="width:180px"><input type="text" id="nSub" placeholder="ひとこと（例 2027冬 合宿）" style="flex:1;min-width:200px"></div>
+        <label class="lb">新しい回を見られるロール</label><div class="rolepick" id="nRoles"></div>
+        <label class="lb">データの引きつぎ</label><div class="items" id="nItems"></div>
+        <div class="row" style="margin-top:12px"><button class="btn danger" id="nGo" type="button">この内容で新しい回を始める</button></div>
+        <div class="log" id="nLog"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="core.js?v=20261230"></script>
+<script src="home-common.js?v=20261230"></script>
+<script>
+(function(){
+  "use strict";
+  const C = window.LBCore;
+  const $ = id => document.getElementById(id);
+  let session = C.Session.require();
+  if (!session) return;
+  if (!C.loadSets) { $("sets").innerHTML = '<div class="empty">ページを読み込み直してください（Ctrl+F5）。古いファイルが残っています。</div>'; return; }
+  const ctx = window.MCCHome.boot(session);
+  const toast = ctx.toast;
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const IS_ADMIN = C.isAdmin(session);
+  const PALETTE = [["#9DBB72", "#4E7A2E"], ["#7FB6FF", "#3D5FD9"], ["#FF9AC0", "#B8457A"], ["#FFC46B", "#D9742A"], ["#B49CFF", "#6440D0"]];
+  let S = null, ROLES = [];
+
+  function render(){
+    $("mTitle").textContent = S.title; $("mSub").textContent = S.subtitle;
+    const vis = S.sets.filter(s => C.canSeeSet(s, session) && (s.enabled || IS_ADMIN));
+    // 開催中の回を先頭に、あとは新しい順
+    vis.sort((a, b) => (b.id === S.active) - (a.id === S.active) || String(b.id).localeCompare(String(a.id), "ja", { numeric: true }));
+    $("sets").innerHTML = vis.length ? vis.map((s, i) => {
+      const p = PALETTE[S.sets.indexOf(s) % PALETTE.length], c1 = s.color || p[0];
+      const locked = s.roleIds.length && !rolesHave(s);
+      return '<a class="setpop' + (s.enabled ? "" : " off") + '" data-set="' + esc(s.id) + '" href="home.html?set=' + encodeURIComponent(s.id) + '" style="--c1:' + c1 + ";--c2:" + (s.color ? "#2b3b20" : p[1]) + '">' +
+        (s.img ? '<div class="bg" style="background-image:url(' + esc(s.img) + ')"></div>' : "") +
+        '<div class="tags">' + (s.id === S.active ? '<span class="tag live">🔥 開催中</span>' : '<span class="tag">📦 記録</span>') +
+          (!s.enabled ? '<span class="tag lock">非公開</span>' : "") + (IS_ADMIN && locked ? '<span class="tag lock">🔒 ロールなし（管理者なので見えています）</span>' : "") + "</div>" +
+        '<div class="in"><div class="nm">' + esc(s.name) + "</div>" + (s.sub ? '<div class="sb">' + esc(s.sub) + "</div>" : "") + "</div>" +
+        '<span class="go">ひらく →</span></a>';
+    }).join("") : '<div class="empty" style="grid-column:1/-1">まだ見られる合宿がありません。<br>運営から合宿のロールをもらったら、下の「ロールを読み直す」を押してね。</div>';
+    $("sets").querySelectorAll("[data-set]").forEach(a => a.onclick = () => C.chooseSet(a.dataset.set));
+    if (IS_ADMIN) renderAdmin();
+  }
+  const rolesHave = s => ((session.discord && session.discord.roles) || []).some(r => s.roleIds.indexOf(String(r.id)) >= 0);
+
+  /* ---------------- 管理者 ---------------- */
+  const rolePick = (boxId, ids) => {
+    const box = $(boxId);
+    box.innerHTML = ROLES.length ? ROLES.filter(r => r.name !== "@everyone").map(r => '<label class="' + (ids.indexOf(r.id) >= 0 ? "on" : "") + '"><input type="checkbox" value="' + esc(r.id) + '"' + (ids.indexOf(r.id) >= 0 ? " checked" : "") + ' hidden>' +
+      '<span class="dot" style="background:' + (r.color ? "#" + Number(r.color).toString(16).padStart(6, "0") : "#99A") + '"></span>' + esc(r.name) + "</label>").join("")
+      : '<span class="muted">Discordのロールを読み込めませんでした（Worker の Bot 設定を確認してください）。ロールIDを「,」区切りで入れることもできます：</span><input type="text" class="rawIds" value="' + esc(ids.join(",")) + '">';
+    box.querySelectorAll("label").forEach(l => l.querySelector("input").onchange = e => l.classList.toggle("on", e.target.checked));
+  };
+  const pickedRoles = box => { const raw = box.querySelector(".rawIds"); return raw ? raw.value.split(/[,\s]+/).filter(x => /^\d+$/.test(x)) : [...box.querySelectorAll("input:checked")].map(i => i.value); };
+  function renderAdmin(){
+    $("admin").style.display = "";
+    $("aTitle").value = S.title; $("aSub").value = S.subtitle;
+    const cur = S.sets.find(s => s.id === S.active);
+    $("aCurName").textContent = cur ? cur.name : "—";
+    $("aSets").innerHTML = S.sets.map((s, i) => '<div class="sbox" data-i="' + i + '" data-img="' + esc(s.img) + '"><b>' + esc(s.name) + "</b> <span class=\"muted\">ID " + esc(s.id) + (s.id === S.active ? "・開催中（いまのデータ）" : "・記録（" + esc(s.suffix) + " に保存）") + "</span>" +
+      '<div class="row"><input type="text" class="sName" value="' + esc(s.name) + '" placeholder="名前" style="width:160px"><input type="text" class="sSub" value="' + esc(s.sub) + '" placeholder="ひとこと" style="flex:1;min-width:180px">' +
+      '<label style="font-size:12.5px;font-weight:900"><input type="checkbox" class="sOn"' + (s.enabled ? " checked" : "") + '> 公開</label>' +
+      '<label style="font-size:12.5px;font-weight:900">色 <input type="color" class="sColor" value="' + esc(s.color || PALETTE[i % PALETTE.length][0]) + '" style="width:40px;height:30px;padding:0;border:none;background:none"></label></div>' +
+      '<label class="lb">POPの画像</label><div class="row"><img class="imgpv" src="' + esc(s.img) + '"' + (s.img ? "" : ' style="visibility:hidden"') + '><button class="btn ghost sm sImg" type="button">画像を選ぶ</button><button class="btn ghost sm sImgRm" type="button"' + (s.img ? "" : ' style="display:none"') + ">外す</button></div>" +
+      '<label class="lb">見られるロール</label><div class="rolepick" id="rp' + i + '"></div></div>').join("");
+    S.sets.forEach((s, i) => rolePick("rp" + i, s.roleIds));
+    $("aSets").querySelectorAll(".sbox").forEach(b => {
+      const pv = b.querySelector(".imgpv"), rm = b.querySelector(".sImgRm");
+      const set = d => { b.dataset.img = d; pv.src = d; pv.style.visibility = d ? "" : "hidden"; rm.style.display = d ? "" : "none"; $("aStat").textContent = "「保存」で反映されます"; };
+      rm.onclick = () => set("");
+      b.querySelector(".sImg").onclick = () => pickImg(set);
+    });
+    // 新しい回
+    if (!$("nItems").dataset.done) {
+      $("nItems").dataset.done = "1";
+      const nextId = String((parseInt(S.active, 10) || 0) + 1);
+      $("nId").value = nextId; $("nName").value = "Set" + nextId;
+      rolePick("nRoles", []);
+      $("nItems").innerHTML = C.SET_SCOPED.map(n => '<div class="it"><span>' + esc(C.SET_SCOPED_NAMES[n] || n) + '</span><select data-n="' + n + '"><option value="move"' + (C.SET_COPY_DEFAULT.indexOf(n) < 0 ? " selected" : "") + '>前の回に移す（新しい回は空）</option><option value="copy"' + (C.SET_COPY_DEFAULT.indexOf(n) >= 0 ? " selected" : "") + ">両方に残す</option></select></div>").join("");
+    }
+  }
+  function pickImg(cb){
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const url = URL.createObjectURL(f), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 900 / Math.max(im.width, im.height)), cv = document.createElement("canvas");
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        let d = cv.toDataURL("image/webp", .8); if (!/^data:image\/webp/.test(d)) d = cv.toDataURL("image/jpeg", .8);
+        if (d.length > 390000) d = cv.toDataURL("image/jpeg", .6);
+        if (d.length > 390000) { toast("画像が大きすぎます。もう少し小さい画像にしてください"); return; }
+        cb(d);
+      };
+      im.src = url;
+    };
+    inp.click();
+  }
+  $("aSave").onclick = async () => {
+    const next = Object.assign({}, S, { title: $("aTitle").value.trim(), subtitle: $("aSub").value.trim(),
+      sets: S.sets.map((s, i) => { const b = $("aSets").querySelector('.sbox[data-i="' + i + '"]');
+        return Object.assign({}, s, { name: b.querySelector(".sName").value.trim() || s.name, sub: b.querySelector(".sSub").value.trim(), enabled: b.querySelector(".sOn").checked,
+          color: b.querySelector(".sColor").value, img: b.dataset.img || "", roleIds: pickedRoles($("rp" + i)) }); }) });
+    try { S = await C.saveSets(next); $("aStat").textContent = "保存しました"; render(); } catch (e) { $("aStat").textContent = "保存できませんでした：" + e.message; }
+  };
+  $("nGo").onclick = async () => {
+    const id = $("nId").value.trim(), name = $("nName").value.trim() || ("Set" + id);
+    const cur = S.sets.find(s => s.id === S.active);
+    if (!id) { toast("回のIDを入れてください"); return; }
+    const items = {}; $("nItems").querySelectorAll("select").forEach(x => items[x.dataset.n] = x.value);
+    const moved = Object.keys(items).filter(k => items[k] === "move").map(k => C.SET_SCOPED_NAMES[k] || k);
+    if (!confirm("「" + name + "」を始めます。\n\n・いまのデータは「" + cur.name + "」の記録として保存します\n・新しい回では空から：" + (moved.join("・") || "なし") + "\n\nよろしいですか？")) return;
+    const log = $("nLog"); log.style.display = "block"; log.textContent = "";
+    $("nGo").disabled = true;
+    try {
+      S = await C.startNewSet({ id, name, sub: $("nSub").value.trim(), roleIds: pickedRoles($("nRoles")), items }, m => { log.textContent += m + "\n"; log.scrollTop = log.scrollHeight; });
+      toast("「" + name + "」を始めました！");
+      delete $("nItems").dataset.done; render();
+    } catch (e) { log.textContent += "⚠️ " + e.message + "\n"; toast(e.message); }
+    $("nGo").disabled = false;
+  };
+
+  $("reRoles").onclick = async () => {
+    $("reRoles").disabled = true;
+    session = await C.refreshMyRoles(session, true);
+    window.MCCHome.boot(session);
+    render(); toast("ロールを読み直しました");
+    $("reRoles").disabled = false;
+  };
+
+  (async () => {
+    // ロールは毎回 Discord から取り直す（あとから合宿のロールが付いた人もすぐ見られるように）
+    session = await C.refreshMyRoles(session, true).catch(() => session) || session;
+    S = await C.loadSets();
+    if (IS_ADMIN && C.DiscordAuth) { try { const r = await C.DiscordAuth.guildRoles(); ROLES = (r && r.roles) || []; } catch (e) { ROLES = []; } }
+    render();
+    const den = new URLSearchParams(location.search).get("denied");
+    if (den) { const s = S.sets.find(x => x.id === den); toast("「" + (s ? s.name : den) + "」のページを見るには、その合宿のロールが必要です"); }
+  })().catch(e => { $("sets").innerHTML = '<div class="empty">読み込めませんでした：' + esc(e.message) + "</div>"; });
+})();
+</script>
+</body>
+</html>

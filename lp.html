@@ -269,7 +269,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261201"></script>
+<script src="core.js?v=20261230"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -928,6 +928,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     opened = null;
     if ($("errBox")) $("errBox").style.display = "none";
     rows = Object.values(lp.members || {});
+    // 合宿の回ごと：その回のロールを持つ人だけ（ロールの指定がない回はみんな）
+    if (C.inSetRoles) rows = rows.filter(m => C.inSetRoles(m.roles || []));
     // 期間はいつも「基準日から今日まで」（基準日が無いうちは直近30日）
     step("並び順の割り当て", assignGroups);
     step("並べ替え",       sortRows);
@@ -941,7 +943,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
      しまったシーズンが無いうちはタブを出さない。URL の ?s=set18 でも開ける */
   let curLp = null, seasonKey = "";
   try { seasonKey = new URLSearchParams(location.search).get("s") || localStorage.getItem("mcc-lp-season") || ""; } catch(e){}
-  function renderTabs(){
+  var renderTabs = function(){
     const box = $("seasonTabs");
     const list = (curLp && curLp.seasons) || [];
     if (!list.length){ box.style.display = "none"; return; }
@@ -966,8 +968,12 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     catch(e){ showErr("シーズンの読み込み", e); }
   }
 
+  // 合宿の回で見るシーズンが決まっているとき（Set18の記録 → set18、いまの回 → いまのシーズン）は、タブを出さずにそれを開く
+  const SET_LP = C.currentSet && C.currentSet() && typeof C.currentSet().lpSeason === "string" ? C.currentSet().lpSeason : null;
+  if (SET_LP !== null){ const _rt = renderTabs; renderTabs = () => { $("seasonTabs").style.display = "none"; }; }
   C.loadLpData().then(d => {
     curLp = d;
+    if (SET_LP !== null) seasonKey = SET_LP;
     if (seasonKey && !(d.seasons || []).some(x => x.key === seasonKey)) seasonKey = "";
     if (!C.loadLpSeason) seasonKey = "";
     openSeason(seasonKey);

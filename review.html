@@ -316,7 +316,7 @@ button.rk:hover{background:var(--surface-2)}
 <div id="toast2" class="toast2" hidden></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261211"></script>
+<script src="core.js?v=20261230"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -825,12 +825,13 @@ function lpmLater(){
   if(S.lpmAt||S.lpmBusy)return;
   S.lpmBusy=true;
   (async()=>{
-    const c=await CACHE.get('lpm');
+    const c=await CACHE.get('lpm2');
     if(c&&c.data&&Date.now()-c.t<24*3600e3){S.lpm=c.data;S.lpmAt=c.t;return}
     const lp=await C.loadLpData();const m={};
-    Object.entries((lp&&lp.members)||{}).forEach(([id,x])=>{m[id]={name:x.name||'',avatar:x.avatar||''}});
-    S.lpm=m;S.lpmAt=Date.now();CACHE.set('lpm',{t:S.lpmAt,data:m});
-  })().catch(()=>{}).then(()=>{S.lpmBusy=false;if(S.view==='all')renderAll()});
+    // roles … 合宿の回（Set18／Set19）ごとに分けるため
+    Object.entries((lp&&lp.members)||{}).forEach(([id,x])=>{m[id]={name:x.name||'',avatar:x.avatar||'',roles:(x.roles||[]).map(r=>String(r&&r.id||r))}});
+    S.lpm=m;S.lpmAt=Date.now();CACHE.set('lpm2',{t:S.lpmAt,data:m});
+  })().catch(()=>{S.lpmAt=S.lpmAt||1}).then(()=>{S.lpmBusy=false;if(S.view==='all')renderAll()});
 }
 function mergeQ(byq,q){
   const out={n:0,sum:0,t4:0,w:0,dmg:0,lv:0,comp:{},aug:{},trait:{},unit:{},item:{}};
@@ -841,10 +842,20 @@ function mergeQ(byq,q){
   });
   return out;
 }
+/* 合宿の回（Set18／Set19）ごとに分ける：その回のロールを持っている人だけ「みんなの統計」に出す */
+const setOn=()=>{const st=C.currentSet&&C.currentSet();return !!(st&&st.roleIds&&st.roleIds.length)};
+function inSet(uid){
+  if(!setOn()||isPro(uid))return true;
+  const m=S.lpm[uid];
+  if(uid===ME&&!m)return C.inSetRoles((session.discord&&session.discord.roles)||[]);
+  return !!(m&&C.inSetRoles(m.roles||[]));
+}
 async function renderAll(){
   const v=$('#v-all');
   if(!S.idx){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';try{S.idx=await C.loadReviewIdx();S.idxAt=Date.now()}catch(e){S.idx={users:{},sets:[]}}}
   lpmLater();
+  // 合宿の回ごとに分ける：名前とロールを読み終わるまで待つ
+  if(setOn()&&!S.lpmAt){v.innerHTML='<div class="panel"><div class="empty">読み込み中…</div></div>';return}
   // 名簿は5分に1回だけ確かめる。だれかの試合が増えていたら、みんなの集計を読み直す
   if(S.idx&&S.idxAt&&Date.now()-S.idxAt>5*60e3){S.idxAt=Date.now();C.loadReviewIdx().then(x=>{const ch=x.at!==S.idx.at;S.idx=x;if(ch){S.sums={};S.boards={};if(S.view==='all')renderAll()}}).catch(()=>{})}
   const sets=S.idx.sets;
@@ -853,7 +864,7 @@ async function renderAll(){
   let sm;
   try{sm=await sumOf(st)}catch(e){v.innerHTML='<div class="panel"><div class="empty">読み込めませんでした：'+esc(e.message)+'</div></div>';return}
   const q=S.ui.aq;
-  const people=Object.entries(sm).map(([uid,byq])=>Object.assign({uid},mergeQ(byq,q))).filter(p=>p.n>0);
+  const people=Object.entries(sm).filter(([uid])=>inSet(uid)).map(([uid,byq])=>Object.assign({uid},mergeQ(byq,q))).filter(p=>p.n>0);
   const tot=people.reduce((o,p)=>{['n','sum','t4','w'].forEach(k=>o[k]+=p[k]);return o},{n:0,sum:0,t4:0,w:0});
   const avAll=tot.n?tot.sum/tot.n:NaN;
   // みんなの盤面 → 構成にまとめる（8割のコマが同じなら同じ構成）
@@ -861,7 +872,7 @@ async function renderAll(){
   const needB=S.ui.akind==='board';
   if(needB&&!S.boards[st])boardsLater(st);
   const brd=S.boards[st]||{},bLoading=needB&&!S.boards[st];
-  const allB=[];Object.entries(brd).forEach(([uid,arr])=>arr.forEach(b=>{if(q==='all'||b.g===q)allB.push(Object.assign({uid},b))}));
+  const allB=[];Object.entries(brd).filter(([uid])=>inSet(uid)).forEach(([uid,arr])=>arr.forEach(b=>{if(q==='all'||b.g===q)allB.push(Object.assign({uid},b))}));
   const cl=R.clusterBoards(allB,S.comps);noteComps(cl);
   const pTop={},bmap={};
   allB.forEach((b,i)=>{const c=cl.assign[i];if(!c)return;
