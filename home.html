@@ -68,7 +68,8 @@
 }
 </style>
 <link rel="stylesheet" href="campus.css?v=1">
-<link rel="stylesheet" href="arena.css?v=4">
+<link rel="stylesheet" href="arena.css?v=5">
+<link rel="stylesheet" href="home-slides.css?v=1">
 </head>
 <body data-arena="home">
 <div class="wrap">
@@ -107,6 +108,19 @@
 
   <!-- メニュー -->
   <div class="sec">
+    <section id="homeSlides" hidden aria-label="合宿のハイライト" aria-roledescription="カルーセル">
+      <div class="slide-track" aria-live="off">
+        <div class="arena-visual" data-slide="lounge" aria-label="TFT合宿 クラウドハッシュテイル校">
+          <h1 class="camp-logo"><span>TFT <b>合宿</b></span><small>クラウドハッシュテイル校</small></h1>
+        </div>
+      </div>
+      <div class="slide-controls" hidden>
+        <button type="button" class="slide-prev" aria-label="前のスライド"></button>
+        <div class="slide-picker"></div>
+        <button type="button" class="slide-next" aria-label="次のスライド"></button>
+        <button type="button" class="slide-play" aria-label="自動再生を停止"></button>
+      </div>
+    </section>
     <div class="pops" id="pops"></div>
   </div>
 
@@ -121,7 +135,8 @@
 
 <script src="config.js"></script>
 <script src="core.js?v=20261231-battle1"></script>
-<script src="arena.js?v=4"></script>
+<script src="home-slides.js?v=1"></script>
+<script src="arena.js?v=5"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){

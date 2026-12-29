@@ -1,0 +1,152 @@
+#homeSlides{
+ position:relative;overflow:hidden;isolation:isolate;container-type:inline-size;
+ margin:0 calc(-1 * var(--gap)) var(--gap);background:#152918
+}
+.slide-track{display:flex;transition:transform .62s cubic-bezier(.22,.68,.2,1);touch-action:pan-y pinch-zoom}
+[data-slide]{flex:0 0 100%;min-width:0;height:clamp(380px,38cqw,660px);position:relative;overflow:hidden}
+.arena-visual{background:var(--lounge) center 55%/cover}
+.arena-visual:before,.arena-visual:after{content:"";position:absolute;pointer-events:none}
+.arena-visual:before{right:11%;bottom:6%;width:26%;height:13%;background:radial-gradient(ellipse,#49271085,transparent 71%)}
+.arena-visual:after{
+ right:12%;bottom:11%;width:24%;height:60%;background:var(--mascot) center bottom/contain no-repeat;
+ filter:drop-shadow(3px 6px 5px #482c1559)
+}
+
+/* Keep both lines of the school wordmark sharp at every screen size. */
+.camp-logo{
+ position:absolute;top:47%;left:8%;width:39%;transform:translateY(-50%) rotate(-5deg);
+ color:#15361f;line-height:1;white-space:nowrap;text-align:center;
+ font-family:var(--sport);font-weight:1000;filter:drop-shadow(.12cqw .38cqw 0 #123218) drop-shadow(0 .5cqw .6cqw #27190455)
+}
+.camp-logo span{
+ display:block;font-size:10.3cqw;letter-spacing:-.07em;transform:skewX(-10deg);
+ -webkit-text-stroke:.86cqw #fffef0;paint-order:stroke fill;
+ text-shadow:0 .24cqw #c6ec67
+}
+.camp-logo b{font-size:.84em;margin-left:-.14em;letter-spacing:-.09em;font-weight:1000}
+.camp-logo small{
+ position:relative;display:block;background:#18391e;border:.27cqw solid #fffef0;
+ transform:skewX(-10deg);font-size:2.37cqw;line-height:1.52;letter-spacing:.04em;color:#fff;
+ box-shadow:inset 1.4cqw 0 #bde85f,inset -1.4cqw 0 #bde85f;margin:.35cqw 2% 0
+}
+.camp-logo small:before,.camp-logo small:after{
+ content:"";position:absolute;top:0;bottom:0;width:.38cqw;background:#18391e
+}
+.camp-logo small:before{left:.67cqw}
+.camp-logo small:after{right:.67cqw}
+
+#homeSlides .slide-panel{
+ display:grid;grid-template-columns:42% 58%;align-items:center;padding:3% 6% 5%;color:#fff;
+ background:linear-gradient(100deg,#071b10b8,#06260724 62%),var(--scene) var(--pos) center/cover
+}
+[data-slide=lp]{--scene:url(assets/campus/stage.webp);--pos:69%}
+[data-slide=rising]{--scene:url(assets/campus/rank.webp);--pos:100%}
+[data-slide=week]{--scene:url(assets/campus/notice.webp);--pos:27%}
+.slide-heading{padding-left:2%;text-shadow:0 2px 10px #061207}
+.slide-heading small{font:italic 900 max(13px,1.3cqw) var(--sport);letter-spacing:.18em;color:var(--lime)}
+.slide-heading small:before{content:"";display:inline-block;background:var(--lime);width:2em;height:.24em;vertical-align:middle;margin-right:.7em;transform:skewX(-30deg)}
+.slide-heading h2{font:italic 1000 4.5cqw/1.23 var(--sport);letter-spacing:-.045em;margin:1.05cqw 0;white-space:nowrap}
+[data-slide=rising] h2{font-size:3.95cqw}
+.slide-heading p{font-weight:800;font-size:max(14px,1.35cqw)}
+.slide-heading:after{
+ content:'ランキングを見る　→';display:inline-block;margin-top:2.6cqw;padding:.56em 1.7em;
+ font-size:max(14px,1.35cqw);font-weight:900;background:var(--lime);color:var(--pitch);clip-path:var(--slash);text-shadow:none
+}
+.slide-panel:hover .slide-heading:after{background:#fff}
+.slide-list{
+ padding:1% 4%;background:linear-gradient(115deg,#0a2018f7,#0c1918e6);border-block:3px solid var(--lime);
+ box-shadow:0 .7cqw 2cqw #05190755;font-size:max(15px,1.52cqw);font-weight:800;
+ min-height:9cqw;display:flex;flex-direction:column;justify-content:center;min-width:0;
+ font-variant-numeric:tabular-nums
+}
+.slide-player{
+ display:grid;align-items:center;gap:2%;grid-template-columns:7% 11% minmax(0,1fr) auto 20%;
+ min-height:clamp(64px,6.6cqw,114px);line-height:1.2
+}
+.slide-list>*+*{border-top:1px solid #c9deb643}
+.slide-player i{font-size:1.18em}
+.slide-player:nth-child(1) i{color:#ffda75}
+.slide-player:nth-child(2) i{color:#d5e2eb}
+.slide-player:nth-child(3) i{color:#eda97a}
+.slide-avatar{
+ border:2px solid #c1dc85;position:relative;background:#36532a;display:grid;place-items:center;
+ aspect-ratio:1;overflow:hidden;border-radius:50%;width:100%
+}
+.slide-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#294424}
+.slide-player strong,.slide-event :is(strong,span){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slide-tier{display:flex;align-items:center;gap:.4em;font-size:.84em;white-space:nowrap}
+.slide-tier .rkico{width:1.9em;height:1.9em;object-fit:contain}
+.slide-delta{text-align:right;color:var(--lime);font-size:.93em;white-space:nowrap}
+.slide-delta.negative{color:#ffaaa1}
+[data-slide=rising] .slide-delta{font-size:1.12em;font-style:italic;letter-spacing:-.04em}
+
+#homeSlides [data-slide=week]{background-image:linear-gradient(105deg,#3423098a 22%,transparent 68%),var(--scene)}
+[data-slide=week] .slide-heading small{color:#ffedb6}
+[data-slide=week] .slide-heading h2{font-style:normal;font-size:4.05cqw}
+[data-slide=week] .slide-heading:after{content:'予定表を見る　→';border-radius:5px;clip-path:none;background:#fff9db}
+[data-slide=week] .slide-list{background:#fffdf4f7;border-color:var(--wood);border-radius:9px;color:#21391e}
+.slide-event{display:flex;gap:4%;align-items:center;min-height:clamp(64px,6.6cqw,114px);line-height:1.4}
+.slide-event+.slide-event{border-color:#d2d6c7}
+.slide-event time{font-size:.88em;flex:none;background:#ebf1d6;border-radius:4px;padding:.35em 0 .35em .65em}
+.slide-event time.today{color:white;background:#48672a}
+.slide-event>div{min-width:0}
+.slide-event strong,.slide-event span{display:block}
+.slide-event span{font-size:.78em;color:#5c664e}
+
+.slide-controls{
+ display:flex;align-items:center;background:#081c15df;border:1px solid #ffffff50;border-radius:30px;
+ position:absolute;bottom:max(10px,1.1cqw);left:50%;transform:translateX(-50%);padding:0 5px;gap:3px
+}
+.slide-picker{display:flex}
+.slide-controls button{
+ display:grid;place-items:center;width:36px;height:36px;background:none;border:0;border-radius:50%;
+ color:white;cursor:pointer
+}
+.slide-controls button:hover{background:#ffffff20}
+.slide-controls button:before{content:"";display:block}
+:is(.slide-prev,.slide-next):before{width:9px;height:9px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.slide-prev:before{transform:rotate(225deg)}
+.slide-controls .slide-dot:before{width:8px;height:8px;border-radius:8px;background:#ffffffaa;transition:width .35s}
+.slide-controls .slide-dot[aria-current=true]:before{width:25px;background:var(--lime)}
+.slide-play:before{width:5px;height:13px;border-inline:3px solid currentColor}
+.slide-play.paused:before{width:0;height:0;border:7px solid transparent;border-right:0;border-left:11px solid currentColor}
+@media(max-width:960px){
+ #homeSlides .slide-panel{grid-template-columns:40% 60%;padding:2% 4% 7%}
+ .slide-player{font-size:1.75cqw}
+ .slide-heading p{font-size:1.6cqw}
+}
+@media(max-width:720px){
+ [data-slide]{height:clamp(360px,86cqw,442px)}
+ .arena-visual{background-position:57% 55%}
+ .arena-visual:after{width:44%;height:47%;bottom:14%;right:6%}
+ .arena-visual:before{width:46%;right:5%;bottom:11%}
+ .camp-logo{top:28%;left:7%;scale:1.58;transform-origin:left top}
+ #homeSlides .slide-panel{grid-template-columns:100%;align-content:center;gap:12px;padding:12px 4% 58px}
+ .slide-heading{padding:0;position:relative}
+ .slide-heading small{display:none}
+ .slide-heading h2{font-size:clamp(21px,5.9cqw,32px);margin:0 0 4px}
+ .slide-heading p{font-size:clamp(11px,3.1cqw,15px)}
+ .slide-heading:after{content:'詳細 →';position:absolute;right:0;top:0;padding:.4em 1.2em;font-size:12px;margin:0}
+ [data-slide=week] .slide-heading:after{content:'予定表 →'}
+ .slide-list{font-size:clamp(13px,3.6cqw,17px);padding:1% 3%}
+ .slide-player,.slide-event{min-height:clamp(53px,12.3cqw,64px);font-size:inherit}
+ .slide-player{grid-template-columns:7% 11% minmax(0,1fr) auto 21%}
+ .slide-tier{font-size:.82em;gap:.2em}
+ .slide-tier .rkico{width:1.65em;height:1.65em}
+ .slide-delta,[data-slide=rising] .slide-delta{font-size:.95em}
+ .slide-event span{font-size:.87em}
+}
+@media(min-width:550px) and (max-width:720px){
+ .camp-logo{scale:1.36;top:32%}
+}
+@media(max-width:420px){
+ .slide-player{grid-template-columns:7% 12% minmax(0,1fr) auto;grid-template-rows:1fr 1fr;row-gap:0}
+ .slide-player :is(i,.slide-avatar,.slide-delta){grid-row:1/3}
+ .slide-player .slide-delta{grid-column:4}
+ .slide-player strong{grid-column:3;align-self:end}
+ .slide-player .slide-tier{grid-column:3;align-self:start}
+ .slide-controls button{width:33px}
+}
+@media(prefers-reduced-motion:reduce){
+ .slide-track,.slide-dot:before{transition:none!important}
+}

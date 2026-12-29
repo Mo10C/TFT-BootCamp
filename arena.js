@@ -107,24 +107,18 @@
     return;
   }
 
-  const main = document.createElement('div');
-  main.className='arena-main';
+  const slides = window.createHomeSlides($('homeSlides'));
   const tiles=$('pops');
-  tiles.before(main);
   const extras = document.createElement('div');
   extras.className = 'arena-extra';
   tiles.after(extras);
-  const hero=document.createElement('div');
-  hero.className='arena-visual';
-  hero.setAttribute('aria-hidden','true');
-  let scores, config, makeChildren, makeIcon;
+  let config, makeChildren, makeIcon;
   function renderHome(home,kidsPanel,iconEl) {
     config=home; makeChildren=kidsPanel; makeIcon=iconEl;
     renderNav(home);
     $('homeTitle').textContent=home.title;
     $('homeSub').textContent=home.subtitle;
     document.title=home.title.slice(0,30)+' ｜ HOME';
-    main.replaceChildren();
     tiles.replaceChildren();
     extras.replaceChildren();
     const available=home.tiles.filter(visible);
@@ -135,6 +129,13 @@
     $('awardsPanel').hidden=!awards;
     document.body.classList.toggle('arena-group',!!current || awards);
     banner.hidden=!current && !awards;
+    // Use the same visibility and link rules as the navigation, including role restrictions.
+    const slideLink = kind => {
+      const tile = available.find(t => key(t) === kind && !t.soon && !t.children?.length && !C.noLink(t.url));
+      return tile ? link(tile, 'slide-panel') : null;
+    };
+    if (current || awards) slides.hide();
+    else slides.show(slideLink('lp'), slideLink('schedule'));
     if (awards) {
       banner.querySelector('h1').textContent='賞状';
       document.title='賞状 ｜ '+home.title;
@@ -149,20 +150,9 @@
       tiles.append(panel);
       return;
     }
-    main.append(hero);
     for(const t of available) {
       const id=key(t);
-      if(id==='lp' && !t.soon && !t.children?.length && !C.noLink(t.url) && !main.querySelector('.arena-leaders')) {
-        const el=link(t,'arena-leaders');
-        const label=document.createElement('h2');
-        label.textContent=t.name;
-        const list=document.createElement('div');
-        list.textContent='読み込み中…';
-        el.append(label,list);
-        main.append(el);
-        scores ||= loadScores();
-        scores.then(rows=>renderScores(list,rows)).catch(()=>{list.textContent='ランキングを見る →'});
-      } else if(!primary.includes(id) || id==='review') {
+      if(!primary.includes(id) || id==='review') {
         const el=link(t,'arena-tile');
         const label=document.createElement('strong');
         label.textContent=t.name;
@@ -178,43 +168,6 @@
     }
   }
 
-  async function loadScores() {
-    const current=await C.loadLpData();
-    let season=C.currentSet()?.lpSeason;
-    if (season==null) {
-      try {season=localStorage.getItem('mcc-lp-season')} catch {}
-    }
-    const lp=season && current.seasons?.some(x=>x.key===season) ? await C.loadLpSeason(season) : current;
-    const frozen=C.lpEnded(lp);
-    return Object.values(lp.members||{}).filter(m=>C.inSetRoles(m.roles||[])).map(m=>{
-      const stats=C.lpStats(lp,m.id);
-      let abs=m.abs, rank=m;
-      if(frozen) {
-        const h=C.lpHistOf(lp,m.id), d=Object.keys(h).sort().pop();
-        if(d) {
-          abs=h[d]; rank=C.rankOfAbs(abs);
-          const tier=C.lpHtierOf(lp,m.id,d);
-          if (tier && rank) rank.tier=tier;
-        }
-      }
-      return {name:m.name,abs,rank,delta:stats.dayDelta};
-    }).filter(x=>x.abs!=null && x.rank?.tier)
-      .sort((a,b)=>b.abs-a.abs || String(a.name).localeCompare(String(b.name),'ja')).slice(0,4);
-  }
-  function renderScores(list,rows) {
-    if (!rows.length) {list.textContent='集計前です　ランキングを見る →'; return}
-    list.replaceChildren();
-    rows.forEach(({name,rank,delta},i)=>{
-      const tr=document.createElement('div');
-      tr.className='arena-score';
-      tr.innerHTML='<i>0'+(i+1)+'</i>'+C.rankIcon(rank)+'<strong></strong><span></span><b title="前日からの増減"></b>';
-      tr.querySelector('strong').textContent=name;
-      tr.querySelector('span:last-of-type').textContent=C.rankShort(rank);
-      tr.lastChild.textContent=delta==null?'—':(delta>0?'+':'')+delta;
-      if(delta<0)tr.lastChild.style.color='var(--danger)';
-      list.append(tr);
-    });
-  }
   window.addEventListener('hashchange',()=>{
     if (config) { renderHome(config,makeChildren,makeIcon); window.scrollTo(0,0); }
   });

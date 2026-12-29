@@ -568,11 +568,9 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
     const y = v => H - P - (v - mn) / span * (H - P * 2);
     const d = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
     const area = d + " L" + x(pts.length - 1).toFixed(1) + " " + (H - P) + " L" + x(0).toFixed(1) + " " + (H - P) + " Z";
-    const pi = vs.indexOf(mx);
     return '<svg class="spark" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="期間中のLPの推移">' +
       '<path d="' + area + '" fill="var(--c)" opacity=".12"/>' +
       '<path d="' + d + '" fill="none" stroke="var(--c)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>' +
-      '<circle cx="' + x(pi).toFixed(1) + '" cy="' + y(mx).toFixed(1) + '" r="4" fill="var(--gold)"/>' +
       "</svg>";
   }
   // "DIAMOND II" のように、ティアと段位だけ（LPは別の行に出す）
@@ -1710,8 +1708,8 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
         const yy = py(v), lb = jpRank(C.rankOfAbs(v));
         if (lb === lastLb) continue;   // マスター以上は1本だけ
         lastLb = lb;
-        g.strokeStyle = "rgba(109,134,153,.25)"; g.lineWidth = 1; g.setLineDash([4, 5]);
-        g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, yy); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = "rgba(109,134,153,.25)"; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x0, yy); g.lineTo(x1, yy); g.stroke();
         g.textAlign = "left"; g.fillStyle = muted; g.fillText(lb, x0 + 2, yy - 4);
       }
       // 日付（1週間ごと）
@@ -1725,11 +1723,9 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
       g.globalAlpha = .14; g.fillStyle = acc; g.fill(); g.globalAlpha = 1;
       g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(px(p.day), py(p.v)) : g.moveTo(px(p.day), py(p.v)));
       g.strokeStyle = acc; g.lineWidth = 3.5; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
-      pts.forEach(p => { g.beginPath(); g.arc(px(p.day), py(p.v), 3.5, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 2; g.strokeStyle = acc; g.stroke(); });
       // いちばん高かった日
       const pk = pts[vs.indexOf(Math.max.apply(null, vs))];
       const kx = px(pk.day), ky = py(pk.v);
-      g.beginPath(); g.arc(kx, ky, 7, 0, Math.PI * 2); g.fillStyle = "#F4C542"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#fff"; g.stroke();
       const bt = bestOf(rk);   // マスター以上もティア（GM・チャレンジャー）まで正しく
       const pl = "最高 " + jpRank(bt && bt.top.abs === pk.v ? bt.top.rank : C.rankOfAbs(pk.v));
       g.font = "900 13px " + JP; const plw = g.measureText(pl).width + 18;
@@ -1954,8 +1950,6 @@ body.embed .cert{margin:0;border-radius:0;box-shadow:none}
       g.globalAlpha = .14; g.fillStyle = goldA; g.fill(); g.globalAlpha = 1;
       g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(px(i), py(p.v)) : g.moveTo(px(i), py(p.v)));
       g.strokeStyle = goldA; g.lineWidth = 3.5; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
-      const pi = vs.indexOf(mx);
-      g.beginPath(); g.arc(px(pi), py(mx), 6, 0, Math.PI * 2); g.fillStyle = leaf; g.fill();
     }
     // いちばん下：印字・VC・ハッシュタグ
     g.textAlign = "left"; g.fillStyle = ink; g.font = "900 17px " + JP;
