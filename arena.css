@@ -1,22 +1,4 @@
 /* TFT Bootcamp — common broadcast theme */
-:root:not([data-theme=dark]){
- --surface:#fff;--surface-2:#f5f9ee;--bg:#f9fbf5;--bg-2:#e6f2d4;--ink:#1a301c;--muted:#51624a;--border:#d8e4c7;--border-strong:#afca89;
- --accent:#51752c;--accent-deep:#37551c;--accent-2:#688c39;--accent-2-deep:#395d1e;--ok:#46751f;
-}
-:root[data-theme=dark]{
- --surface:#18241b;--surface-2:#202f21;--bg:#101911;--bg-2:#263a21;--ink:#f4faed;--muted:#bdcdb0;
- --border:#394f32;--border-strong:#66864a;--accent:#b4db78;--accent-deep:#c6e995;--accent-2:#9fce5c;--accent-2-deep:#b5da80;--ok:#b2df7a;
-}
-:root:root{
- --crest:#88aa5a;--sky:var(--accent-2);--grad-sky:var(--grad);
- --mascot:url(assets/mascot.png);--arena-desk:url(assets/arena/desk.webp?v=2);--lounge:url(assets/arena/lounge.webp);
- --green-light:linear-gradient(var(--crest),#95bf56);
- --action:#537b29;--grad:linear-gradient(110deg,#375e20,#638932);--shadow:0 8px 26px #203e1410;--shadow-soft:0 4px 14px #2245120d;
- --cut:polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px);
- --slash:polygon(13px 0,100% 0,calc(100% - 13px) 100%,0 100%);
- --sport:'Arial Black','Noto Sans JP','Zen Kaku Gothic New','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
- --gap:clamp(10px,1.2vw,22px);
-}
 body[data-arena]{color:var(--ink);background:linear-gradient(155deg,var(--surface) 20%,transparent 90%),radial-gradient(#88aa5a26 1px,transparent 1.5px) 0 0/9px 9px,var(--bg);font-family:var(--sport);min-height:100vh}
 body[data-arena]>.wrap{width:100%;max-width:1740px;padding:0 var(--gap) 25px;margin:auto}
 body[data-arena] [hidden]{display:none!important}
@@ -49,15 +31,26 @@ body[data-arena] .top{position:relative;z-index:10;display:flex;align-items:cent
 .arena-options>.mecard{padding:8px;margin:0}
 .arena-options>.mecard .who{min-width:0}
 .arena-options>a:first-of-type{width:100%;color:var(--accent);font-weight:900}
-.arena-banner{--stage:url(assets/arena/stage.webp);display:flex;gap:2vw;align-items:center;flex-wrap:wrap;min-height:clamp(98px,9vw,157px);margin:calc(-1 * var(--gap)) calc(-1 * var(--gap)) var(--gap);padding:14px 2%;background:linear-gradient(105deg,var(--surface) 38%,transparent 59%),var(--green-light),var(--stage) center right/60% 100% no-repeat,var(--surface);background-blend-mode:normal,color,normal;border-bottom:1px solid var(--border-strong)}
+/* The room art is decorative. Titles remain selectable, even for renamed events. */
+.arena-banner{
+ --stage:url(assets/campus/study.webp);--fade:var(--surface);
+ display:flex;align-items:center;flex-wrap:wrap;gap:1.6vw;min-height:clamp(108px,10.6vw,184px);
+ margin:calc(-1 * var(--gap)) calc(-1 * var(--gap)) var(--gap);padding:14px 2%;
+ background:linear-gradient(100deg,var(--fade) 38%,transparent 60%),var(--stage) right center/auto 100% no-repeat,var(--fade);
+ border-bottom:3px solid var(--wood)
+}
 .arena-banner>a,.arena-period button[aria-pressed=true],.arena-profile,.setpop .go{display:inline-block;background:var(--grad);color:white!important;clip-path:var(--slash);padding:.5em 1.55em;font-weight:900;font-style:italic}
 .arena-banner h1,.arena-greeting .hello h2,.arena-login h2,.arena-leaders h2{font:italic 1000 clamp(28px,4vw,68px)/1.2 var(--sport);letter-spacing:-.05em;-webkit-text-stroke:.02em;overflow-wrap:anywhere}
 .arena-banner h1{max-width:62%;text-shadow:0 0 10px var(--surface)}
 .arena-banner #syncBadge{margin-left:auto}
 .arena-banner :is(.badge,.iconbtn){background:var(--surface)}
-[data-arena=schedule] .arena-banner{--stage:url(assets/arena/schedule.webp)}
-[data-arena=members] .arena-banner{--stage:url(assets/arena/roster.webp)}
-[data-arena=review] .arena-banner{--stage:url(assets/arena/replay.webp)}
+[data-arena=schedule] .arena-banner{--stage:url(assets/campus/notice.webp)}
+[data-arena=members] .arena-banner{--stage:url(assets/campus/lockers.webp)}
+[data-room=awards] .arena-banner{--stage:url(assets/campus/honors.webp)}
+[data-room=playground] .arena-banner{--stage:url(assets/arena/lounge.webp);background-size:auto,68% auto;background-position:center,right 73%}
+[data-arena=boards] .arena-banner{--stage:url(assets/campus/cup.webp)}
+[data-arena=lp] .arena-banner{--stage:url(assets/campus/rank.webp)}
+:is([data-arena=index],[data-arena=battle]) .arena-banner{--stage:url(assets/campus/stage.webp)}
 /* Home artwork and live LP preview */
 body[data-arena=home]>.wrap{padding-bottom:12px}
 [data-arena=home] .top{margin-bottom:0}
@@ -74,7 +67,6 @@ body[data-arena=home]>.wrap{padding-bottom:12px}
 .arena-visual:before{content:"";position:absolute;right:12%;bottom:6%;width:29%;height:11%;background:radial-gradient(ellipse,#49271085,transparent 70%)}
 .arena-visual:after{right:13%;bottom:9%;width:28%;height:47%;filter:drop-shadow(3px 6px 5px #482c1559)}
 .arena-leaders{border:1px solid var(--border-strong);margin:var(--gap) 0 0;display:flex;min-width:0;flex-direction:column;background:linear-gradient(140deg,var(--action) 16px,transparent 17px),linear-gradient(-45deg,#9bc64b 24px,transparent 25px),var(--surface);clip-path:var(--cut);container-type:inline-size}
-.arena-leaders h2{font-size:9cqw;padding:.5em;border-bottom:1px solid var(--border-strong)}
 .arena-leaders h2:after,.arena-login h2:after,.arena-greeting h2:after{content:'';display:inline-block;width:1.25em;height:.52em;transform:skew(-34deg);background:linear-gradient(90deg,#537c29 25%,transparent 25% 33%,#88aa5a 33% 60%,transparent 60% 68%,#cbe884 68%);margin-left:.5em}
 .arena-leaders>div{display:flex;flex:1;flex-direction:column;justify-content:center;padding:0 4% 4%;font-weight:bold}
 .arena-score{flex:1;max-height:29cqw;display:grid;grid-template-columns:8% 16% minmax(0,1fr) auto auto;align-items:center;gap:2%;font-size:4.3cqw;font-weight:800;border-bottom:1px solid var(--border-strong)}
@@ -87,13 +79,12 @@ body[data-arena=home]>.wrap{padding-bottom:12px}
 .arena-tile strong,.arena-group .kid-nm{font:italic 1000 8.2cqw/1.25 var(--sport);letter-spacing:-.04em;-webkit-text-stroke:.02em;overflow-wrap:anywhere}
 .arena-tile strong:after{content:' ›';color:var(--accent)}
 .arena-tile small{position:absolute;bottom:5%}
-.arena-tile:after{content:'';display:block;flex:0 0 38%;align-self:stretch;background:var(--icon) no-repeat right center/contain;mix-blend-mode:multiply}
-[data-theme=dark] .arena-tile:after{mix-blend-mode:normal}
-.arena-tile:after,.arena-group .kid-ico.arena-art{filter:hue-rotate(-130deg) saturate(.72) brightness(1.04)}
-.arena-tile[data-kind=review]{--icon:url(assets/arena/review.webp)}
-.arena-tile[data-kind=toolbox]{--icon:url(assets/arena/toolbox.webp)}
-.arena-tile[data-kind=playground]{--icon:url(assets/arena/playground.webp)}
-.arena-extra .arena-tile:after{display:none}
+#pops>.arena-tile{background:linear-gradient(105deg,var(--surface) 39%,transparent 65%),var(--icon) center right/62% auto no-repeat,var(--surface);clip-path:none;border-radius:9px;box-shadow:var(--shadow-soft)}
+#pops>.arena-tile strong{max-width:59%;font-style:normal;text-shadow:0 0 8px var(--surface)}
+.arena-group .kid-ico.arena-art{filter:hue-rotate(-130deg) saturate(.72) brightness(1.04)}
+.arena-tile[data-kind=review]{--icon:url(assets/campus/replay.webp)}
+.arena-tile[data-kind=toolbox]{--icon:url(assets/campus/tools.webp)}
+.arena-tile[data-kind=playground]{--icon:url(assets/campus/club.webp)}
 .arena-extra .arena-tile{aspect-ratio:5}
 .arena-extra .arena-tile img{max-width:24%;max-height:95%;object-fit:contain}
 .arena-extra .arena-tile strong{font-size:clamp(15px,5cqw,30px)}
@@ -101,7 +92,7 @@ body[data-arena=home]>.wrap{padding-bottom:12px}
 .arena-group .kids-head{display:none}
 .arena-group .kids-grid{padding:0;counter-reset:games}
 .arena-group .kid{aspect-ratio:1.8;display:block;padding:3%;border-radius:0;counter-increment:games}
-.arena-group .kid:before{content:counter(games,decimal-leading-zero);position:absolute;top:0;left:5%;font:italic 900 23cqw var(--sport);color:#88aa5a21;-webkit-text-stroke:1px #6e983b8a}
+.arena-group .kid:before{content:counter(games,decimal-leading-zero);position:absolute;top:6%;left:5%;font:italic 900 16cqw var(--sport);color:#88aa5a24;-webkit-text-stroke:1px #6e983b8a}
 .arena-group .kid-ico{border:0;margin:0 auto;width:72%;height:75%;display:grid;place-items:center;font-size:15cqw;background:transparent center/contain no-repeat;mix-blend-mode:multiply}
 [data-theme=dark] .arena-group .kid-ico{mix-blend-mode:normal}
 .arena-group .kid-tx{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -130,9 +121,9 @@ body[data-arena=home]>.wrap{padding-bottom:12px}
 body[data-arena=login]>.wrap{position:relative;display:grid;grid-template-columns:57fr 43fr;align-items:center;min-height:100svh;padding:0;background:var(--surface)}
 body[data-arena=login] .top{position:absolute;top:0;left:0;right:0;margin:0;background:none;border:none}
 [data-arena=login] .brand h1,[data-arena=menu] .brand h1{font:italic 900 clamp(15px,1.8vw,30px) var(--sport)}
-.arena-welcome{position:relative;align-self:stretch;background:#fff var(--arena-desk) center bottom/100% auto no-repeat;min-height:min(95vh,58vw);container-type:inline-size}
-.arena-welcome:after{left:4%;bottom:9%;width:46%;height:48%}
-.arena-welcome strong{position:absolute;left:10%;top:14%;font:italic 1000 13cqw/.92 var(--sport);letter-spacing:-.05em;color:#1a301a;transform:skew(-5deg);-webkit-text-stroke:.04em;text-shadow:0 0 15px white}
+.arena-welcome{position:relative;align-self:stretch;background:var(--gate) center/cover no-repeat;min-height:min(95vh,58vw);container-type:inline-size}
+.arena-welcome:after{left:4%;bottom:4%;width:35%;height:39%}
+.arena-welcome strong{position:absolute;left:8%;top:12%;font:italic 1000 11.5cqw/.94 var(--sport);letter-spacing:-.045em;color:#17361c;transform:skew(-5deg);-webkit-text-stroke:.075em white;paint-order:stroke fill;text-shadow:0 3px 6px #fffe}
 .arena-welcome strong:before{content:'//';color:var(--action);margin-right:.15em}
 .arena-login{margin:80px 5% 32px 3%;min-width:0;padding:clamp(18px,2.6vw,44px);border:1px solid var(--border-strong);background:linear-gradient(130deg,transparent 75%,#88aa5a32) top/100% 120px no-repeat,var(--surface);clip-path:var(--cut);box-shadow:var(--shadow)}
 .arena-login .card{background:transparent;box-shadow:none;padding:1.6vw 0;border:none;border-top:1px solid var(--border-strong);margin:0}
@@ -151,10 +142,10 @@ body[data-arena=login] .top{position:absolute;top:0;left:0;right:0;margin:0;back
 .arena-greeting .who{min-width:0;overflow-wrap:anywhere}
 .arena-greeting .hello p{font-size:clamp(14px,1.5vw,24px)}
 [data-arena=menu] .sets{grid-template-columns:repeat(auto-fit,minmax(min(100%,38%),1fr));gap:var(--gap);margin:1vw 1vw 32px}
-.sets .setpop{color:#1a301c;clip-path:var(--cut);border-radius:0;border:2px solid #a9c980;background:linear-gradient(104deg,white 14%,#ffffffcc 32%,transparent 59%),var(--green-light),url(assets/arena/match.webp) right/84% 100% no-repeat,#fff;background-blend-mode:normal,color,normal;min-height:0;aspect-ratio:1.48;container-type:inline-size}
+.sets .setpop{color:#1a301c;clip-path:var(--cut);border-radius:0;border:2px solid #a9c980;background:linear-gradient(102deg,#fffef6 3%,#fffef6ec 26%,transparent 65%),url(assets/campus/album.webp) center/cover,#fff;min-height:0;aspect-ratio:1.48;container-type:inline-size}
 .sets .setpop:only-child{max-width:840px;width:100%;margin:auto}
-.sets .setpop:has(.live){order:-1;border-color:var(--action);background:linear-gradient(105deg,white 31%,#ffffffeb 42%,transparent 64%),var(--arena-desk) right bottom/92% auto no-repeat,white;background-blend-mode:normal}
-.sets .setpop:has(.live):not(:has(.bg)):after{right:3%;bottom:10%;width:48%;height:73%}
+.sets .setpop:has(.live){order:-1;border-color:var(--action);background:linear-gradient(105deg,#fffef6 3%,#fffef6eb 23%,transparent 68%),var(--lounge) center/cover,white}
+.sets .setpop:has(.live):not(:has(.bg)):after{right:7%;bottom:8%;width:35%;height:51%}
 .sets .setpop .in{min-height:0;justify-content:center;width:80%;padding:5%;height:90%;overflow-wrap:anywhere}
 .sets .setpop .nm{font:italic 1000 13cqw/1.04 var(--sport);text-shadow:0 0 10px #fff;letter-spacing:-.04em;max-height:2.2em;overflow:auto}
 .sets .setpop .sb{font-size:clamp(12px,2.8cqw,24px);text-shadow:0 0 4px white}
@@ -192,9 +183,6 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
 .wall .pcard .band{height:clamp(120px,13vw,210px);container-type:inline-size;
  background:linear-gradient(130deg,transparent 55%,#f7ffed 55% 58%,transparent 58% 82%,#a9d263 82% 85%,transparent 85%),linear-gradient(130deg,#fff 26%,#e5f6c8 49%,#92b759 49%,#588032);
 }
-.wall .pcard .band:not(:has(img)):after{
- display:block;inset:3% 1% 4% 47%;height:auto;background:var(--mascot) center/contain no-repeat;filter:drop-shadow(0 3px 3px #1a2a1538)
-}
 .wall .band .pat{opacity:.12}
 .wall .band:after{display:none}
 .arena-number{position:absolute;inset:0;display:flex;align-items:center;padding-left:4%;font:italic 1000 21cqw/1 var(--sport);color:#e9f4d7;-webkit-text-stroke:1px #88aa5a;background:linear-gradient(92deg,#f4fae9 32%,transparent 43%)}
@@ -212,15 +200,15 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
 .arena-period strong{font:italic 900 clamp(16px,1.7vw,27px) var(--sport)}
 .arena-period #now{margin-left:auto}
 #agenda{padding:0 14px}
-.agenda-row{display:grid;grid-template-columns:26% 1fr;border-top:1px solid var(--border);padding:10px 0;align-items:center;font:bold clamp(14px,1.32vw,22px) var(--sport)}
-.agenda-row b{font-style:italic}
+.agenda-row{display:grid;grid-template-columns:26% 1fr;border-top:1px solid var(--border);padding:13px 0;align-items:center;font:bold clamp(14px,1.32vw,22px) var(--sport)}
+.agenda-row b{padding-left:8px}
 .agenda-row.today b{color:var(--accent)}
-.agenda-event{background:linear-gradient(120deg,#88aa5a34,#9fcd540f);border-left:4px solid #88aa5a;padding:8px;overflow-wrap:anywhere}
+.agenda-event{border-radius:0 5px 5px 0;background:linear-gradient(120deg,#88aa5a34,#9fcd540f);border-left:4px solid #88aa5a;padding:8px;overflow-wrap:anywhere}
 .agenda-event.star{background:#ffb3101f;border-color:#ffb310}
 .arena-calendar .uplist{padding:10px}
-.arena-calendar .uprow{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:4px;min-height:clamp(130px,14vw,240px);padding:5% 36% 5% 4%;position:relative;background:linear-gradient(102deg,var(--surface) 30%,transparent 68%),var(--arena-desk) bottom right/76% auto no-repeat;border:1px solid var(--border);margin:8px 0;clip-path:var(--cut)}
+.arena-calendar .uprow{display:flex;flex-direction:column;align-items:start;justify-content:center;gap:4px;min-height:clamp(130px,14vw,240px);padding:5% 36% 5% 4%;position:relative;background:linear-gradient(102deg,var(--surface) 35%,transparent 72%),var(--lounge) center right/cover no-repeat;border:1px solid var(--border);margin:8px 0;clip-path:var(--cut)}
 .arena-calendar .uprow:not(.featured):after{right:2%;bottom:5%;width:33%;height:90%}
-.arena-calendar .uprow.featured{background:linear-gradient(102deg,var(--surface) 30%,transparent 68%),var(--green-light),url(assets/arena/match.webp) center right/70% 100% no-repeat;background-blend-mode:normal,color,normal}
+.arena-calendar .uprow.featured{background:linear-gradient(110deg,var(--surface) 34%,transparent 72%),url(assets/campus/cup.webp) 91% center/auto 100% no-repeat}
 .arena-calendar .uprow .upname{font:italic 900 clamp(18px,2vw,32px) var(--sport);flex:none;overflow-wrap:anywhere;text-shadow:0 0 8px var(--surface)}
 .arena-calendar .uprow .update{width:auto;font-size:17px}
 
@@ -241,7 +229,7 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
 .results .rescard tr:hover{background:var(--surface-2)}
 .results .rescard .place{min-width:80px;font-size:15px}
 .results .rescard .pt{color:var(--accent-deep)}
-#boards .bcard{clip-path:var(--cut);border-radius:0;background:linear-gradient(110deg,var(--surface) 50%,transparent 105%),var(--green-light),url(assets/arena/match.webp) right center/65% 100% no-repeat;background-blend-mode:normal,color,normal;border:1px solid var(--border-strong)}
+#boards .bcard{clip-path:var(--cut);border-radius:0;background:linear-gradient(100deg,#13251afa 25%,#13251acc 60%,#13251a38),url(assets/campus/stage.webp) 70% center/cover;color:#fff;border-left:5px solid var(--lime);padding:22px}
 #boards .bt{font:italic 900 22px var(--sport)}
 .rv .rvtab .e{display:none}
 .rv .rvtab small{font-style:normal}
@@ -278,7 +266,7 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
  .arena-calendar{grid-template-columns:minmax(0,1fr)}
  .arena-calendar .uplist{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  .arena-login .card{padding-block:16px}
- .arena-welcome{background-size:100% auto}
+ .arena-welcome{background-position:center bottom}
 }
 @media(max-width:840px){
  body[data-arena] .top{padding:8px 12px}
@@ -287,14 +275,13 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
  .arena-nav>*{font-size:clamp(11px,3.2vw,15px);padding-block:8px;border-width:2px}
  .arena-nav>*+*:before{display:none}
  .arena-account summary span{max-width:70px}
- .arena-banner{min-height:78px;background-size:100% 100%,100% 100%,auto 100%;background-position:center,center,right center;gap:8px}
- .arena-banner h1{font-size:clamp(21px,5vw,34px);background:var(--surface);padding:3px 9px}
+ .arena-banner{min-height:78px;background-position:center,80% center;gap:8px}
+ .arena-banner h1{font-size:clamp(21px,5vw,34px);background:var(--fade);padding:3px 9px}
  .arena-banner>a{font-size:12px}
  .arena-account summary{gap:6px}
  .arena-main{grid-template-columns:minmax(0,1fr);padding:0}
  .arena-visual{min-height:0;aspect-ratio:1.78}
  .arena-leaders{margin:0 var(--gap)}
- .arena-leaders h2{font-size:clamp(22px,5vw,30px);padding:6px 14px}
  .arena-leaders>div{padding:0 3% 2%}
  .arena-score{font-size:clamp(14px,3vw,19px);grid-template-columns:8% 10% 1fr auto auto;gap:3%;padding:5px 0}
  .arena-score .rkico{width:32px;height:32px}
@@ -303,9 +290,9 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
  .arena-tile strong{font-size:10cqw}
  body[data-arena=login]>.wrap{display:block}
  body[data-arena=login] .top{position:relative}
- .arena-welcome{height:60vw;min-height:0;background-position:0 83%;background-size:100% auto}
- .arena-welcome:after{bottom:3%;width:42%;height:65%}
- .arena-welcome strong{font-size:8vw;top:0;left:5%;padding:10px;background:linear-gradient(115deg,white 75%,transparent);padding-right:12%}
+ .arena-welcome{height:67vw;min-height:0;background-position:center 75%;background-size:cover}
+ .arena-welcome:after{bottom:2%;width:32%;height:49%}
+ .arena-welcome strong{font-size:8vw;top:6%;left:5%}
  .arena-login{margin:0;padding:22px 5%;clip-path:none}
  .arena-greeting{flex-direction:column-reverse;align-items:stretch}
  .arena-greeting .mecard{max-width:none;gap:8px}
@@ -360,4 +347,105 @@ body[data-arena] :is(.panel-head h2,.cheer-head h2,.sec-head h2,.rescard h3,.sh-
  [data-arena=index] .mtab{padding:8px 15px}
  [data-arena=index] .mtabs{gap:4px}
  #syncBadge{font-size:10px}
+}
+
+/* Common rooms: warm paper, green cloth and oak trim. */
+body[data-arena]:not(.league) .arena-banner h1{font-style:normal;letter-spacing:.015em}
+body[data-arena]:not(.league) .arena-banner>a{border-radius:5px;clip-path:none;font-style:normal}
+body[data-arena]:not(.league) :is(.pcard,.panel,.mehero,.mecert,.setpop,.arena-login,.kid){clip-path:none;border-radius:10px;box-shadow:0 4px 14px #59432c10}
+body[data-arena=login] .top{background:linear-gradient(90deg,#fffef8f2,transparent 55%);color:#233926}
+body[data-arena=login] .arena-login{border-top:6px solid var(--crest);background:var(--surface)}
+.arena-login h2,.arena-greeting .hello h2{font-style:normal}
+.arena-login h2:after,.arena-greeting h2:after{height:4px;width:1.2em;vertical-align:middle;transform:none;background:var(--wood)}
+.arena-login .step-num{background:var(--pine);border-radius:5px;clip-path:none}
+body[data-arena=menu] .setpop{border:1px solid var(--border-strong);border-bottom:5px solid var(--wood)}
+body[data-arena=menu] .setpop:has(.live){border-bottom-color:var(--action)}
+.wall .pcard .band:not(:has(img)){
+ background:linear-gradient(105deg,#fdf9ec 12%,#fffcf1d1 32%,transparent 70%),url(assets/campus/lockers.webp) 18% center/auto 100%;
+ border-bottom:3px solid var(--wood)
+}
+.wall .pcard:nth-child(3n+2) .band:not(:has(img)){background-position:center,73% center}
+.wall .pcard:nth-child(3n) .band:not(:has(img)){background-position:center,right center}
+.wall .pcard .arena-number{font-size:18cqw;background:none;color:#fffef1;left:4%;-webkit-text-stroke:1.5px #72944b}
+.wall .pcard .arena-profile{font-style:normal;border-radius:5px;clip-path:none}
+.arena-calendar .panel-head,.mehero,.arena-group .kid{border-top:3px solid var(--wood)}
+body[data-arena=schedule] .panel-head h2,.arena-calendar .uprow .upname,.arena-group .kid-nm{font-style:normal}
+.agenda-row.today{background:var(--surface-2)}
+.arena-calendar .uprow{clip-path:none;border-radius:8px}
+.arena-group .kid{background:linear-gradient(130deg,transparent 75%,#c09f6612 75%),var(--surface)}
+.arena-group .kid-go{clip-path:none;border-radius:4px}
+.mecert{border:1px solid #b9914e;background:linear-gradient(122deg,transparent 73%,#b68d3410 73%),var(--surface);outline:1px solid #bc9a5b80;outline-offset:-7px}
+.mecert .off{top:7px;right:8px}
+.mecert .seal{background:linear-gradient(120deg,#334d23,#678242);color:#fff2bf}
+.mecert b{font-style:normal}
+body[data-arena=review] .rvtab{clip-path:none;border-radius:7px 7px 0 0;font-style:normal}
+body[data-arena=review] .rvtab.on{background:var(--pine);border-bottom:4px solid var(--wood)}
+.rv .sh-body .note textarea{background:repeating-linear-gradient(transparent 0 25px,var(--border) 25px 26px),var(--surface);line-height:26px;padding-block:0}
+.rv .sh-body .note{border-top:4px solid var(--wood)}
+
+/* The competition header and score labels use the same high-contrast colors as the stage. */
+.league .arena-banner{
+ --fade:#101f16;color:white;border-bottom:4px solid var(--lime);
+ background:linear-gradient(105deg,var(--fade) 44%,transparent 60%),var(--stage) right center/auto 100% no-repeat,var(--fade);
+ min-height:clamp(120px,13vw,228px)
+}
+.league .arena-banner h1{color:white;line-height:1.15;text-shadow:0 2px 12px #101c12}
+.league .arena-banner h1:before{content:var(--event);display:block;font:italic 900 clamp(10px,1.05vw,18px) var(--sport);color:var(--lime);letter-spacing:.22em;margin:0 0 .48em}
+[data-arena=boards]{--event:"TOURNAMENTS"}
+[data-arena=index]{--event:"MATCH CENTER"}
+[data-arena=lp]{--event:"LEADERBOARD"}
+[data-arena=battle]{--event:"TEAM BATTLE"}
+.league .arena-banner>a,.league .mtabs .mtab.on,.league #newBtn{background:var(--lime);color:var(--pitch)!important;border-color:var(--lime)}
+.league .arena-banner :is(.iconbtn,.badge){background:var(--surface);color:var(--ink)}
+.league :is(.sec-head,.panel-head,.cheer-head,.rescard h3),.arena-leaders h2{
+ background:linear-gradient(115deg,#15291a 0 62%,#24462b 85%,#3e6124);color:#fff;
+ border-left:5px solid var(--lime);border-bottom:none
+}
+.league :is(.sec-head,.panel-head,.cheer-head) :is(h2,.cnt){color:white}
+.league :is(.panel-head,.cheer-head) .sub{color:#d0e1ca}
+.league .sec-head .cnt{padding:3px 8px;background:#ffffff16;border:1px solid #ffffff30}
+.league #boards .bcard :is(.bid,.meta){color:#e8f3da}
+.league #boards .bcard .meta b{font-size:1.45em;color:var(--lime)}
+.league #boards .bcard .bt{color:white}
+.league #boards .vis-pill.open{background:var(--lime);color:var(--pitch)}
+.league #boards .vis-pill.limited{background:#fef4d7;color:#65421c}
+.league :is(.arena-setup,.arena-seating) summary{border-left:4px solid var(--action)}
+.league .rescard table{font-variant-numeric:tabular-nums}
+.league .rescard .pt{font-style:italic;font-size:1.2em}
+.league .rescard:first-child tr:nth-child(2),.viz .lrow[data-position="1"]{background:linear-gradient(100deg,#c4ef6038,transparent)}
+.viz .lrow{border-left:4px solid transparent}
+.viz .lrow:hover,.viz .lrow.open{border-left-color:var(--crest)}
+.viz .lrk,.arena-score i{font-variant-numeric:tabular-nums}
+.viz .lrow:is([data-position="1"],[data-position="2"],[data-position="3"]) .lrk{
+ color:#233022;background:var(--medal);clip-path:polygon(0 0,100% 0,90% 100%,0 100%);padding:4px 2px
+}
+.viz [data-position="1"]{--medal:#ffdc72}
+.viz [data-position="2"]{--medal:#c5d5df}
+.viz [data-position="3"]{--medal:#eab184}
+.viz .cheer-card:first-child{background:linear-gradient(#101c12b8,#111e14e8),url(assets/campus/stage.webp) center/cover;color:white}
+.viz .cheer-card:first-child :is(.gain,.nm){color:var(--lime)}
+.viz .cheer-card:first-child .nm{background:#0d1a12}
+.viz .cheer-card:first-child :is(.tier,.sub){color:white}
+.arena-leaders{border-color:var(--border);clip-path:none;border-radius:8px;overflow:hidden}
+.arena-leaders h2{font-size:8.4cqw;padding:.52em}
+.arena-leaders h2:after{background:linear-gradient(90deg,#c4f26a 25%,transparent 25% 33%,#a6d64a 33% 60%,transparent 60% 68%,#81a543 68%)}
+.arena-score:first-child{background:linear-gradient(100deg,#c7eb722e,transparent)}
+.arena-score b{font-size:1.08em}
+@media(max-width:840px){
+ .league .arena-banner{background-image:linear-gradient(102deg,var(--fade) 34%,#101f16cd 50%,transparent 73%),var(--stage);background-position:center,63% center;min-height:100px;padding:12px}
+ .league .arena-banner h1{background:transparent;padding:2px}
+ .arena-banner{min-height:88px;background-image:linear-gradient(95deg,var(--fade) 27%,transparent 82%),var(--stage)}
+ body[data-arena=login] .top{background:var(--surface);color:var(--ink)}
+ .arena-leaders h2{font-size:clamp(21px,5vw,30px);padding:6px 14px}
+ .arena-group .kid:before{font-size:14cqw}
+ .wall .pcard .arena-number{font-size:16cqw}
+}
+@media(max-width:630px){
+ .league .arena-banner{min-height:94px;background-size:auto,auto 100%}
+ .arena-banner h1{font-size:clamp(19px,5.5vw,29px)}
+ .league .arena-banner h1{max-width:72%}
+ [data-arena=index] .arena-banner{background-size:auto,auto 100%;background-position:center,60% center}
+ .arena-login{border-radius:0}
+ [data-arena=home] #pops>.arena-tile{background-size:auto,52% auto}
+ .viz .lrow{border-left:0}
 }

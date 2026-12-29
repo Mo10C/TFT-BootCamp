@@ -1,0 +1,70 @@
+/* TFT Bootcamp — school colors and materials */
+:root:not([data-theme=dark]){
+ --surface:#fff;--surface-2:#f5f9ee;--bg:#f9fbf5;--bg-2:#e6f2d4;--ink:#1a301c;--muted:#51624a;--border:#d8e4c7;--border-strong:#afca89;
+ --accent:#51752c;--accent-deep:#37551c;--accent-2:#688c39;--accent-2-deep:#395d1e;--ok:#46751f;
+}
+:root[data-theme=dark]{
+ --surface:#18241b;--surface-2:#202f21;--bg:#101911;--bg-2:#263a21;--ink:#f4faed;--muted:#bdcdb0;
+ --border:#394f32;--border-strong:#66864a;--accent:#b4db78;--accent-deep:#c6e995;--accent-2:#9fce5c;--accent-2-deep:#b5da80;--ok:#b2df7a;
+}
+:root:root{
+ --crest:#88aa5a;--sky:var(--accent-2);--grad-sky:var(--grad);
+ --mascot:url(assets/mascot.png);--gate:url(assets/campus/gate.webp);--lounge:url(assets/arena/lounge.webp);
+ --pitch:#152818;--lime:#c4f26a;--pine:#294b2f;--wood:#b78b53;
+ --action:#537b29;--grad:linear-gradient(110deg,#375e20,#638932);--shadow:0 8px 26px #203e1410;--shadow-soft:0 4px 14px #2245120d;
+ --cut:polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px);
+ --slash:polygon(13px 0,100% 0,calc(100% - 13px) 100%,0 100%);
+ --sport:'Arial Black','Noto Sans JP','Zen Kaku Gothic New','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;
+ --gap:clamp(10px,1.2vw,22px);
+}
+body[data-campus],body[data-arena]:not(.league){
+ background:linear-gradient(165deg,var(--surface) 7%,transparent 76%),repeating-linear-gradient(0deg,#9777430a 0 1px,transparent 1px 28px),var(--paper);
+ --paper:color-mix(in srgb,var(--surface) 93%,#c79542);
+}
+
+/* Shared header for club activities, tools and school records. */
+[data-campus]{--scene:url(assets/campus/study.webp);font-family:var(--sport)}
+:is([data-campus=album],[data-campus=admission],[data-campus=yosegaki]){--scene:url(assets/campus/honors.webp)}
+:is([data-campus=stamp],[data-campus=bingo]){--scene:url(assets/campus/notice.webp)}
+:is([data-campus=lol],[data-campus=valo],[data-campus=party],[data-campus=triathlon]){--scene:url(assets/campus/lockers.webp)}
+[data-campus] .wrap>.top{
+ background:var(--surface);border:1px solid var(--border);gap:9px;
+ padding:14px 16px 0;border-bottom:4px solid var(--wood);border-radius:10px;overflow:hidden;
+ box-shadow:var(--shadow-soft);margin-bottom:16px
+}
+[data-campus] .wrap>.top:after{
+ content:"";flex:1 0 calc(100% + 32px);margin:3px -16px 0;
+ height:clamp(66px,8vw,110px);background:var(--scene) center 52%/cover
+}
+[data-campus] .brand h1{font-size:clamp(19px,2.2vw,27px);line-height:1.25;letter-spacing:.025em}
+[data-campus] .brand .sub{color:var(--accent);font-weight:800;letter-spacing:.1em}
+[data-campus] .brandmark{width:38px;height:48px}
+[data-campus] .wrap>.top .iconbtn{border-radius:6px;background:var(--surface-2);border-color:var(--border-strong)}
+[data-campus] .wrap>.top .iconbtn:hover{background:var(--pine);color:white}
+[data-campus] .wrap>.panel{border-radius:10px;border-top:3px solid var(--crest)}
+[data-campus] .wrap>.hero{
+ background:linear-gradient(110deg,#173a2b,transparent),linear-gradient(#ffffff0a 1px,transparent 1px) 0 0/26px 26px,
+ linear-gradient(90deg,#ffffff0a 1px,transparent 1px) 0 0/26px 26px,#346042;
+ border:4px solid var(--wood);border-radius:7px;box-shadow:inset 0 0 14px #14241980,var(--shadow)
+}
+[data-campus] .wrap>.hero h1{font-family:var(--sport);font-weight:900;-webkit-text-stroke:0}
+[data-campus] .wrap>.hero h1 .y{color:var(--lime)}
+[data-campus] .wrap>.hero :is(.st:not(.off),.ev,.per,.rib){color:var(--pitch);background:#fff5ce;border-radius:5px}
+@media(max-width:640px){
+ [data-campus] .wrap>.top{padding:10px 10px 0;gap:7px}
+ [data-campus] .wrap>.top:after{flex-basis:calc(100% + 20px);margin:2px -10px 0}
+ [data-campus] .wrap>.top .iconbtn{padding:6px 9px;font-size:12px}
+ [data-campus] .brandmark{width:29px;height:38px}
+ [data-campus] .brand{gap:7px}
+ [data-campus] .brand .sub{letter-spacing:0}
+}
+[data-campus] .btn:not(.ghost,.danger,.go){background:var(--grad);color:white;border-radius:7px;box-shadow:var(--shadow-soft)}
+[data-campus] .btn.blue{background:var(--pine)}
+[data-campus] .btn.gold{background:#886021}
+[data-campus=triathlon] .evc{
+ background:linear-gradient(130deg,var(--pine),#172f24);
+ border-top:4px solid var(--crest);border-radius:9px
+}
+[data-campus=triathlon] .evc:nth-child(3n+2){border-color:var(--wood);background:linear-gradient(130deg,#765834,#46351e)}
+[data-campus=triathlon] .evc:nth-child(3n){border-color:#b0d3a7;background:linear-gradient(130deg,#37615a,#193c39)}
+[data-campus=triathlon] .evc :is(.no,.go){color:var(--pitch);background:#fffbea}

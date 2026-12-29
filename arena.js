@@ -3,6 +3,9 @@
   "use strict";
   const C = window.LBCore;
   const page = document.body.dataset.arena;
+  // Keep headings and content driven by the current page and HOME settings.
+  const leagues = ['boards','index','lp','battle'];
+  document.body.classList.toggle('league', leagues.includes(page));
   const session = C.Session.get();
   if (!session || page === 'menu') return;
   const $ = id => document.getElementById(id);
@@ -128,6 +131,7 @@
     const group=new URLSearchParams(location.hash.slice(1)).get('group');
     const current=available.find(t=>t.id===group && t.children?.length);
     const awards=onAwards();
+    document.body.dataset.room = awards ? 'awards' : current ? key(current) : 'lounge';
     $('awardsPanel').hidden=!awards;
     document.body.classList.toggle('arena-group',!!current || awards);
     banner.hidden=!current && !awards;
