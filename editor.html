@@ -203,6 +203,15 @@ body.gdragging, body.gdragging *{cursor:grabbing !important;user-select:none !im
 .brow.cur{border-color:var(--pink)}
 .brow .bn{font-size:13px;font-weight:900;min-width:0}
 .brow .bi{font-size:10.5px;color:var(--muted)}
+/* チーム対抗戦 */
+.btnum{width:72px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--ink);border-radius:9px;padding:7px 8px;font-size:13px;font-family:inherit}
+.btgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:4px 12px;margin-top:10px}
+.btteam{border:1px solid var(--border);border-top:5px solid;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--surface-2);min-width:0}
+.btteam input[type=color]{width:34px;height:32px;padding:2px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);cursor:pointer}
+.btp{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--border);min-width:0}
+.btp .nm{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.btp .nm small{display:block;font-size:10.5px;font-weight:400;color:var(--muted)}
+.btp select{width:104px;flex:none;padding:6px}
 .sticky-save{position:sticky;bottom:14px;display:flex;gap:9px;align-items:center;flex-wrap:wrap;
   background:var(--surface);border:1px solid var(--border-strong);border-radius:14px;
   padding:11px 15px;box-shadow:var(--shadow);margin-top:14px;z-index:5}
@@ -612,6 +621,7 @@ body.ad-on{overflow:hidden}
       <div class="ad-grp">合宿・イベント</div>
       <button class="tab" data-panel="p-adm"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4z"/><path d="M8 9.5h8M8 13h5"/><circle cx="16.5" cy="15.5" r="1.8"/></svg><span>入学許可書</span></button>
       <button class="tab" data-panel="p-mentor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="8" r="3"/><circle cx="16.5" cy="8" r="3"/><path d="M2.5 19.5c.5-3.2 2.5-5 5-5s4.5 1.8 5 5M11.5 19.5c.5-3.2 2.5-5 5-5s4.5 1.8 5 5M10.5 8h3"/></svg><span>担当（先生と生徒）</span></button>
+      <button class="tab" data-panel="p-battle"><span class="ic" style="font-size:15px;line-height:1">⚔️</span><span>チーム対抗戦</span></button>
       <button class="tab" data-panel="p-stamp"><span class="ic" style="font-size:16px;line-height:1">🎫</span><span>スタンプ</span></button>
       <button class="tab" data-panel="p-award"><span class="ic" style="font-size:15px;line-height:1">🏆</span><span>表彰スライド</span></button>
       <button class="tab" data-panel="p-album"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3V11M21.5 9v5"/></svg><span>卒業証書</span></button>
@@ -954,6 +964,53 @@ body.ad-on{overflow:hidden}
       <button class="mini" id="mtClear" type="button">すべて解除</button>
       <button class="mini" id="mtReset" type="button">もとに戻す</button>
       <button class="mini grad" id="mtApply" type="button">💾 保存</button>
+    </div>
+  </div>
+
+  <!-- ================= チーム対抗戦 ================= -->
+  <div class="panel" id="p-battle">
+    <div class="card">
+      <h2>期間とルール</h2>
+      <div class="lead">期間中のランク戦を自動で集計します。1人の点は「<b>連続する10戦で合計がいちばん高い区間</b>」、10戦に届かない人は全試合の合計です。<br>
+        試合は「TFT振り返り」の取り込み（Bot・1時間ごと）を使うので、入力は要りません。対象は、LPランキングの名簿にいる人です。</div>
+      <div class="row"><label style="min-width:84px">公開</label><label style="color:var(--ink)"><input type="checkbox" id="btOpen"> みんなに見せる（オフのあいだは管理者だけ）</label></div>
+      <div class="row"><label style="min-width:84px" for="btTitle">名前</label><input type="text" id="btTitle" maxlength="40" style="width:260px"></div>
+      <div class="row"><label style="min-width:84px" for="btStart">開始</label><input type="datetime-local" id="btStart"><label for="btEnd">終了</label><input type="datetime-local" id="btEnd"><span class="hint">日本時間</span></div>
+      <div class="row"><label style="min-width:84px" for="btStreak">連続</label><input type="number" id="btStreak" min="1" max="100" class="btnum"><span class="hint">戦の合計で競う</span></div>
+      <div class="row"><label style="min-width:84px">順位の点</label><span id="btPts" class="row" style="gap:6px;margin:0"></span></div>
+      <div class="row"><label style="min-width:84px" for="btMode">チームの点</label>
+        <select id="btMode"><option value="sum">全員の合計（黄白へら合戦と同じ）</option><option value="avg">1人あたりの平均</option><option value="top">点の高い上位◯人の合計</option></select>
+        <span id="btTopW"><input type="number" id="btTop" min="1" max="99" class="btnum"> <span class="hint">人</span></span></div>
+      <div class="hint" id="btWarn" style="color:var(--danger);font-weight:700"></div>
+      <div class="row" style="align-items:flex-start;margin-top:9px"><label style="min-width:84px;padding-top:8px" for="btNote">補足</label><textarea id="btNote" maxlength="300" style="min-height:58px;flex:1;font-family:inherit;font-size:13px" placeholder="ページの「ルール」の最後に出ます（賞品など）"></textarea></div>
+    </div>
+    <div class="card">
+      <h2>チーム分け <span class="hint" id="btCount"></span></h2>
+      <div class="lead">ボタンでまとめて作ってから、1人ずつ動かせます。チーム名・色・人数は自由に変えられます。<br>
+        「先生と生徒のペア」は、<a href="#" id="btToMentor">「担当（先生と生徒）」タブ</a>で決めた担当から作ります。</div>
+      <div class="row"><input type="number" id="btN" min="2" max="20" value="2" class="btnum" aria-label="チームの数"><button class="mini grad" id="btSplit" type="button">チームに分ける（ランクが均等になるように）</button>
+        <button class="mini grad" id="btPairs" type="button">先生と生徒のペアで作る</button>
+        <button class="mini" id="btAdd" type="button">＋ 空のチーム</button></div>
+      <div id="btTeams" class="btgrid"><div class="hint">読み込み中…</div></div>
+    </div>
+    <div class="card">
+      <h2>チームに入っていない人 <span class="hint" id="btFreeCount"></span></h2>
+      <div id="btFree"></div>
+    </div>
+    <div class="card">
+      <h2>試合の集計</h2>
+      <div class="lead">「集計し直す」は、保存してある試合から点を作り直します（期間を変えて保存したときは自動で行います）。最新の試合まで入れるには「Riotから取り込む」を押します。Botが1分以内に始めます。</div>
+      <div class="row"><button class="mini" id="btRebuild" type="button">集計し直す</button><button class="mini" id="btFetch" type="button">Riotから取り込む</button>
+        <a class="mini" href="battle.html" target="_blank" rel="noopener">対抗戦ページを開く ↗</a></div>
+      <div class="hint" id="btStat" style="line-height:1.8"></div>
+    </div>
+    <div class="sticky-save" id="btSave">
+      <span class="dirty-dot"></span>
+      <b style="font-size:12.5px">チーム対抗戦</b>
+      <span class="hint" id="btState">—</span>
+      <div class="spacer" style="flex:1"></div>
+      <button class="mini" id="btReset" type="button">もとに戻す</button>
+      <button class="mini grad" id="btApply" type="button">💾 保存</button>
     </div>
   </div>
 
@@ -1907,7 +1964,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230"></script>
+<script src="core.js?v=20261231-battle1"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -5886,6 +5943,155 @@ body.ad-on{overflow:hidden}
   })();
 
   /* =============================================================
+     チーム対抗戦：lboard_index/battle（集計は core.js の battleScore）
+     ============================================================= */
+  (function(){
+    if (typeof C.saveBattle !== "function" || !$("p-battle")) return;
+    let saved = null, edit = null, dirty = false, booted = false, lp = { members: {} }, mem = {}, roles = [], mentors = {};
+    const mark = () => { dirty = true; $("btSave").classList.add("dirty"); $("btState").textContent = "未保存の変更があります"; };
+    const clear = () => { dirty = false; $("btSave").classList.remove("dirty"); $("btState").textContent = "保存済み"; };
+    const copy = x => JSON.parse(JSON.stringify(x));
+    const L = id => lp.members[id] || {}, M = id => mem[id] || {};
+    const nameOf = id => M(id).name || L(id).name || "（名簿にいない人）";
+    const isT = id => C.isTeacherOf(L(id), roles) || C.isTeacherOf(M(id), roles);
+    const rankOf = id => M(id).rank || (L(id).tier ? L(id) : null);
+    const absOf = id => { const r = rankOf(id); return (r && C.absLP(r)) || 0; };
+    // 参加できる人＝いま見ている回の名簿の人（運営は除く）
+    const everyone = () => Array.from(new Set(Object.keys(lp.members).concat(Object.keys(mem))))
+      .filter(id => /^u_/.test(id) && (mem[id] ? C.isParticipant(mem[id]) : true) && C.inSetRoles((M(id).roles && M(id).roles.length ? M(id) : L(id)).roles))
+      .sort((a, b) => absOf(b) - absOf(a) || nameOf(a).localeCompare(nameOf(b), "ja"));
+    const toLocal = ms => ms ? new Date(ms + 9 * 3600e3).toISOString().slice(0, 16) : "";
+    const fromLocal = v => v ? Date.parse(v + ":00+09:00") || 0 : 0;
+    const newId = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+    function warn(){
+      const n = edit.teams.map(t => t.members.length), lo = Math.min(...n), hi = Math.max(...n);
+      $("btWarn").textContent = n.length > 1 && lo !== hi && edit.mode === "sum" ? "チームの人数がちがいます（" + lo + "〜" + hi + "人）。合計だと人数の多いチームが有利なので、平均か上位◯人がおすすめです。"
+        : edit.mode === "top" && n.length && lo < edit.topN ? "上位" + edit.topN + "人に届かないチームがあります（いちばん少ないチームは" + lo + "人）。" : "";
+      $("btTopW").style.display = edit.mode === "top" ? "" : "none";
+    }
+    function renderForm(){
+      $("btOpen").checked = edit.open; $("btTitle").value = edit.title; $("btNote").value = edit.note;
+      $("btStart").value = toLocal(edit.start); $("btEnd").value = toLocal(edit.end);
+      $("btStreak").value = edit.streak; $("btMode").value = edit.mode; $("btTop").value = edit.topN;
+      $("btPts").innerHTML = edit.points.map((p, i) => '<label style="font-size:11.5px">' + (i + 1) + '位 <input type="number" min="0" max="999" class="btnum" style="width:56px" data-i="' + i + '" value="' + p + '"></label>').join("");
+      $("btPts").querySelectorAll("input").forEach(el => el.oninput = () => { edit.points[+el.dataset.i] = el.value === "" ? 0 : +el.value; mark(); });
+      warn();
+    }
+    function person(id, tid){
+      const r = rankOf(id), inLp = L(id).puuid;
+      return '<div class="btp"><span class="nm">' + (isT(id) ? "🎓 " : "") + esc(nameOf(id)) + "<small>" + esc(r ? C.rankLabel(r) : "ランクなし") +
+        (inLp ? "" : ' ・ <b style="color:var(--danger)">LPの名簿にいないので集計されません</b>') + '</small></span><select data-u="' + esc(id) + '" aria-label="' + esc(nameOf(id)) + ' のチーム"><option value="">入れない</option>' +
+        edit.teams.map(t => '<option value="' + esc(t.id) + '"' + (t.id === tid ? " selected" : "") + ">" + esc(t.name) + "</option>").join("") + "</select></div>";
+    }
+    function renderTeams(){
+      const used = new Set([].concat(...edit.teams.map(t => t.members))), free = everyone().filter(id => !used.has(id));
+      $("btCount").textContent = edit.teams.length ? edit.teams.length + "チーム・" + used.size + "人" : "";
+      $("btTeams").innerHTML = edit.teams.map((t, i) => {
+        const ab = t.members.map(absOf).filter(Boolean), avg = ab.length ? Math.round(ab.reduce((a, b) => a + b, 0) / ab.length) : 0;
+        return '<div class="btteam" style="border-top-color:' + t.color + '"><div class="row"><input type="color" data-k="color" data-i="' + i + '" value="' + t.color + '" aria-label="色"><input type="text" data-k="name" data-i="' + i + '" value="' + esc(t.name) + '" maxlength="30" style="flex:1;min-width:110px" aria-label="チーム名">' +
+          '<button class="mini" type="button" data-del="' + i + '" title="このチームを消す">✕</button></div>' +
+          '<div class="row"><span class="hint">' + t.members.length + "人" + (avg ? "・平均 " + esc(C.absToLabel(avg)) : "") + '</span><span style="flex:1"></span><label class="hint">ボーナス <input type="number" data-k="bonus" data-i="' + i + '" value="' + t.bonus + '" class="btnum"> pt</label></div>' +
+          (t.members.length ? t.members.map(id => person(id, t.id)).join("") : '<div class="hint">下の「チームに入っていない人」から選んでください</div>') + "</div>";
+      }).join("") || '<div class="hint">まだチームがありません。上のボタンで作れます。</div>';
+      $("btFreeCount").textContent = free.length + "人";
+      $("btFree").innerHTML = free.length ? '<div class="btgrid">' + free.map(id => person(id, "")).join("") + "</div>" : '<div class="hint">全員がチームに入っています。</div>';
+      $("btTeams").querySelectorAll("[data-k]").forEach(el => {
+        // ★ 描き直さずにその場で反映する（描き直すと、次に押した入力欄が消えて続けて編集できない）
+        el.oninput = () => {
+          const t = edit.teams[+el.dataset.i], k = el.dataset.k;
+          t[k] = k === "bonus" ? +el.value || 0 : el.value; mark();
+          if (k === "color") el.closest(".btteam").style.borderTopColor = el.value;
+          if (k === "name") document.querySelectorAll("#p-battle .btp option").forEach(o => { if (o.value === t.id) o.textContent = el.value; });
+        };
+      });
+      $("btTeams").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+        const t = edit.teams[+b.dataset.del];
+        if (t.members.length && !confirm("「" + t.name + "」を消しますか？ メンバーは「入っていない人」に戻ります（保存するまで反映されません）")) return;
+        edit.teams.splice(+b.dataset.del, 1); mark(); renderTeams();
+      });
+      document.querySelectorAll("#p-battle .btp select").forEach(sel => sel.onchange = () => {
+        const id = sel.dataset.u;
+        edit.teams.forEach(t => { t.members = t.members.filter(x => x !== id); });
+        const t = edit.teams.find(x => x.id === sel.value); if (t) t.members.push(id);
+        mark(); renderTeams();
+      });
+      warn();
+    }
+    const replaceOk = () => !edit.teams.some(t => t.members.length) || confirm("いまのチーム分けを作り直しますか？（保存するまで反映されません）");
+    $("btSplit").onclick = () => {
+      const n = Math.max(2, Math.min(20, Math.round(+$("btN").value) || 2)), all = everyone();
+      if (all.length < n) { toast("メンバーが " + all.length + "人しかいません"); return; }
+      if (!replaceOk()) return;
+      // チーム数が同じなら、付けてある名前と色はそのまま使う
+      const keep = edit.teams.length === n ? edit.teams : null;
+      edit.teams = C.battleSplit(all.map(id => ({ id, abs: absOf(id) })), n).map((ids, i) => keep ? Object.assign({}, keep[i], { members: ids, bonus: 0 })
+        : { id: newId(), name: "チーム" + "ABCDEFGHIJKLMNOPQRST"[i], color: C.BATTLE_COLORS[i], bonus: 0, members: ids });
+      mark(); renderTeams();
+    };
+    $("btPairs").onclick = async () => {
+      try { mentors = (await C.loadAlbum()).mentors || {}; } catch(e){ }
+      const by = {}, ok = new Set(everyone());
+      Object.entries(mentors).forEach(([s, t]) => { if (ok.has(s) && ok.has(t)) (by[t] = by[t] || []).push(s); });
+      const ts = Object.keys(by).sort((a, b) => nameOf(a).localeCompare(nameOf(b), "ja"));
+      if (!ts.length) { toast("担当がまだ決まっていません。「担当（先生と生徒）」タブで決めてください"); return; }
+      if (!replaceOk()) return;
+      edit.teams = ts.map((t, i) => ({ id: newId(), name: (nameOf(t) + " ＆ " + by[t].map(nameOf).join("・")).slice(0, 30), color: C.BATTLE_COLORS[i % C.BATTLE_COLORS.length], bonus: 0, members: [t].concat(by[t]) }));
+      mark(); renderTeams();
+      toast(ts.length + "チームを作りました（まだ保存していません）");
+    };
+    $("btAdd").onclick = () => {
+      if (edit.teams.length >= 40) { toast("チームは40までです"); return; }
+      edit.teams.push({ id: newId(), name: "チーム" + (edit.teams.length + 1), color: C.BATTLE_COLORS[edit.teams.length % C.BATTLE_COLORS.length], bonus: 0, members: [] }); mark(); renderTeams();
+    };
+    $("btToMentor").onclick = ev => { ev.preventDefault(); showPanel("p-mentor"); document.querySelector('[data-panel="p-mentor"]').click(); };
+    const bind = (id, f) => { $(id).addEventListener("input", () => { f($(id)); mark(); warn(); }); };
+    bind("btOpen", e => edit.open = e.checked); bind("btTitle", e => edit.title = e.value); bind("btNote", e => edit.note = e.value);
+    bind("btStart", e => edit.start = fromLocal(e.value)); bind("btEnd", e => edit.end = fromLocal(e.value));
+    bind("btStreak", e => edit.streak = +e.value || 10); bind("btMode", e => edit.mode = e.value); bind("btTop", e => edit.topN = +e.value || 1);
+
+    async function rebuild(){
+      $("btRebuild").disabled = true;
+      try {
+        const r = await C.rebuildBattleGames((i, n) => { $("btStat").textContent = "集計中… " + i + " / " + n + "人"; });
+        $("btStat").textContent = r.ok + "人ぶんを集計しました。" + (r.none.length ? "試合がまだ取り込まれていない人：" + r.none.map(nameOf).join("、") + "。" : "") + (r.fail.length ? "読めなかった人：" + r.fail.map(nameOf).join("、") + "（もう一度押してください）。" : "");
+      } catch(e){ $("btStat").textContent = "集計できませんでした：" + e.message; }
+      $("btRebuild").disabled = false;
+    }
+    $("btRebuild").onclick = () => { if (dirty) { toast("先に保存してください"); return; } rebuild(); };
+    $("btFetch").onclick = async () => { try { await C.requestReviewAll(); $("btStat").textContent = "Botにお願いしました。終わると対抗戦ページに自動で出ます（人数が多いと数分かかります）。"; } catch(e){ toast(e.message); } };
+    $("btApply").onclick = async () => {
+      const btn = $("btApply"); btn.disabled = true;
+      try {
+        const old = saved;
+        saved = await C.saveBattle(edit); edit = copy(saved);
+        clear(); renderForm(); renderTeams(); toast("チーム対抗戦を保存しました");
+        const had = new Set([].concat(...old.teams.map(t => t.members)));
+        // 期間が変わったとき・新しく入った人がいるときは、保存してある試合から作り直す
+        if (saved.start && (saved.start !== old.start || saved.end !== old.end || saved.teams.some(t => t.members.some(u => !had.has(u))))) await rebuild();
+      } catch(e){ toast(e.message); }
+      btn.disabled = false;
+    };
+    $("btReset").onclick = () => { if (!saved) return; edit = copy(saved); clear(); renderForm(); renderTeams(); };
+    async function boot(){
+      if (booted) return; booted = true;
+      try {
+        // ★ 設定が読めなかったときは編集させない（空の設定で上書きしないため）
+        saved = await C.loadBattle();
+        const [l, m, r] = await Promise.all([(C.loadLpCamp || C.loadLpData)().catch(() => null), C.loadMembers().catch(() => null), C.loadTeacherRoleIds().catch(() => [])]);
+        lp = l && l.members ? l : { members: {} }; mem = m || {}; roles = r || [];
+      } catch(e){ booted = false; $("btTeams").innerHTML = '<div class="hint">設定を読めませんでした。もう一度このタブを押してください。</div>'; return; }
+      edit = copy(saved); clear(); renderForm(); renderTeams();
+      ["btApply", "btSplit", "btPairs", "btAdd"].forEach(k => { $(k).disabled = false; });
+    }
+    ["btApply", "btSplit", "btPairs", "btAdd"].forEach(k => { $(k).disabled = true; });
+    edit = C.normBattle(null);
+    window.addEventListener("beforeunload", e => { if (dirty){ e.preventDefault(); e.returnValue = ""; } });
+    document.querySelector('[data-panel="p-battle"]').addEventListener("click", boot);
+    if ($("p-battle").classList.contains("on")) boot();
+  })();
+
+  /* =============================================================
      入学許可書（admission.html の文言・投稿文・公開）
      ============================================================= */
   (function(){
@@ -6300,6 +6506,7 @@ body.ad-on{overflow:hidden}
     "p-boards":  ["大会（ボード）の一覧・切り替え・削除", "boards.html", "大会一覧"],
     "p-members": ["メンバーの登録・ロール・表示名", "members.html", "メンバー紹介"],
     "p-mentor":  ["講師1人に生徒1人の担当（任命書・感謝状・卒業証書に反映）", "album.html", "卒業証書"],
+    "p-battle":  ["いちばん良かった連続10戦の点を、チームで競う対抗戦の期間・ルール・チーム分け", "battle.html", "チーム対抗戦"],
     "p-lp":      ["LPランキングのシーズン・基準日・しめきり・記録・並び順", "lp.html", "LPランキング"],
     "p-lpstat":  ["最高LP・基準からの伸び・1日の伸びなどのランキング（Discordに貼る文・CSV）", "lp.html", "LPランキング"],
     "p-review":  ["TFT振り返り（自分の統計・みんなの統計）の試合の取り込み", "review.html", "TFT振り返り"],

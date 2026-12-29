@@ -123,14 +123,15 @@
   // 回ごとに分けるドキュメント（それ以外の lp・メッセージ・振り返り などは全set共通）
   const SET_SCOPED = ["members", "schedule", "admission", "album", "awardshow", "yosegaki", "stamp", "stamps", "snapshot",
     "profile_cards", "tri", "tri_entries", "bingo", "exam", "exam_answers", "nazo", "nazo_state", "home", "registry",
-    "gradpost", "lol", "valo", "games"];
+    "gradpost", "lol", "valo", "games", "battle", "battle_games"];
   const SET_SCOPED_NAMES = {
     home: "HOMEの設定（タイル・デザイン）", members: "メンバー名簿", schedule: "予定表", registry: "大会の一覧",
     admission: "入学許可書", album: "合宿のきろく（アルバム）", awardshow: "表彰スライド", yosegaki: "寄せ書き",
     stamp: "スタンプカードの設定", stamps: "みんなのスタンプ", snapshot: "先生スナップショット", profile_cards: "プロフィールカード",
     gradpost: "卒業証書の投稿", games: "合宿中の試合数", lol: "LoL 参加者", valo: "VALORANT 参加者",
     exam: "中間試験", exam_answers: "中間試験の回答", nazo: "謎解きの設定", nazo_state: "謎解きの進み具合",
-    tri: "トライアスロン", tri_entries: "トライアスロンの参加登録", bingo: "ナンバービンゴ"
+    tri: "トライアスロン", tri_entries: "トライアスロンの参加登録", bingo: "ナンバービンゴ",
+    battle: "チーム対抗戦の設定", battle_games: "チーム対抗戦の試合"
   };
   // 新しい回を始めるとき、ふつうはコピー（両方に残す）にするもの。ほかは前の回に移して空にする
   const SET_COPY_DEFAULT = ["home", "tri", "tri_entries", "bingo"];
@@ -1465,6 +1466,7 @@
             { id: "nazo",     icon: "🧩", name: "謎解き",              desc: "4人1チームで挑む謎解き。",          url: "nazo.html", external: false, roleIds: [] },
             { id: "bingo", icon: "🎯", name: "ナンバービンゴ", url: "bingo.html", external: false, roleIds: [] },
             { id: "tri", icon: "🏅", name: "トライアスロン", url: "triathlon.html", external: false, roleIds: [] },
+            { id: "battle", icon: "⚔️", name: "チーム対抗戦", desc: "いちばん良かった連続10戦の点を、チームで合わせて競う。", url: "battle.html", external: false, roleIds: [] },
             { id: "party", icon: "🎡", name: "チーム分け・ルーレット", url: "party.html", external: false, roleIds: [] },
             { id: "stamp", icon: "📋", name: "スタンプカード", url: "stamp.html", external: false, roleIds: [] }
           ] }
@@ -1554,13 +1556,14 @@
   /* 保存済みのHOMEに「1回だけ」足すもの。保存すると addsVersion が書き込まれ、
      そのあと管理コンソールで消しても復活しない。
      ★ 新しく足したいものができたら、HOME_ADDS に追加して版を1つ上げる。 */
-  const HOME_ADDS_VERSION = 3;
+  const HOME_ADDS_VERSION = 4;
   const REVIEW_TILE = { id: "review", icon: "📝", img: "assets/tile-review.png", name: "TFT振り返り", desc: "自分の試合の統計と、みんなの統計。", url: "review.html", tint: "leaf", enabled: true, soon: false, roleIds: [] };
   const HOME_ADDS = [
     { v: 1, tile: "playground", child: { id: "nazo", icon: "🧩", name: "謎解き", desc: "4人1チームで挑む謎解き。", url: "nazo.html", external: false, roleIds: [] } },
     // タイルを足す：after のタイルの右に入れる（LPランキングの右。大会は下の段にずれる）
     { v: 2, after: "lp", newTile: REVIEW_TILE },
-    { v: 3, tile: "playground", child: { id: "tri", icon: "🏅", name: "トライアスロン", desc: "3つの競技で順位と得点を競う。参加登録もここから。", url: "triathlon.html", external: false, roleIds: [] } }
+    { v: 3, tile: "playground", child: { id: "tri", icon: "🏅", name: "トライアスロン", desc: "3つの競技で順位と得点を競う。参加登録もここから。", url: "triathlon.html", external: false, roleIds: [] } },
+    { v: 4, tile: "playground", child: { id: "battle", icon: "⚔️", name: "チーム対抗戦", desc: "いちばん良かった連続10戦の点を、チームで合わせて競う。", url: "battle.html", external: false, roleIds: [] } }
   ];
 
   function normHomeConfig(h) {
@@ -6335,6 +6338,7 @@
     const sets = {}; Object.keys(agg).forEach(k => { sets[k] = true; });
     await db.collection("lboard_index").doc("review_idx").set({
       users: { [uid]: { name: base.name, riotId: base.riotId, n: list.length, at: base.at, lastTs: base.lastTs } }, sets, at: Date.now() }, { merge: true });
+    await syncBattleUser(uid, list).catch(e => console.warn("チーム対抗戦に反映できませんでした", e));
     return list;
   }
   /* 自分の試合を Riot から取り込む（Worker の /matches・/match を使う）
@@ -6897,6 +6901,186 @@
     return { rows, byEvent };
   }
 
+  /* =============================================================
+     チーム対抗戦（battle.html・管理コンソール →「チーム対抗戦」）
+     期間中のランク戦から、1人ずつ「連続する streak 戦（既定10）で合計点がいちばん高い区間」を採用し、
+     チームで足して競う。streak 戦に届かない人は、全試合の合計。
+
+     lboard_index/battle
+       { open（false のあいだは管理者だけが見られる）, title, note, start, end（ミリ秒・0＝未設定）,
+         streak, points: [1位の点, …, 8位の点], mode: "sum"（全員の合計）| "avg"（1人あたりの平均）| "top"（上位 topN 人の合計）, topN,
+         teams: [{ id, name, color, bonus（チーム戦などで足す点）, members: ["u_<id>", …] }], updatedAt }
+     lboard_index/battle_games … 期間中のランク戦の順位だけを抜き出したもの
+       { users: { "u_<id>": "<JSON: [[試合の時刻（秒）, 順位], …] 古い順>" }, at }
+       ★ TFT振り返りの試合（review_<uid>）から作る。書くのは Bot の定期の取り込み・本人の取り込み・管理画面の「集計し直す」。
+         Bot（chc-vc-bot/rising-poster.js の battleRows）と同じ形にすること
+     ============================================================= */
+  const BATTLE_DOC = "battle", BATTLE_GAMES = "battle_games";
+  const BATTLE_COLORS = ["#E9B417", "#4A90D9", "#E2604F", "#3FA66B", "#9B6BDF", "#EE8A3C", "#22A5B0", "#D9599B", "#7C8F2E", "#5A6FD6",
+    "#B3693A", "#2E8F7A", "#C0445E", "#7A7F8C", "#A08A1F"];
+  function normBattle(d) {
+    d = d || {};
+    const int = (v, def, lo, hi) => { const n = Math.round(Number(v)); return v !== "" && v != null && isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def; };
+    const seen = new Set(), ids = new Set();
+    const teams = (Array.isArray(d.teams) ? d.teams : []).filter(Boolean).slice(0, 40).map((t, i) => {
+      let id = /^[\w-]{1,24}$/.test(t.id || "") ? t.id : "t" + (i + 1);
+      while (ids.has(id)) id += "x";
+      ids.add(id);
+      return {
+        id, name: String(t.name || "").trim().slice(0, 30) || "チーム" + (i + 1),
+        color: /^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : BATTLE_COLORS[i % BATTLE_COLORS.length],
+        bonus: int(t.bonus, 0, -9999, 9999),
+        // 1人は1チームだけ
+        members: (Array.isArray(t.members) ? t.members : []).map(String).filter(u => /^u_[\w-]+$/.test(u) && !seen.has(u) && seen.add(u))
+      };
+    });
+    const pts = Array.isArray(d.points) && d.points.length === 8 ? d.points : [8, 7, 6, 5, 4, 3, 2, 1];
+    return {
+      open: d.open === true, title: String(d.title || "").trim().slice(0, 40) || "チーム対抗戦", note: String(d.note || "").slice(0, 300),
+      start: int(d.start, 0, 0, 1e14), end: int(d.end, 0, 0, 1e14),
+      streak: int(d.streak, 10, 1, 100), points: pts.map((p, i) => int(p, 8 - i, 0, 999)),
+      mode: ["sum", "avg", "top"].includes(d.mode) ? d.mode : "sum", topN: int(d.topN, 5, 1, 99),
+      teams, updatedAt: Number(d.updatedAt) || 0
+    };
+  }
+  // 保存してある試合（compact の形）→ 期間中のランク戦の [時刻（秒）, 順位]（古い順）
+  function battleRows(cfg, list) {
+    return (list || []).filter(m => m && m.me && ReviewCore.qg(m) === "rank" && m.me.pl >= 1 && m.me.pl <= 8 &&
+      cfg.start && m.ts >= cfg.start && (!cfg.end || m.ts <= cfg.end))
+      .map(m => [Math.floor(m.ts / 1000), m.me.pl]).sort((a, b) => a[0] - b[0]);
+  }
+  function normBattleGames(d) {
+    const users = {};
+    Object.entries((d && d.users) || {}).forEach(([uid, s]) => {
+      try {
+        const a = typeof s === "string" ? JSON.parse(s) : s;
+        if (Array.isArray(a)) users[uid] = a.filter(x => Array.isArray(x) && x[0] > 0 && x[1] >= 1 && x[1] <= 8).sort((x, y) => x[0] - y[0]);
+      } catch (e) { }
+    });
+    return { users, at: (d && d.at) || 0 };
+  }
+  /* 1人ぶんの点。rows … [時刻（秒）, 順位]（古い順）
+     戻り値 { rows（期間内だけ）, pts: [各試合の点], n, best, from, to（採用区間・両端をふくむ番号。試合なしは -1）, full, need }
+     need … streak 戦に届いている人が、次の1試合で点を更新するのに必要な順位（何位以内か。0＝次の1試合では更新できない。届いていない人は null） */
+  function battleBest(cfg, rows) {
+    const list = (rows || []).filter(r => cfg.start && r[0] * 1000 >= cfg.start && (!cfg.end || r[0] * 1000 <= cfg.end));
+    const pts = list.map(r => cfg.points[r[1] - 1] || 0), n = pts.length, k = cfg.streak;
+    if (n < k) return { rows: list, pts, n, best: pts.reduce((a, b) => a + b, 0), from: n ? 0 : -1, to: n - 1, full: false, need: null };
+    let sum = 0, best = -1, from = 0;
+    for (let i = 0; i < n; i++) {
+      sum += pts[i];
+      if (i >= k) sum -= pts[i - k];
+      if (i >= k - 1 && sum > best) { best = sum; from = i - k + 1; }
+    }
+    const tail = pts.slice(n - k + 1).reduce((a, b) => a + b, 0);   // 次の試合と組になる、直近 k-1 戦
+    let need = 0;
+    for (let r = 8; r >= 1; r--) if (tail + cfg.points[r - 1] > best) { need = r; break; }
+    return { rows: list, pts, n, best, from, to: from + k - 1, full: true, need };
+  }
+  /* 全体の集計 → { teams: [{ …チーム, rank, total, base, people: [uid…点の高い順], done（streak 戦に届いた人数） }], people: { uid: battleBest＋team } } */
+  function battleScore(cfg, games) {
+    const people = {};
+    const teams = cfg.teams.map(t => {
+      t.members.forEach(u => { people[u] = Object.assign({ uid: u, team: t.id }, battleBest(cfg, (games.users || {})[u])); });
+      const ord = t.members.slice().sort((a, b) => people[b].best - people[a].best || people[b].n - people[a].n);
+      const use = cfg.mode === "top" ? ord.slice(0, cfg.topN) : ord;
+      const sum = use.reduce((a, u) => a + people[u].best, 0);
+      const base = cfg.mode === "avg" ? (ord.length ? Math.round(sum / ord.length * 10) / 10 : 0) : sum;
+      return Object.assign({}, t, { people: ord, used: use.length, base, total: Math.round((base + t.bonus) * 10) / 10, done: ord.filter(u => people[u].full).length });
+    });
+    teams.sort((a, b) => b.total - a.total);   // 同点は、設定した並び順のまま
+    teams.forEach((t, i) => { t.rank = i && teams[i - 1].total === t.total ? teams[i - 1].rank : i + 1; });
+    return { teams, people };
+  }
+  const battleLs = n => "mcc-lb2-" + n;
+  async function battleGet(name) {
+    const db = openDb();
+    if (!db) return JSON.parse(localStorage.getItem(battleLs(name)) || "null");
+    const s = await db.collection("lboard_index").doc(name).get();
+    return s.exists ? s.data() : null;
+  }
+  async function loadBattle() { return normBattle(await battleGet(BATTLE_DOC)); }
+  async function loadBattleGames() { return normBattleGames(await battleGet(BATTLE_GAMES)); }
+  // 設定と試合のどちらかが変わるたびに cb(cfg, games)。返り値で止める
+  function watchBattle(cb, onErr) {
+    const db = openDb();
+    let cfg = null, games = null;
+    const fire = () => { if (cfg && games) cb(cfg, games); };
+    if (!db) {
+      let stop = false;
+      const tick = async () => { if (stop) return; cfg = await loadBattle(); games = await loadBattleGames(); fire(); setTimeout(tick, 5000); };
+      tick();
+      return () => { stop = true; };
+    }
+    const err = e => { console.warn("チーム対抗戦を読めませんでした", e); if (onErr) onErr(e); };
+    const col = db.collection("lboard_index");
+    const a = col.doc(BATTLE_DOC).onSnapshot(s => { cfg = normBattle(s.exists ? s.data() : null); fire(); }, err);
+    const b = col.doc(BATTLE_GAMES).onSnapshot(s => { games = normBattleGames(s.exists ? s.data() : null); fire(); }, err);
+    return () => { a(); b(); };
+  }
+  async function saveBattle(cfg) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const c = normBattle(cfg);
+    if (c.start && c.end && c.end <= c.start) throw new Error("終了は、開始よりあとの日時にしてください");
+    if (c.open && !c.start) throw new Error("公開するには、開始の日時を入れてください");
+    c.updatedAt = Date.now();
+    const db = openDb();
+    if (db) await db.collection("lboard_index").doc(BATTLE_DOC).set(c);
+    else localStorage.setItem(battleLs(BATTLE_DOC), JSON.stringify(c));
+    return c;
+  }
+  // map = { uid: rows }。入れた人のぶんだけ書きかえる
+  async function putBattleGames(map) {
+    const users = {};
+    Object.entries(map).forEach(([u, rows]) => { users[u] = JSON.stringify(rows); });
+    if (!Object.keys(users).length) return;
+    const db = openDb();
+    if (db) await db.collection("lboard_index").doc(BATTLE_GAMES).set({ users, at: Date.now() }, { merge: true });
+    else {
+      const cur = JSON.parse(localStorage.getItem(battleLs(BATTLE_GAMES)) || "{}");
+      localStorage.setItem(battleLs(BATTLE_GAMES), JSON.stringify({ users: Object.assign(cur.users || {}, users), at: Date.now() }));
+    }
+  }
+  // 1人ぶんの試合が増えたとき（saveReviewUser から）
+  async function syncBattleUser(uid, list) {
+    const cfg = await loadBattle();
+    if (cfg.start && cfg.teams.some(t => t.members.includes(uid))) await putBattleGames({ [uid]: battleRows(cfg, list) });
+  }
+  /* 管理者：TFT振り返りに保存してある試合から、チームに入っている全員ぶんを作り直す（期間を変えたとき用。Riot には聞かない）
+     戻り値 { ok, none: [保存された試合が無い人], fail: [読めなかった人] } */
+  async function rebuildBattleGames(onProgress) {
+    if (!isAdmin()) throw new Error("管理者のみです");
+    const cfg = await loadBattle();
+    if (!cfg.start) throw new Error("先に開始の日時を保存してください");
+    const uids = [].concat(...cfg.teams.map(t => t.members)), map = {}, none = [], fail = [];
+    for (let i = 0; i < uids.length; i++) {
+      try {
+        const r = await loadReviewUser(uids[i]);
+        if (r.matches.length) map[uids[i]] = battleRows(cfg, r.matches); else none.push(uids[i]);
+      } catch (e) { fail.push(uids[i]); }
+      if (onProgress) onProgress(i + 1, uids.length);
+    }
+    await putBattleGames(map);
+    return { ok: Object.keys(map).length, none, fail };
+  }
+  /* 強さが近くなるように n チームに分ける。people = [{ id, abs }]
+     強い順に n 人ずつ区切り、区切りの中でランダムに配る。80回ためして、合計の差がいちばん小さいもの → [[id…], …]（人数の差は1人まで） */
+  function battleSplit(people, n) {
+    const list = people.slice().sort((a, b) => b.abs - a.abs);
+    let best = null, bestGap = Infinity;
+    for (let k = 0; k < 80; k++) {
+      const out = Array.from({ length: n }, () => []), sum = Array(n).fill(0);
+      for (let i = 0; i < list.length; i += n) {
+        const slots = out.map((_, j) => j);
+        for (let a = n - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [slots[a], slots[b]] = [slots[b], slots[a]]; }
+        list.slice(i, i + n).forEach((p, j) => { out[slots[j]].push(p.id); sum[slots[j]] += p.abs; });
+      }
+      const avg = sum.map((s, j) => out[j].length ? s / out[j].length : 0), gap = Math.max(...avg) - Math.min(...avg);
+      if (gap < bestGap) { bestGap = gap; best = out; }
+    }
+    return best || [];
+  }
+
   /* ---- 公開 ---- */
   window.LBCore = {
     loadSets, saveSets, normSets, cachedSets, currentSet, chooseSet, canSeeSet, inSetRoles, startNewSet, campLpSeason, SET_SCOPED, SET_SCOPED_NAMES, SET_COPY_DEFAULT,
@@ -6931,6 +7115,7 @@
     loadVcMeta, loadVcRange, vcMonthsBetween, vcHm, vcColor, vcIcon, vcAvatars, loadVcCompanions, loadExamScores, rankOfAbs,
     defaultStampCfg, normStampCfg, STAMP_IDEAS, loadStampCfg, saveStampCfg, requestStampTestPost, loadStamps, pressStamp, removeStamp, stampNeed, stampGrid, stampLines, stampStatus, STAMP_FREE,
     normBingo, BINGO_LINES, bingoCheckNums, bingoState, bingoRanking, loadBingo, watchBingo, saveBingoCard, removeBingoCard, bingoDraw, bingoUndo, bingoPick, bingoSetStatus, bingoReset,
+    BATTLE_COLORS, normBattle, battleRows, battleBest, battleScore, battleSplit, loadBattle, loadBattleGames, watchBattle, saveBattle, putBattleGames, rebuildBattleGames,
     saveTriImg, loadTriImgs, saveTriMatch, defaultTriCfg, normTriCfg, loadTri, saveTriCfg, saveTriResult, triRegister, triScore,
     defaultAlbum, normAlbum, loadAlbum, saveAlbum, albumEntry, saveGradImage, requestGradPost, loadGradPost, cancelGradPost,
     YOSE_MAX, YOSE_COLORS, loadYosegaki, saveYosegaki, removeYosegaki,
