@@ -343,8 +343,9 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 .ridcp:hover{border-color:var(--accent);color:var(--accent-deep)}
 .ridcp.done{border-color:#2FC48D;color:#16855C}
 </style>
+<link rel="stylesheet" href="arena.css?v=1">
 </head>
-<body>
+<body data-arena="members">
 <div class="wrap">
 
   <div class="top">
@@ -411,7 +412,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230"></script>
+<script src="core.js?v=20261230-arena1"></script>
+<script src="arena.js?v=1"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -560,7 +562,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
         ' style="--c:' + col + ';animation-delay:' + Math.min(i, 14) * 28 + 'ms">' +
         (x.id === myId ? '<span class="mine">あなた</span>' : "") +
         (x.hidden ? '<span class="hid">非表示</span>' : "") +
-        '<div class="band">' + bandHtml(c) + "</div>" +
+        '<div class="band"><span class="arena-number">' + String(i+1).padStart(2,"0") + '</span>' + bandHtml(c) + "</div>" +
         '<div class="body">' +
           avatarHtml(x, "pav", "pavf") +
           (c.kana ? '<div class="kn">' + esc(c.kana) + "</div>" : "") +
@@ -580,7 +582,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
             : "") +
           (x.written ? "" : '<div class="invite">' +
             (x.id === myId ? "▶ あなたです。書いてみましょう！" : "▶ 書いてくれるとうれしい！") + "</div>") +
-        "</div></button>";
+        (x.written && c.goal ? '<div class="arena-goal">合宿での目標　' + esc(c.goal) + '</div>' : '') +
+        '<span class="arena-profile">プロフィールを見る　→</span></div></button>';
     }).join("");
     wall.querySelectorAll(".pcard").forEach(b =>
       b.onclick = () => openDetail(b.getAttribute("data-id")));

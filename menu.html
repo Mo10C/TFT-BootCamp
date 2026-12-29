@@ -75,8 +75,9 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
 .items select{width:auto;padding:4px 6px;font-size:12px}
 .log{white-space:pre-wrap;font-family:"Space Grotesk","Zen Kaku Gothic New",monospace;font-size:12px;background:var(--surface-2,#f4f7ee);border-radius:10px;padding:10px;margin-top:8px;max-height:220px;overflow:auto;display:none}
 </style>
+<link rel="stylesheet" href="arena.css?v=1">
 </head>
-<body>
+<body data-arena="menu">
 <div class="wrap">
   <div class="top">
     <div class="brand">
@@ -92,6 +93,7 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
     <button class="iconbtn" id="themeBtn">🌙</button>
   </div>
 
+  <div class="arena-greeting">
   <div class="mecard">
     <img id="meAvatar" alt="">
     <div class="who">
@@ -103,6 +105,7 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
   </div>
 
   <div class="hello"><h2 id="mTitle">メインメニュー</h2><p id="mSub">参加する合宿をえらんでね</p></div>
+  </div>
   <div class="sets" id="sets"><div class="empty">読み込み中…</div></div>
   <div class="muted" style="text-align:center;margin:-8px 0 20px">ロールが付いたのに出てこないときは <button class="btn ghost sm" id="reRoles" type="button">🔄 ロールを読み直す</button></div>
 
@@ -134,7 +137,7 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230"></script>
+<script src="core.js?v=20261230-arena1"></script>
 <script src="home-common.js?v=20261230"></script>
 <script>
 (function(){

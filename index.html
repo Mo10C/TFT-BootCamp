@@ -260,8 +260,9 @@ body.viewer .pop{cursor:default}
 .rkico.sm{width:1.05em;height:1.05em;vertical-align:-.2em;margin-right:.22em}
 .rkico.custom{object-fit:contain}
 </style>
+<link rel="stylesheet" href="arena.css?v=1">
 </head>
-<body>
+<body data-arena="index">
 <div id="lockWrap">
   <div class="ico">🚪</div>
   <h2>この大会は公開範囲が限定されています</h2>
@@ -301,6 +302,7 @@ body.viewer .pop{cursor:default}
     <button class="iconbtn" id="themeBtn">🌙</button>
   </div>
 
+  <details class="arena-setup"><summary>大会設定・参加者・組卓</summary>
   <div class="settings">
     <label>大会名</label><input type="text" id="titleInput" placeholder="（例）第3回 校内カップ">
     <label>試合数</label><input type="number" id="matchCountInput" min="1" max="12">
@@ -340,23 +342,27 @@ body.viewer .pop{cursor:default}
   </div>
 
   <!-- 試合タブ -->
+  </details>
   <div class="mtabs" id="mtabs"></div>
 
   <!-- 卓 -->
+  <details class="arena-seating"><summary>卓の配置・入れ替え</summary>
   <div class="dndhint adminonly" id="dndHint" style="margin:0 0 9px">
     🖐 <b>参加者POPを卓の席へドラッグ</b>して配置できます。席どうしのドラッグで<b>入れ替え</b>、
     参加者バーへ戻すと<b>席から外す</b>。タップで選んで席をタップする方法も使えます。
   </div>
-  <div class="tables" id="tables"></div>
+    <div class="tables" id="tables"></div>
+  </details>
 
   <!-- 結果 -->
-  <div class="results" id="results" style="display:none"></div>
+  <div class="results" id="results"></div>
 
 </div>
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230"></script>
+<script src="core.js?v=20261230-arena1"></script>
+<script src="arena.js?v=1"></script>
 <script>
 (function(){
   const C = window.LBCore;
@@ -554,6 +560,7 @@ body.viewer .pop{cursor:default}
     const roleId = $("assignRole").value || null;
     if (method === "roleBalance" && !roleId){ toast("分散するロールを選択してください"); return; }
     const r = store.autoAssign(curMatch, { method, roleId });
+    if (r?.assigned) document.querySelectorAll(".arena-setup, .arena-seating").forEach(el => el.open = false);
     if (r) toast(`配置しました（${r.assigned}人${r.dropped ? " / 溢れ"+r.dropped+"人" : ""}）`);
   };
   $("clearSeatsBtn").onclick = () => {
@@ -584,12 +591,14 @@ body.viewer .pop{cursor:default}
 
     const isResults = curMatch >= s.matchCount;
     document.querySelector(".pbar").style.display = isResults ? "none" : "";
-    $("tables").style.display = isResults ? "none" : "";
+    const seating = document.querySelector(".arena-seating");
+    seating.hidden = isResults;
+    if(!isResults && !s.matches[curMatch].tables.some(t=>t.seats.some(Boolean))) seating.open = true;
     $("dndHint").style.display = (isResults || !IS_ADMIN) ? "none" : "";
     $("dndHint").innerHTML = DBL
       ? '🖐 <b>チームPOPを卓へドラッグ</b>して配置できます。卓どうしのドラッグで<b>入れ替え</b>、チームバーへ戻すと<b>卓から外す</b>。タップで選んで卓をタップする方法も使えます。'
       : '🖐 <b>参加者POPを卓の席へドラッグ</b>して配置できます。席どうしのドラッグで<b>入れ替え</b>、参加者バーへ戻すと<b>席から外す</b>。タップで選んで席をタップする方法も使えます。';
-    $("results").style.display = isResults ? "" : "none";
+    $("results").classList.toggle("arena-round", !isResults);
 
     /* 見出しを差し替える。中の人数カウンタを消さないよう作り直す。 */
     {
@@ -599,8 +608,14 @@ body.viewer .pop{cursor:default}
     }
     renderNoPair(s);
 
-    if (isResults) renderResults(s);
-    else { renderPops(s); renderTables(s); }
+    if (!isResults) {
+      renderPops(s);
+      renderTables(s);
+      if (!s.matches[curMatch].tables.some(t => t.seats.some(Boolean))) {
+        document.querySelector(".arena-setup").open = true;
+      }
+    }
+    renderResults(s, isResults ? null : curMatch);
   }
 
   /* ---- ロールバー ---- */
@@ -1181,7 +1196,7 @@ body.viewer .pop{cursor:default}
   })();
 
   /* ---- 結果 ---- */
-  function renderResults(s){
+  function renderResults(s, onlyMatch){
     const box = $("results");
     box.innerHTML = "";
 
@@ -1204,7 +1219,7 @@ body.viewer .pop{cursor:default}
         if (DBL){
           const ms = r.members || [];
           who = '<td><div class="cellp">' +
-            ms.map(x => '<img src="' + ((x.discord && x.discord.avatar) || "") + '" onerror="this.style.visibility=\'hidden\'">').join("") +
+            ms.map(x => '<img src="' + escapeHtml((x.discord && x.discord.avatar) || "") + '" onerror="this.style.visibility=\'hidden\'">').join("") +
             '<div><div style="font-weight:900">' + escapeHtml(r.name) + "</div>" +
             '<div class="rbadge-sm" style="color:var(--muted)">' +
             ms.map(x => C.rankIcon(x.rank, { cls: "sm" }) + escapeHtml(x.name) + ridBtn(x)).join(" ＋ ") +
@@ -1212,7 +1227,7 @@ body.viewer .pop{cursor:default}
         } else {
           const p = C.playerById(s, r.pid);
           who = `<td><div class="cellp">` +
-            `<img src="${(p && p.discord && p.discord.avatar) || ""}" onerror="this.style.visibility='hidden'">` +
+            `<img src="${escapeHtml((p && p.discord && p.discord.avatar) || "")}" onerror="this.style.visibility='hidden'">` +
             `<div><div style="font-weight:900">${escapeHtml(r.name)}${ridBtn(p)}</div>` +
             `<div class="rbadge-sm" style="color:${C.rankColor(p && p.rank)}">${C.rankIconLabel(p && p.rank, { cls: "sm" })}</div></div>` +
           `</div></td>`;
@@ -1229,6 +1244,7 @@ body.viewer .pop{cursor:default}
 
     /* 各試合・各卓（順位入力＋自動取得） */
     for (let m = 0; m < s.matchCount; m++){
+      if (onlyMatch !== null && m !== onlyMatch) continue;
       for (let t = 0; t < s.tableCount; t++){
         const tb = s.matches[m].tables[t];
         if (!tb.seats.some(Boolean)) continue;
@@ -1259,18 +1275,18 @@ body.viewer .pop{cursor:default}
           if (DBL2){
             const ms = C.teamMembers(s, pid);
             tdP.innerHTML = '<div class="cellp">' +
-              ms.map(x => '<img src="' + ((x.discord && x.discord.avatar) || "") + '" onerror="this.style.visibility=\'hidden\'">').join("") +
+              ms.map(x => '<img src="' + escapeHtml((x.discord && x.discord.avatar) || "") + '" onerror="this.style.visibility=\'hidden\'">').join("") +
               "<div><b>" + escapeHtml(C.teamLabel(s, pid)) + "</b>" +
               '<div class="rbadge-sm" style="color:var(--muted)">' +
               ms.map(x => escapeHtml(x.name) + ridBtn(x)).join(" ＋ ") + "</div></div></div>";
           } else {
-            tdP.innerHTML = `<div class="cellp"><img src="${(p && p.discord && p.discord.avatar) || ""}" onerror="this.style.visibility='hidden'"><b>${escapeHtml(p ? p.name : "—")}</b>${ridBtn(p)}</div>`;
+            tdP.innerHTML = `<div class="cellp"><img src="${escapeHtml((p && p.discord && p.discord.avatar) || "")}" onerror="this.style.visibility='hidden'"><b>${escapeHtml(p ? p.name : "—")}</b>${ridBtn(p)}</div>`;
           }
           const tdR = document.createElement("td");
           if (IS_ADMIN){
             const sel = document.createElement("select");
             sel.className = "place";
-            sel.innerHTML = '<option value="">—</option>' + PLACES.map(n => `<option value="${n}" ${rk===n?"selected":""}>${n}位</option>`).join("");
+            sel.innerHTML = '<option value="">順位</option>' + PLACES.map(n => `<option value="${n}" ${rk===n?"selected":""}>${n}位</option>`).join("");
             sel.onchange = () => store.setPlacement(m, t, pid, parseInt(sel.value,10) || 0);
             tdR.appendChild(sel);
           } else {

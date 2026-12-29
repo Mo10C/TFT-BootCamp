@@ -1462,7 +1462,11 @@
             { id: "ito",      icon: "🎲", name: "ITO",                 desc: "みんなで遊ぶ ito 風カードゲーム。", url: "", external: true, roleIds: [] },
             { id: "codename", icon: "🕵️", name: "codenameジェネレータ", desc: "コードネームを作るツール。",        url: "", external: true, roleIds: [] },
             { id: "bloom",    icon: "🌸", name: "Bloom Spire",         desc: "",                                  url: "", external: true, roleIds: [] },
-            { id: "nazo",     icon: "🧩", name: "謎解き",              desc: "4人1チームで挑む謎解き。",          url: "nazo.html", external: false, roleIds: [] }
+            { id: "nazo",     icon: "🧩", name: "謎解き",              desc: "4人1チームで挑む謎解き。",          url: "nazo.html", external: false, roleIds: [] },
+            { id: "bingo", icon: "🎯", name: "ナンバービンゴ", url: "bingo.html", external: false, roleIds: [] },
+            { id: "tri", icon: "🏅", name: "トライアスロン", url: "triathlon.html", external: false, roleIds: [] },
+            { id: "party", icon: "🎡", name: "チーム分け・ルーレット", url: "party.html", external: false, roleIds: [] },
+            { id: "stamp", icon: "📋", name: "スタンプカード", url: "stamp.html", external: false, roleIds: [] }
           ] }
       ].map(normTile),
       tools: ((((CFG.home || {}).tools) || []).slice()).map(normTool),

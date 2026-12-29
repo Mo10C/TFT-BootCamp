@@ -131,33 +131,27 @@ button{font-family:inherit;cursor:pointer}
 .rkico.sm{width:1.05em;height:1.05em;vertical-align:-.2em;margin-right:.22em}
 .rkico.custom{object-fit:contain}
 </style>
+<link rel="stylesheet" href="arena.css?v=1">
 </head>
-<body>
+<body data-arena="login">
 <div class="wrap">
 
   <div class="top">
     <div class="brand">
       <div class="brandmark"><img src="assets/emblem.png" alt="クラウドハッシュテイル校" onerror="this.parentNode.classList.add('noimg');this.remove()"></div>
       <div>
-        <h1>TFT リーダーボード <span style="font-weight:700;color:var(--muted)">LOGIN</span></h1>
-        <div class="sub">クラウドハッシュテイル校</div>
+        <h1>クラウドハッシュテイル校</h1>
       </div>
     </div>
     <button class="theme-btn" id="themeBtn">🌙 ダーク</button>
   </div>
-
-  <div class="hero">
-    <img src="assets/moto-hero.png" alt="" onerror="this.style.display='none'">
-    <div>
-      <h2>ようこそ！ <span class="grad">ログインして参加</span>しよう</h2>
-      <p>Riot ID と Discord の2つを連携すると、自動で選手登録されてボードに入場できます。</p>
-    </div>
-  </div>
-
+  <section class="arena-welcome"><strong>TFT<br>BOOTCAMP</strong></section>
+  <main class="arena-login">
+    <h2>ログイン</h2>
   <!-- STEP 1: Riot ID -->
   <div class="card" id="cardRiot">
     <div class="step-head">
-      <div class="step-num">1</div>
+      <div class="step-num">01</div>
       <h3>Riot ID を確認</h3>
       <span class="tag" id="riotTag">未確認</span>
     </div>
@@ -178,7 +172,7 @@ button{font-family:inherit;cursor:pointer}
   <!-- STEP 2: Discord -->
   <div class="card" id="cardDiscord">
     <div class="step-head">
-      <div class="step-num">2</div>
+      <div class="step-num">02</div>
       <h3>Discord でログイン</h3>
       <span class="tag" id="dcTag">未ログイン</span>
     </div>
@@ -200,11 +194,11 @@ button{font-family:inherit;cursor:pointer}
     <button class="btn big" id="enterBtn" disabled>ボードに入場する →</button>
     <div class="note" id="enterNote">STEP 1 と STEP 2 の両方を完了すると入場できます。</div>
   </div>
-
+  </main>
 </div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230"></script>
+<script src="core.js?v=20261230-arena1"></script>
 <script>
 (function(){
   const { Riot, DiscordAuth, Session, rankLabel, rankColor, rankIconLabel, roleColorCss } = window.LBCore;

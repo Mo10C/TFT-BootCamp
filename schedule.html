@@ -81,8 +81,9 @@ td.sat .dnum{color:var(--accent-2-deep)}
   .upname{font-size:12.5px}
 }
 </style>
+<link rel="stylesheet" href="arena.css?v=1">
 </head>
-<body>
+<body data-arena="schedule">
 <div class="wrap">
 
   <div class="top">
@@ -100,6 +101,7 @@ td.sat .dnum{color:var(--accent-2-deep)}
     <button class="iconbtn" id="themeBtn">🌙</button>
   </div>
 
+  <div class="arena-calendar">
   <div class="panel">
     <div class="panel-head">
       <div>
@@ -112,6 +114,14 @@ td.sat .dnum{color:var(--accent-2-deep)}
       管理コンソール →「🗓 予定表」で <b>保存</b> すると、全員に共有され、
       <b>当日9:00のDiscord通知（連絡事項チャンネル）</b>も動くようになります。
     </div>
+    <div class="arena-period">
+      <button id="earlier" aria-label="前の期間">‹</button>
+      <strong id="rangeLabel"></strong>
+      <button id="later" aria-label="次の期間">›</button>
+      <button id="now">今日</button><button id="weekly">週</button><button id="monthly">月</button>
+      <button id="full">全期間</button>
+    </div>
+    <div id="agenda"></div>
     <div class="calwrap" id="calWrap"></div>
     <div class="note" id="calNote"></div>
   </div>
@@ -127,10 +137,12 @@ td.sat .dnum{color:var(--accent-2-deep)}
   </div>
 
 </div>
+</div>
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230"></script>
+<script src="core.js?v=20261230-arena1"></script>
+<script src="arena.js?v=1"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -223,7 +235,7 @@ td.sat .dnum{color:var(--accent-2-deep)}
       const dow = C.weekdayOf(e.date);
       const wcls = dow === 0 ? "sun" : (dow === 6 ? "sat" : "");
       const inTxt = d === 0 ? "今日" : (d === 1 ? "あす" : "あと" + d + "日");
-      return '<div class="uprow' + (d <= 1 ? " soon" : "") + '">' +
+      return '<div class="uprow' + (e.star || /大会|対抗戦/.test(e.name) ? " featured" : "") + (d <= 1 ? " soon" : "") + '">' +
         '<div class="update">' + fmtMd(e.date) +
           '<span class="wd ' + wcls + '">(' + C.WEEK_JA[dow] + ")</span></div>" +
         '<div class="upname">' + (e.star ? "★ " : "") + esc(e.name) +
@@ -238,6 +250,39 @@ td.sat .dnum{color:var(--accent-2-deep)}
     $("defaultNotice").style.display = sch.isDefault ? "" : "none";
     renderCal(sch);
     renderUpcoming(sch);
+    let mode = "weekly";
+    const today=C.dayKey();
+    let cursor=today;
+    const firstEvent=C.upcomingEvents(sch,1)[0] || sch.events.at(-1);
+    if(firstEvent && Math.abs(C.daysBetween(today,firstEvent.date))>6) cursor=firstEvent.date;
+    function draw(){
+      const all=mode==="full", week=mode==="weekly";
+      $("agenda").hidden=all;
+      $("calWrap").hidden=!all;
+      for (const id of ["weekly","monthly","full"]) $(id).setAttribute("aria-pressed",id===mode);
+      $("earlier").disabled=$("later").disabled=all;
+      if (all){ $("rangeLabel").textContent="全期間"; return; }
+      const start=week ? C.shiftDay(cursor,-((C.weekdayOf(cursor)+6)%7)) : cursor.slice(0,7)+"-01";
+      const end=week ? C.shiftDay(start,7) : C.shiftDay(start,32).slice(0,7)+"-01";
+      $("rangeLabel").textContent=week ? fmtMd(start)+" 〜 "+fmtMd(C.shiftDay(end,-1)) : start.slice(0,7);
+      const rows=[];
+      for (let date=start; date<end; date=C.shiftDay(date,1)){
+        const events=sch.events.filter(e=>e.date===date);
+        rows.push('<div class="agenda-row'+(date===today?' today':'')+'"><b>'+fmtMd(date)+'　'+C.WEEK_JA[C.weekdayOf(date)]+(date===today?' 今日':'')+'</b><div>'+
+          (events.map(e=>'<div class="agenda-event'+(e.star?' star':'')+'">'+(e.star?'★ ':'')+esc(e.name)+(e.note?'　'+esc(e.note):'')+'</div>').join("") || "—")+'</div></div>');
+      }
+      $("agenda").innerHTML=rows.join("");
+    }
+    function move(dir){
+      if(mode==="weekly")cursor=C.shiftDay(cursor,dir*7);
+      else cursor=C.shiftDay(cursor.slice(0,7)+"-01",dir>0?32:-1).slice(0,7)+"-01";
+      draw();
+    }
+    $("earlier").onclick=()=>move(-1);
+    $("later").onclick=()=>move(1);
+    $("now").onclick=()=>{cursor=today;if(mode==="full")mode="weekly";draw()};
+    for(const id of ["weekly","monthly","full"]) $(id).onclick=()=>{mode=id;draw()};
+    draw();
   }).catch(e => {
     console.error(e);
     $("calWrap").innerHTML = '<div class="empty">予定表を読み込めませんでした。</div>';
