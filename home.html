@@ -68,7 +68,7 @@
 }
 </style>
 <link rel="stylesheet" href="campus.css?v=1">
-<link rel="stylesheet" href="arena.css?v=6">
+<link rel="stylesheet" href="arena.css?v=7">
 <link rel="stylesheet" href="home-slides.css?v=2">
 </head>
 <body data-arena="home">
@@ -134,9 +134,9 @@
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=daily-rising1"></script>
+<script src="core.js?v=home-edit1"></script>
 <script src="home-slides.js?v=2"></script>
-<script src="arena.js?v=6"></script>
+<script src="arena.js?v=7"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -292,7 +292,7 @@
 
   /* ---- core.js が古いと関数が無く、ここで落ちてタイルが1枚も出ない。
          黙って白画面にせず、原因と対処を画面に出す。---- */
-  const NEED = ["cachedHomeConfig", "homeConfigKey", "defaultHomeConfig", "loadHomeConfig", "canSeeEntry"];
+  const NEED = ["watchHomeConfig", "canSeeEntry"];
   const missing = NEED.filter(k => typeof C[k] !== "function");
   if (missing.length){
     const box = $("pops");
@@ -367,17 +367,10 @@
   window.addEventListener("hashchange", showAwards);
   showAwards();
 
-  /* 先にキャッシュを描画し、設定が変わった場合だけ再描画する。 */
-  let shown = C.cachedHomeConfig() || C.defaultHomeConfig();
-  renderTiles(shown);
-  renderTools(shown);
-
-  C.loadHomeConfig().then(home => {
-    if (C.homeConfigKey(home) === C.homeConfigKey(shown)) return;  // 変化なし＝描き直さない
-    shown = home;
+  C.watchHomeConfig(home => {
     renderTiles(home);
     renderTools(home);
-  }).catch(e => console.warn("HOME設定", e));
+  });
 })();
 </script>
 </body>

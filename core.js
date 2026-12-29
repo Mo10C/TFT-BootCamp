@@ -1436,17 +1436,19 @@
 
   function defaultHomeConfig() {
     return {
+      // 初回保存・初期化直後の編集も現行の設定として扱う。
+      layoutVersion: HOME_LAYOUT,
+      addsVersion: HOME_ADDS_VERSION,
       title: "クラウドハッシュテイル校 TOOLS",
       subtitle: "Discordログイン式ホーム",
       /* HOMEに並ぶタイル（この順番で出ます）。
          「ツール」「遊び場」は children を持つので、押すとHOMEの中でその場に開きます。
          VC稼働は管理コンソール（🔊 VC稼働タブ）にだけ置いてあり、ここには出しません。 */
       tiles: [
-        { id: "schedule", icon: "🗓", img: "assets/tile-schedule.png", name: "予定表",       desc: "校内イベント・対抗戦の日程をカレンダーで確認。", url: "schedule.html", tint: "leaf", enabled: true, soon: false, roleIds: [] },
         { id: "members",  icon: "👥", img: "assets/tile-members.png",  name: "メンバー紹介", desc: "校のメンバーのプロフィールとロール。",           url: "members.html",  tint: "leaf", enabled: true, soon: true,  roleIds: [] },
+        { id: "schedule", icon: "🗓", img: "assets/tile-schedule.png", name: "予定表",       desc: "校内イベント・対抗戦の日程をカレンダーで確認。", url: "schedule.html", tint: "leaf", enabled: true, soon: false, roleIds: [] },
         { id: "lp",       icon: "📈", img: "assets/tile-lp.png",       name: "LPランキング", desc: "メンバーのランクとLPを一覧で比較。",             url: "lp.html",       tint: "leaf", enabled: true, soon: false, roleIds: [] },
-        { id: "review",   icon: "📝", img: "assets/tile-review.png",   name: "TFT振り返り",  desc: "自分の試合の統計と、みんなの統計。",             url: "review.html",   tint: "leaf", enabled: true, soon: false, roleIds: [] },
-        { id: "boards",   icon: "🏆", img: "assets/tile-boards.png",   name: "大会",         desc: "リーダーボード。組卓・順位入力・全体順位。",     url: "boards.html",   tint: "leaf", enabled: true, soon: false, roleIds: [] },
+        { id: "review",   icon: "📝", img: "assets/tile-review.png",   name: "振り返り",  desc: "自分の試合の統計と、みんなの統計。",             url: "review.html",   tint: "leaf", enabled: true, soon: false, roleIds: [] },
 
         { id: "toolbox", icon: "🧰", img: "none", name: "ツール", desc: "練習やメモに使う道具をまとめてあります。",
           url: "", external: false, tint: "sky", enabled: true, soon: false, roleIds: [],
@@ -1469,7 +1471,8 @@
             { id: "battle", icon: "⚔️", name: "チーム対抗戦", desc: "いちばん良かった連続10戦の点を、チームで合わせて競う。", url: "battle.html", external: false, roleIds: [] },
             { id: "party", icon: "🎡", name: "チーム分け・ルーレット", url: "party.html", external: false, roleIds: [] },
             { id: "stamp", icon: "📋", name: "スタンプカード", url: "stamp.html", external: false, roleIds: [] }
-          ] }
+          ] },
+        { id: "boards",   icon: "🏆", img: "assets/tile-boards.png",   name: "大会",         desc: "リーダーボード。組卓・順位入力・全体順位。",     url: "boards.html",   tint: "leaf", enabled: true, soon: false, roleIds: [] },
       ].map(normTile),
       tools: ((((CFG.home || {}).tools) || []).slice()).map(normTool),
       channels: { promote: "notice", schedule: "notice", snapshot: "notice", final: "notice" },
@@ -1557,7 +1560,7 @@
      そのあと管理コンソールで消しても復活しない。
      ★ 新しく足したいものができたら、HOME_ADDS に追加して版を1つ上げる。 */
   const HOME_ADDS_VERSION = 4;
-  const REVIEW_TILE = { id: "review", icon: "📝", img: "assets/tile-review.png", name: "TFT振り返り", desc: "自分の試合の統計と、みんなの統計。", url: "review.html", tint: "leaf", enabled: true, soon: false, roleIds: [] };
+  const REVIEW_TILE = { id: "review", icon: "📝", img: "assets/tile-review.png", name: "振り返り", desc: "自分の試合の統計と、みんなの統計。", url: "review.html", tint: "leaf", enabled: true, soon: false, roleIds: [] };
   const HOME_ADDS = [
     { v: 1, tile: "playground", child: { id: "nazo", icon: "🧩", name: "謎解き", desc: "4人1チームで挑む謎解き。", url: "nazo.html", external: false, roleIds: [] } },
     // タイルを足す：after のタイルの右に入れる（LPランキングの右。大会は下の段にずれる）
@@ -1569,7 +1572,7 @@
   function normHomeConfig(h) {
     const d = defaultHomeConfig();
     h = h || {};
-    const hasTiles = Array.isArray(h.tiles) && h.tiles.length;
+    const hasTiles = Array.isArray(h.tiles);
     const oldLayout = (Number(h.layoutVersion) || 0) < HOME_LAYOUT;
     const tiles = (hasTiles && !oldLayout) ? h.tiles.map(normTile) : d.tiles;
     const addsV = (hasTiles && !oldLayout) ? (Number(h.addsVersion) || 0) : HOME_ADDS_VERSION;
@@ -1658,6 +1661,27 @@
       return cachedHomeConfig() || defaultHomeConfig();
     }
   }
+  // HOMEと共通タブは同じ合宿の設定を使い、別タブの管理画面からの保存も反映する。
+  function watchHomeConfig(render) {
+    let shown;
+    function apply(cfg) {
+      const key = homeConfigKey(cfg);
+      if (key === shown) return;
+      shown = key;
+      render(cfg);
+    }
+    function refreshCache() {
+      const cfg = cachedHomeConfig();
+      if (cfg) apply(cfg);
+    }
+    window.addEventListener("storage", e => {
+      if (e.key === homeCacheKey()) refreshCache();
+    });
+    window.addEventListener("pageshow", e => { if (e.persisted) refreshCache(); });
+    apply(cachedHomeConfig() || defaultHomeConfig());
+    loadHomeConfig().then(apply).catch(e => console.warn("HOME設定", e));
+  }
+
   async function saveHomeConfig(h) {
     if (!isAdmin()) throw new Error("HOMEの編集は管理者のみです");
     const cfg = normHomeConfig(h);
@@ -7117,7 +7141,7 @@
     listAllBoards, createBoard, deleteBoard, slugify,
     defaultHomeConfig, normHomeConfig, loadHomeConfig, saveHomeConfig, canSeeEntry, TINTS,
     normChild, noLink,
-    cachedHomeConfig, homeConfigKey,
+    cachedHomeConfig, homeConfigKey, watchHomeConfig,
     absLP, absToLabel, absToShort, rankShort, tierLines, dayKey, shiftDay, jstNow,
     loadLpData, loadLpSeason, loadLpCamp, startLpSeason, CAMP_LP_SEASON, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats, lpDailyRising,
     lpAwardStats, lpAwardRank, LP_AWARD_KINDS, AWARD_SRCS, awardPeriod, loadAwardData, awardList, vcCoachSec, coachTokens, vcTeacherChannels, loadAwardShow, saveAwardShow, loadAwardPrizeImgs, saveAwardPrizeImg, awardPrizeKey, awardPrizeKeys, normAwardShow, defaultAwardShow, lpaLabel,

@@ -664,7 +664,8 @@ body.ad-on{overflow:hidden}
     <div class="card">
       <h2>メニュータイル</h2>
       <div class="lead">
-        HOMEに並ぶPOPです。上下で並び替え、「表示」を外すと非表示、「準備中」でグレー＋バッジになります。<br>
+        「表示名」と▲▼で、HOMEカードと上部タブの名前・順番を変更できます。「表示」を外すと非表示になります。<br>
+        大会と追加タイルはHOMEカードだけに表示されます。賞状は最後に表示されます。<br>
         ロールを指定すると、そのロールを持つ人にだけ表示されます（管理者には常に表示）。
       </div>
       <div id="tileList"></div>
@@ -1964,7 +1965,7 @@ body.ad-on{overflow:hidden}
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261231-battle1"></script>
+<script src="core.js?v=home-edit1"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
 (function(){
@@ -2246,7 +2247,7 @@ body.ad-on{overflow:hidden}
       ico.title = "アイコン（絵文字）";
       ico.oninput = () => { t.icon = ico.value; markDirty(); };
       const nm = document.createElement("input");
-      nm.type = "text"; nm.value = t.name; nm.placeholder = "表示名";
+      nm.type = "text"; nm.value = t.name; nm.placeholder = "表示名"; nm.maxLength = 40;
       nm.oninput = () => { t.name = nm.value; markDirty(); };
       const tint = document.createElement("select");
       tint.innerHTML = C.TINTS.map(x => '<option value="' + x + '">' + x + '</option>').join("");
@@ -2418,7 +2419,7 @@ body.ad-on{overflow:hidden}
 
   $("tileAdd").onclick = () => {
     home.tiles.push({ id: "tile" + Date.now(), icon: "✨", name: "新しいタイル", desc: "",
-      url: "#", tint: "gold", enabled: true, soon: true, roleIds: [] });
+      url: "#", tint: "gold", enabled: true, soon: true, roleIds: [], children: [] });
     markDirty(); renderTiles();
   };
   $("toolAdd").onclick = () => {
@@ -2430,9 +2431,14 @@ body.ad-on{overflow:hidden}
     const btn = $("hSaveBtn");
     btn.disabled = true;
     try {
-      home = await C.saveHomeConfig(home);
-      clearDirty();
-      toast("HOME設定を保存しました");
+      // 各入力欄は編集中のタイルを参照しているので、保存したコピーで置き換えない。
+      const saved = await C.saveHomeConfig(home);
+      if (C.homeConfigKey(home) === C.homeConfigKey(saved)) {
+        clearDirty();
+        toast("HOME設定を保存しました");
+      } else {
+        toast("保存中に加えた変更があります。もう一度保存してください。");
+      }
     } catch(e){ toast(e.message); }
     btn.disabled = false;
   };

@@ -59,14 +59,11 @@
   document.addEventListener('click', e => {if (!account.contains(e.target)) account.open=false});
   document.addEventListener('keydown', e => {if (e.key==='Escape') account.open=false});
   document.addEventListener('DOMContentLoaded', () => $('setChip')?.remove());
-  // Header and HOME share the same destinations and order.
-  const tabs = new Map([
-    ['members','メンバー紹介'], ['schedule','予定表'], ['lp','LPランキング'],
-    ['review','振り返り'], ['toolbox','ツール'], ['playground','遊び場']
-  ]);
+  // Membership only. Names and order come from the current camp's HOME settings.
+  const tabKinds = new Set(['members','schedule','lp','review','toolbox','playground']);
   function key(t) {
     const url = t.url.split(/[?#]/)[0].replace(/^\.\//,'').replace(/\.html$/,'');
-    return tabs.has(url) || url === 'boards' ? url : t.id;
+    return tabKinds.has(url) || url === 'boards' ? url : t.id;
   }
   function visible(t) {return t.enabled && C.canSeeEntry(t,session)}
   function link(t,cls) {
@@ -89,28 +86,25 @@
   function renderNav(home, group) {
     nav.replaceChildren();
     const active = group ? key(group) : page === 'battle' ? 'playground' : page;
-    for (const [id, label] of tabs) {
-      const tile = home.tiles.find(t => key(t) === id && visible(t));
-      if (!tile) continue;
+    const seen = new Set();
+    for (const tile of home.tiles) {
+      const id = key(tile);
+      if (!tabKinds.has(id) || seen.has(id) || !visible(tile)) continue;
+      seen.add(id);
       const a = link(tile,'nav-link');
-      a.textContent = label;
+      a.textContent = tile.name;
       if (a.hasAttribute('aria-disabled')) a.textContent += '（準備中）';
       if (id === active) a.setAttribute('aria-current','page');
       nav.append(a);
     }
   }
   if (page !== 'home') {
-    const cached = C.cachedHomeConfig();
-    if (cached) renderNav(cached);
-    C.loadHomeConfig().then(renderNav).catch(()=>{});
+    C.watchHomeConfig(renderNav);
     return;
   }
 
   const slides = window.createHomeSlides($('homeSlides'));
   const tiles=$('pops');
-  const extras = document.createElement('div');
-  extras.className = 'arena-extra';
-  tiles.after(extras);
   let config, makeChildren, makeIcon;
   function renderHome(home,kidsPanel,iconEl) {
     config=home; makeChildren=kidsPanel; makeIcon=iconEl;
@@ -118,7 +112,6 @@
     $('homeSub').textContent=home.subtitle;
     document.title=home.title.slice(0,30)+' ｜ HOME';
     tiles.replaceChildren();
-    extras.replaceChildren();
     const available=home.tiles.filter(visible);
     const group=new URLSearchParams(location.hash.slice(1)).get('group');
     const current=available.find(t=>t.id===group && t.children?.length);
@@ -149,23 +142,23 @@
       tiles.append(panel);
       return;
     }
-    const cards = [...tabs.keys(), 'boards', 'awards'];
     const awardsTile = {id:'awards', name:'賞状', url:'home.html#awards'};
-    const entries = [...available, awardsTile];
-    entries.sort((a,b) => cards.indexOf(key(a)) - cards.indexOf(key(b)));
-    for (const t of entries) {
+    for (const t of [...available, awardsTile]) {
       const id = key(t);
       const el = link(t,'arena-tile');
       const label = document.createElement('strong');
-      label.textContent = tabs.get(id) || t.name;
+      label.textContent = t.name;
       el.append(label);
       if (el.hasAttribute('aria-disabled')) {
         const hint = document.createElement('small');
         hint.textContent = el.title;
         el.append(hint);
       }
-      if (cards.includes(id)) tiles.append(el);
-      else { el.append(iconEl(t)); extras.append(el); }
+      if (!tabKinds.has(id) && id !== 'boards' && t !== awardsTile) {
+        el.classList.add('custom-tile');
+        el.append(iconEl(t));
+      }
+      tiles.append(el);
     }
   }
 
