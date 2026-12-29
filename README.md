@@ -190,7 +190,7 @@ CSS は `ui.css` の `.rkico`。
 - チームは「ランクが均等になるように分ける」「先生と生徒のペア（担当タブ）で作る」でまとめて作り、1人ずつ動かせる
 - 「みんなに見せる」をオンにするまでは、管理者だけに見える
 
-試合は TFT振り返りの取り込み（chc-vc-bot・30分ごと）を使います。Bot は期間中の順位だけを `lboard_index/battle_games` に書き、
+試合は TFT振り返りの取り込み（chc-vc-bot・1時間ごと）を使います。Bot は期間中の順位だけを `lboard_index/battle_games` に書き、
 点の計算はページ側（core.js の `battleScore`）で行います。設定は `lboard_index/battle`。
 Bot が古いままでも、管理画面の「集計し直す」か、本人の「自分の試合を今すぐ反映」で集計できます。
 
