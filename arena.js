@@ -59,10 +59,14 @@
   document.addEventListener('click', e => {if (!account.contains(e.target)) account.open=false});
   document.addEventListener('keydown', e => {if (e.key==='Escape') account.open=false});
   document.addEventListener('DOMContentLoaded', () => $('setChip')?.remove());
-  const primary = ['schedule','members','lp','review','boards'];
+  // Header and HOME share the same destinations and order.
+  const tabs = new Map([
+    ['members','メンバー紹介'], ['schedule','予定表'], ['lp','LPランキング'],
+    ['review','振り返り'], ['toolbox','ツール'], ['playground','遊び場']
+  ]);
   function key(t) {
     const url = t.url.split(/[?#]/)[0].replace(/^\.\//,'').replace(/\.html$/,'');
-    return primary.includes(url) ? url : t.id;
+    return tabs.has(url) || url === 'boards' ? url : t.id;
   }
   function visible(t) {return t.enabled && C.canSeeEntry(t,session)}
   function link(t,cls) {
@@ -82,23 +86,18 @@
     return el;
   }
   const onAwards = () => page === 'home' && location.hash === '#awards';
-  function renderNav(home) {
+  function renderNav(home, group) {
     nav.replaceChildren();
-    home.tiles.filter(visible).forEach(t => {
-      if (!primary.includes(key(t))) return;
-      const a = link(t,'nav-link');
-      a.textContent=t.name;
-      if (a.hasAttribute('aria-disabled')) a.textContent+='（準備中）';
-      if (key(t)===(page==='index' ? 'boards' : page)) a.setAttribute('aria-current','page');
+    const active = group ? key(group) : page === 'battle' ? 'playground' : page;
+    for (const [id, label] of tabs) {
+      const tile = home.tiles.find(t => key(t) === id && visible(t));
+      if (!tile) continue;
+      const a = link(tile,'nav-link');
+      a.textContent = label;
+      if (a.hasAttribute('aria-disabled')) a.textContent += '（準備中）';
+      if (id === active) a.setAttribute('aria-current','page');
       nav.append(a);
-    });
-    const awards = document.createElement('a');
-    awards.className='nav-link';
-    awards.dataset.kind='awards';
-    awards.href='home.html#awards';
-    awards.textContent='賞状';
-    if (onAwards()) awards.setAttribute('aria-current','page');
-    nav.append(awards);
+    }
   }
   if (page !== 'home') {
     const cached = C.cachedHomeConfig();
@@ -115,7 +114,6 @@
   let config, makeChildren, makeIcon;
   function renderHome(home,kidsPanel,iconEl) {
     config=home; makeChildren=kidsPanel; makeIcon=iconEl;
-    renderNav(home);
     $('homeTitle').textContent=home.title;
     $('homeSub').textContent=home.subtitle;
     document.title=home.title.slice(0,30)+' ｜ HOME';
@@ -124,6 +122,7 @@
     const available=home.tiles.filter(visible);
     const group=new URLSearchParams(location.hash.slice(1)).get('group');
     const current=available.find(t=>t.id===group && t.children?.length);
+    renderNav(home,current);
     const awards=onAwards();
     document.body.dataset.room = awards ? 'awards' : current ? key(current) : 'lounge';
     $('awardsPanel').hidden=!awards;
@@ -150,21 +149,23 @@
       tiles.append(panel);
       return;
     }
-    for(const t of available) {
-      const id=key(t);
-      if(!primary.includes(id) || id==='review') {
-        const el=link(t,'arena-tile');
-        const label=document.createElement('strong');
-        label.textContent=t.name;
-        el.append(label);
-        if(el.hasAttribute('aria-disabled')) {
-          const hint=document.createElement('small');
-          hint.textContent=el.title;
-          el.append(hint);
-        }
-        if(['review','toolbox','playground'].includes(id)) tiles.append(el);
-        else { el.append(iconEl(t)); extras.append(el); }
+    const cards = [...tabs.keys(), 'boards', 'awards'];
+    const awardsTile = {id:'awards', name:'賞状', url:'home.html#awards'};
+    const entries = [...available, awardsTile];
+    entries.sort((a,b) => cards.indexOf(key(a)) - cards.indexOf(key(b)));
+    for (const t of entries) {
+      const id = key(t);
+      const el = link(t,'arena-tile');
+      const label = document.createElement('strong');
+      label.textContent = tabs.get(id) || t.name;
+      el.append(label);
+      if (el.hasAttribute('aria-disabled')) {
+        const hint = document.createElement('small');
+        hint.textContent = el.title;
+        el.append(hint);
       }
+      if (cards.includes(id)) tiles.append(el);
+      else { el.append(iconEl(t)); extras.append(el); }
     }
   }
 

@@ -110,6 +110,12 @@
 .slide-controls .slide-dot[aria-current=true]:before{width:25px;background:var(--lime)}
 .slide-play:before{width:5px;height:13px;border-inline:3px solid currentColor}
 .slide-play.paused:before{width:0;height:0;border:7px solid transparent;border-right:0;border-left:11px solid currentColor}
+/* Leave room for both rows of HOME cards on landscape displays. */
+@media(min-width:961px) and (min-aspect-ratio:5/3){
+ [data-slide]{height:clamp(380px,32cqw,560px)}
+ .arena-visual{background-position:center 44%}
+ .slide-player,.slide-event{min-height:clamp(64px,5.6cqw,98px)}
+}
 @media(max-width:960px){
  #homeSlides .slide-panel{grid-template-columns:40% 60%;padding:2% 4% 7%}
  .slide-player{font-size:1.75cqw}
