@@ -174,11 +174,11 @@
     return w.avatar ? '<img class="av" src="' + esc(w.avatar) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;av&quot;>' + i + '</span>\'">' : '<span class="av">' + i + "</span>"; };
   const phase = () => { const n = Date.now(); return n < cfg.start ? "before" : cfg.end && n > cfg.end ? "end" : "live"; };
   const left = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? d + "日" + h + "時間" : h ? h + "時間" + m % 60 + "分" : m + "分"; };
-  // 全試合の順位（古い順）。採用された区間に帯をつける
+  // 全試合の順位（新しい順＝左上が最新）。採用された区間に帯をつける。a＝帯の左はし・z＝右はし
   const chips = p => p.rows.map((r, i) => {
     const on = i >= p.from && i <= p.to;
-    return '<span class="c num r' + r[1] + (on ? " on" + (i === p.from ? " a" : "") + (i === p.to ? " z" : "") : "") + '" title="' + esc(dt(r[0] * 1000)) + "　" + r[1] + "位（" + p.pts[i] + "pt）" + (on ? "・採用" : "") + '"><i>' + r[1] + "</i></span>";
-  }).join("");
+    return '<span class="c num r' + r[1] + (on ? " on" + (i === p.to ? " a" : "") + (i === p.from ? " z" : "") : "") + '" title="' + esc(dt(r[0] * 1000)) + "　" + r[1] + "位（" + p.pts[i] + "pt）" + (on ? "・採用" : "") + '"><i>' + r[1] + "</i></span>";
+  }).reverse().join("");
 
   function render(){
     if (!cfg) return;
@@ -260,7 +260,7 @@
     const two = S.teams.length === 2, T = two ? cfg.teams.map(t => S.teams.find(x => x.id === t.id)) : S.teams;   // 2チームは左右を入れ替えない
     $("people").className = "cols" + (two ? " two" : "");
     $("people").innerHTML = T.map(t => '<section class="col" style="--tc:' + t.color + '"><header><h2>' + esc(t.name) + '</h2><span class="num">' + t.total + "<small>pt</small></span></header>" +
-      '<div class="cap"><span>参加者 ' + t.people.length + '</span><span class="k">採用した' + cfg.streak + "戦</span></div>" +
+      '<div class="cap"><span>参加者 ' + t.people.length + '・左上が最新の試合</span><span class="k">採用した' + cfg.streak + "戦</span></div>" +
       (t.people.map(u => { const p = S.people[u];
         return '<div class="p' + (u === ME ? " mine" : "") + (p.n ? "" : " zero") + '"><span class="pt num">' + p.best + '<small>pt</small></span><div class="who">' + av(u) + '<div class="nm">' + esc(who(u).name) + "<span>" + p.n + '戦</span></div></div><div class="chips">' + chips(p) + "</div></div>"; }).join("") ||
         '<div class="wait">メンバーがいません</div>') + "</section>").join("");
