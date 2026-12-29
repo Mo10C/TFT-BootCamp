@@ -59,42 +59,15 @@
 /* リンク先が未設定のタイル */
 .pop.unset{opacity:.66;cursor:default}
 .pop.unset:hover{transform:none;border-color:var(--border);box-shadow:var(--shadow-pop)}
-/* ---- プロフィールの右：入学許可書（講師は講師任命書）を開くボタン ---- */
+/* アカウントと賞状 */
 .mecard{display:flex;align-items:center;flex-wrap:wrap}
 .mecard .who{flex:1;min-width:0}
-.mecert{margin-left:auto;display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);
-  padding:10px 16px 10px 10px;border-radius:16px;position:relative;flex:none;
-  background:linear-gradient(135deg,#FBF8EE,#F4F8EC 60%,#E8F2F8);
-  border:3px solid #C9A24A;box-shadow:inset 0 0 0 4px #FBF8EE,inset 0 0 0 5.5px #E8CD82,var(--shadow-soft);
-  transition:transform .12s,box-shadow .12s}
-.mecert:hover{transform:translateY(-2px) rotate(-.4deg)}
-.mecert .seal{width:44px;height:44px;border:2.5px solid #C8372D;border-radius:6px;display:grid;place-items:center;
-  color:#C8372D;font-weight:900;font-size:12px;line-height:1.1;text-align:center;transform:rotate(-6deg);flex:none;background:rgba(255,255,255,.5)}
-.mecert b{display:block;font-size:15px;font-weight:900;letter-spacing:.06em;color:#23384D}
-.mecert small{display:block;font-size:11px;color:#6D8699;font-weight:700;margin-top:1px}
-.mecert .go{font-size:11.5px;font-weight:900;color:#9A7426;margin-left:4px}
-.mecert .off{position:absolute;top:-9px;right:10px;font-size:10px;font-weight:900;padding:1px 8px;border-radius:99px;background:#C8372D;color:#fff}
-/* 証書ボタンが複数のとき（入学許可書・卒業証書・集合写真・きろく）は2列に並べる */
-.mecerts{margin-left:auto;display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:10px;flex:none}
-.mecerts .mecert{margin-left:0;padding:8px 14px 8px 8px;gap:10px}
-.mecerts .mecert .seal{width:38px;height:38px;font-size:11px}
-.mecerts .mecert b{font-size:13.5px}
-.mecerts .mecert small{font-size:10.5px}
-.mecerts .mecert .go{margin-left:auto}
-.mecerts:has(> .mecert:only-child){grid-template-columns:auto}
-.mecert.c-green .seal{border-color:#3F8A4E;color:#3F8A4E}
-.mecert.c-blue .seal{border-color:#2F6FA8;color:#2F6FA8}
-.mecert.c-gold .seal{border-color:#B07A1C;color:#B07A1C}
-@media (max-width:620px){ .mecert{margin:10px 0 0;width:100%}
-  .mecerts{margin:10px 0 0;width:100%;grid-template-columns:1fr 1fr}
-  .mecerts .mecert{margin:0;width:auto}
-  .mecerts .mecert .go{display:none} }
 @media (prefers-reduced-motion:reduce){
   .kids{animation:none}
   .kid:hover{transform:none}
 }
 </style>
-<link rel="stylesheet" href="arena.css?v=2">
+<link rel="stylesheet" href="arena.css?v=3">
 </head>
 <body data-arena="home">
 <div class="wrap">
@@ -124,16 +97,12 @@
       <div class="rank" id="meRank">—</div>
       <div class="roles" id="meRoles"></div>
     </div>
-    <!-- 証書のボタン（入学許可書／講師任命書・卒業証書／感謝状・集合写真・みんなのきろく）
-         表示・非表示は 管理コンソール →「入学許可書」「卒業証書」の公開設定に合わせる -->
-    <div class="mecerts" id="meCerts" style="display:none">
-      <a class="mecert" id="meCert" href="admission.html" style="display:none">
-        <span class="seal" id="meCertSeal">入学<br>許可</span>
-        <span><b id="meCertTitle">入学許可書</b><small id="meCertSub">画像を保存してXに投稿しよう</small></span>
-        <span class="go">開く →</span>
-      </a>
-    </div>
   </div>
+
+  <section id="awardsPanel" aria-label="賞状" hidden>
+    <p id="awardStatus" role="status">賞状を読み込んでいます…</p>
+    <div class="mecerts" id="meCerts"></div>
+  </section>
 
   <!-- メニュー -->
   <div class="sec">
@@ -151,7 +120,7 @@
 
 <script src="config.js"></script>
 <script src="core.js?v=20261231-battle1"></script>
-<script src="arena.js?v=1"></script>
+<script src="arena.js?v=3"></script>
 <script src="home-common.js?v=20261202"></script>
 <script>
 (function(){
@@ -325,52 +294,64 @@
     return;
   }
 
-  /* 初回描画は「前回このブラウザで見た内容」から行う。
-     こうしないと Firestore の応答を待つ間、既定の並び順が一瞬見えてしまう。
-     取得後、内容が実際に変わっていたときだけ描き直す（updatedAt の差では描き直さない）。 */
-  /* プロフィールの右の「入学許可書を開く」。
-     管理コンソール →「入学許可書」の「公開」と「HOMEに出す」が両方オンのときだけ出す（管理者には公開前も出す）。
-     先生ロールの人には「講師任命書」として出す。 */
-  if (typeof C.loadAdmission === "function"){
+  // 賞状タブを開いた時だけ取得し、従来の公開設定と講師判定を引き継ぐ。
+  let loadingAwards = false;
+  async function showAwards(){
+    if (location.hash !== "#awards" || loadingAwards) return;
+    loadingAwards = true;
+    const grid = $("meCerts"), status = $("awardStatus");
+    grid.replaceChildren();
+    status.hidden = false;
+    status.textContent = "賞状を読み込んでいます…";
     const ME = "u_" + session.discord.id;
-    Promise.all([C.loadAdmission().catch(() => null), C.loadMembers ? C.loadMembers().catch(() => null) : null,
-                 C.loadAlbum ? C.loadAlbum().catch(() => null) : null]).then(([adm, mem, album]) => {
+    try {
+      const [adm, mem, album] = await Promise.all([
+        C.loadAdmission(), C.loadMembers().catch(() => ({})), C.loadAlbum()
+      ]);
       const admin = C.isAdmin(session);
-      // 講師：講師のロールを持っている（セッション・名簿のどちらか）か、卒業証書で担当の生徒が決まっている人
-      const roles = (adm && adm.teacherRoleIds) || [];
-      const teacher = C.isTeacherOf(session.discord, roles) || C.isTeacherOf((mem || {})[ME], roles) ||
-        Object.values((album && album.mentors) || {}).indexOf(ME) >= 0;
-      const offTag = el => { const off = document.createElement("span");
-        off.className = "off"; off.textContent = "非公開（管理者にだけ表示）"; el.appendChild(off); };
-      let shownN = 0;
-      // ① 入学許可書／講師任命書（「公開」と「HOMEに出す」が両方オン。管理者には公開前も出す）
-      if (adm && adm.homeBtn !== false && (adm.enabled || admin)){
-        $("meCertTitle").textContent = teacher ? (adm.tTitle || "講師任命書") : "入学許可書";
-        $("meCertSeal").innerHTML = teacher ? "講師<br>任命" : "入学<br>許可";
-        if (!adm.enabled) offTag($("meCert"));
-        $("meCert").style.display = ""; shownN++;
-      }
-      // ②〜④ 卒業証書まわり（卒業証書を「公開する」にしたら全員に。管理者には公開前も出す）
-      const add = (href, seal, title, sub, cls, hidden) => {
+      const roles = adm.teacherRoleIds || [];
+      const teacher = C.isTeacherOf(session.discord, roles) || C.isTeacherOf(mem?.[ME], roles) ||
+        Object.values(album.mentors || {}).includes(ME);
+      const add = (href, seal, title, description, unpublished) => {
         const a = document.createElement("a");
-        a.className = "mecert " + (cls || ""); a.href = href;
-        a.innerHTML = '<span class="seal">' + seal + "</span><span><b></b><small></small></span>" + '<span class="go">開く →</span>';
-        a.querySelector("b").textContent = title; a.querySelector("small").textContent = sub;
-        if (hidden) offTag(a);
-        $("meCerts").appendChild(a); shownN++;
+        a.className = "mecert";
+        a.href = href;
+        a.innerHTML = '<span class="seal" aria-hidden="true"></span><span><b></b><small></small></span><span class="go" aria-hidden="true">→</span>';
+        a.querySelector(".seal").textContent = seal;
+        a.querySelector("b").textContent = title;
+        a.querySelector("small").textContent = description;
+        if (unpublished) {
+          const badge = document.createElement("span");
+          badge.className = "off";
+          badge.textContent = "非公開（管理者のみ）";
+          a.append(badge);
+        }
+        grid.append(a);
       };
-      if (album && (album.published || admin)){
-        const hid = !album.published;
-        add("album.html?id=" + encodeURIComponent(ME), teacher ? "感謝<br>状" : "卒業<br>証書",
-          teacher ? (album.tTitle || "感謝状") : (album.title || "卒業証書"),
-          teacher ? "担当の生徒の記録と感謝のことば" : "自分の合宿のきろくと先生のひとこと", "c-gold", hid);
-        add("album.html#group", "集合<br>写真", (album.group && album.group.title) || "集合写真", "みんなで1枚に。保存もできます", "c-blue", hid);
-        add("album.html#all", "合宿<br>記録", (album.all && album.all.title) || "みんなの合宿のきろく", "合宿のLP・試合数・VCなど", "c-green", hid);
+      if (adm.homeBtn !== false && (adm.enabled || admin)) {
+        add("admission.html", teacher ? "任命" : "入学", teacher ? adm.tTitle : "入学許可書",
+            "画像を保存してXでシェア", !adm.enabled);
       }
-      if (shownN) $("meCerts").style.display = "";
-    }).catch(e => console.warn("入学許可書・卒業証書", e));
+      if (album.published || admin) {
+        add("album.html?id=" + encodeURIComponent(ME), teacher ? "感謝" : "卒業",
+            teacher ? album.tTitle : album.title,
+            teacher ? "担当した生徒の記録と感謝のことば" : "自分の合宿の記録と先生のひとこと", !album.published);
+        add("album.html#group", "集合", album.group.title, "みんなの集合写真を表示・保存", !album.published);
+        add("album.html#all", "記録", album.all.title, "合宿のLP・試合数・VCの記録", !album.published);
+      }
+      status.hidden = grid.childElementCount > 0;
+      if (!status.hidden) status.textContent = "現在、公開されている賞状はありません。";
+    } catch (err) {
+      status.textContent = "賞状を読み込めませんでした。もう一度お試しください。";
+      console.warn("賞状", err);
+    } finally {
+      loadingAwards = false;
+    }
   }
+  window.addEventListener("hashchange", showAwards);
+  showAwards();
 
+  /* 先にキャッシュを描画し、設定が変わった場合だけ再描画する。 */
   let shown = C.cachedHomeConfig() || C.defaultHomeConfig();
   renderTiles(shown);
   renderTools(shown);

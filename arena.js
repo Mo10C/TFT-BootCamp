@@ -50,17 +50,16 @@
   if ($('themeBtn')) $('themeBtn').title = 'テーマ切り替え';
   if (page === 'home') {
     const profile = document.querySelector('.mecard');
-    $('pops').parentElement.after($('meCerts'));
     options.prepend(profile);
   }
   top.append(logo,nav,account);
   document.addEventListener('click', e => {if (!account.contains(e.target)) account.open=false});
   document.addEventListener('keydown', e => {if (e.key==='Escape') account.open=false});
   document.addEventListener('DOMContentLoaded', () => $('setChip')?.remove());
-  const primary = ['schedule','members','lp','review'];
+  const primary = ['schedule','members','lp','review','boards'];
   function key(t) {
     const url = t.url.split(/[?#]/)[0].replace(/^\.\//,'').replace(/\.html$/,'');
-    return [...primary,'boards'].includes(url) ? url : t.id;
+    return primary.includes(url) ? url : t.id;
   }
   function visible(t) {return t.enabled && C.canSeeEntry(t,session)}
   function link(t,cls) {
@@ -79,6 +78,7 @@
     }
     return el;
   }
+  const onAwards = () => page === 'home' && location.hash === '#awards';
   function renderNav(home) {
     nav.replaceChildren();
     home.tiles.filter(visible).forEach(t => {
@@ -86,9 +86,16 @@
       const a = link(t,'nav-link');
       a.textContent=t.name;
       if (a.hasAttribute('aria-disabled')) a.textContent+='（準備中）';
-      if (key(t)===page) a.setAttribute('aria-current','page');
+      if (key(t)===(page==='index' ? 'boards' : page)) a.setAttribute('aria-current','page');
       nav.append(a);
     });
+    const awards = document.createElement('a');
+    awards.className='nav-link';
+    awards.dataset.kind='awards';
+    awards.href='home.html#awards';
+    awards.textContent='賞状';
+    if (onAwards()) awards.setAttribute('aria-current','page');
+    nav.append(awards);
   }
   if (page !== 'home') {
     const cached = C.cachedHomeConfig();
@@ -104,7 +111,10 @@
   const extras = document.createElement('div');
   extras.className = 'arena-extra';
   tiles.after(extras);
-  let scores, events, boards, config, makeChildren, makeIcon;
+  const hero=document.createElement('div');
+  hero.className='arena-visual';
+  hero.setAttribute('aria-hidden','true');
+  let scores, config, makeChildren, makeIcon;
   function renderHome(home,kidsPanel,iconEl) {
     config=home; makeChildren=kidsPanel; makeIcon=iconEl;
     renderNav(home);
@@ -117,8 +127,15 @@
     const available=home.tiles.filter(visible);
     const group=new URLSearchParams(location.hash.slice(1)).get('group');
     const current=available.find(t=>t.id===group && t.children?.length);
-    document.body.classList.toggle('arena-group',!!current);
-    banner.hidden=!current;
+    const awards=onAwards();
+    $('awardsPanel').hidden=!awards;
+    document.body.classList.toggle('arena-group',!!current || awards);
+    banner.hidden=!current && !awards;
+    if (awards) {
+      banner.querySelector('h1').textContent='賞状';
+      document.title='賞状 ｜ '+home.title;
+      return;
+    }
     if(current) {
       banner.querySelector('h1').textContent=current.name;
       document.title=current.name+' ｜ '+home.title;
@@ -128,31 +145,10 @@
       tiles.append(panel);
       return;
     }
+    main.append(hero);
     for(const t of available) {
       const id=key(t);
-      if (id==='boards' && !t.children?.length && !main.querySelector('.arena-event')) {
-        const el=link(t,'arena-event');
-        el.innerHTML='<div><strong></strong><span></span><b></b></div>';
-        el.querySelector('strong').textContent=t.name;
-        el.querySelector('b').textContent=el.getAttribute('aria-disabled') ? el.title : t.name+'　→';
-        main.prepend(el);
-        const target=el.querySelector('strong');
-        if (el.hasAttribute('aria-disabled') || t.soon) continue;
-        boards ||= C.listAllBoards().then(list=>list.filter(b=>C.canViewBoard(b.visibility,session)).length);
-        boards.then(n=>{
-          if(n && !el.querySelector('span').textContent) el.querySelector('span').textContent='参加できる大会 '+n+'件';
-        }).catch(()=>{});
-        if (available.some(item=>key(item)==='schedule' && !item.soon && !C.noLink(item.url))) {
-          events ||= C.loadSchedule().then(s=>s.isDefault ? [] : C.upcomingEvents(s));
-          events.then(list=>{
-            const e=list.find(x=>/大会|対抗戦|カップ|トーナメント|杯/.test(x.name));
-            if (!e) return;
-            target.textContent=e.name;
-            if(e.name.length>5) target.classList.add('long');
-            el.querySelector('span').textContent=e.date.slice(5).replace('-', '.')+'　'+(e.note||'');
-          }).catch(()=>{});
-        }
-      } else if(id==='lp' && !t.soon && !t.children?.length && !C.noLink(t.url) && !main.querySelector('.arena-leaders')) {
+      if(id==='lp' && !t.soon && !t.children?.length && !C.noLink(t.url) && !main.querySelector('.arena-leaders')) {
         const el=link(t,'arena-leaders');
         const label=document.createElement('h2');
         label.textContent=t.name;
