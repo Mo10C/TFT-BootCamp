@@ -1257,7 +1257,7 @@ body.ad-on{overflow:hidden}
     <div class="card">
       <h2>📝 TFT振り返り（試合の取り込み）</h2>
       <div class="lead"><a href="review.html" target="_blank" rel="noopener">review.html</a> の「自分の統計」「みんなの統計」に使う試合です。<br>
-        常駐Bot（chc-vc-bot）が<b>30分ごと</b>に、LPランキングの名簿の全員ぶん、新しい試合だけを Riot から取り込みます（23:40〜23:59 は LP の一斉集計のため休み）。<br>
+        常駐Bot（chc-vc-bot）が<b>1時間ごと</b>に、LPランキングの名簿の全員ぶん、新しい試合だけを Riot から取り込みます（23:40〜23:59 は LP の一斉集計のため休み）。<br>
         間隔は Railway の Variables の <code>REVIEW_EVERY_MIN</code>（分）で変えられます。</div>
       <div class="row"><button class="mini grad" id="rvReq">全員ぶん今すぐ取り込む</button>
         <button class="mini" id="rvReload">状態を読み直す</button>
@@ -1267,7 +1267,7 @@ body.ad-on{overflow:hidden}
 
     <div class="card">
       <h2>🏆 プロのRiot ID（プロの統計）</h2>
-      <div class="lead">ここに入れたプロの試合を、Bot がメンバーと同じく30分ごとに取り込みます。
+      <div class="lead">ここに入れたプロの試合を、Bot がメンバーと同じく1時間ごとに取り込みます。
         TFT振り返りの「🏆 プロの統計」で、自分の統計と同じ項目（試合の一覧・分析・構成など）が見られます。<br>
         ・Riot ID は「名前#タグ」（例 Mo10C#819）　・サーバーは、その人がふだん遊んでいるところ（試合を取りに行く先が変わります）<br>
         ・プロの試合は「みんなの統計」には入りません　・<b>全試合</b>を取り込みます（古い試合は1回に200試合ずつさかのぼるので、全部そろうまで数時間かかります。Railway の <code>REVIEW_PRO_BACKFILL</code> で数を変えられます）</div>
@@ -6505,7 +6505,7 @@ body.ad-on{overflow:hidden}
         .filter(x => x.riotId);
       const bad = list.filter(x => !/^.+#.+$/.test(x.riotId));
       if (bad.length){ $("prStat").textContent = "Riot ID は「名前#タグ」で入れてください：" + bad.map(x => x.riotId).join("、"); return; }
-      try { const saved = await C.saveReviewPros(list); $("prStat").textContent = "保存しました（" + saved.length + "人）。30分ほどで Bot が取り込みます（「全員ぶん今すぐ取り込む」ですぐにも）"; prLoad(); }
+      try { const saved = await C.saveReviewPros(list); $("prStat").textContent = "保存しました（" + saved.length + "人）。1時間以内に Bot が取り込みます（「全員ぶん今すぐ取り込む」ですぐにも）"; prLoad(); }
       catch(e){ $("prStat").textContent = "保存できませんでした：" + e.message; }
     };
     $("prReq").onclick = async () => {
