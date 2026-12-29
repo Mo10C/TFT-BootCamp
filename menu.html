@@ -62,6 +62,7 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
 .adm h4:first-child{margin-top:0}
 .sbox{border:1.5px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
 .sbox .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.fixch{font-size:12.5px;font-weight:900;padding:8px 10px;border-radius:11px;background:var(--surface);border:1.5px dashed var(--border)}
 .sbox label.lb{display:block;font-size:11px;font-weight:900;color:var(--muted);margin:8px 0 4px}
 .rolepick{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;padding:2px}
 .rolepick label{display:inline-flex;align-items:center;gap:5px;border:1.5px solid var(--border);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900;cursor:pointer;background:var(--surface)}
@@ -122,6 +123,7 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
           ・下の一覧で「前の回に移す」にしたものは、新しい回では空から始まります。「両方に残す」は同じものを新しい回にも残します</div>
         <div class="row"><input type="text" id="nId" placeholder="回のID（例 19）" style="width:130px"><input type="text" id="nName" placeholder="名前（例 Set19）" style="width:180px"><input type="text" id="nSub" placeholder="ひとこと（例 2027冬 合宿）" style="flex:1;min-width:200px"></div>
         <label class="lb">新しい回を見られるロール</label><div class="rolepick" id="nRoles"></div>
+        <label class="lb">🔔 新しい回の通知チャンネルID（新しく作ったチャンネル。Discordでチャンネルを右クリック →「IDをコピー」）</label><input type="text" id="nCh" inputmode="numeric" placeholder="例 1450000000000000000">
         <label class="lb">データの引きつぎ</label><div class="items" id="nItems"></div>
         <div class="row" style="margin-top:12px"><button class="btn danger" id="nGo" type="button">この内容で新しい回を始める</button></div>
         <div class="log" id="nLog"></div>
@@ -178,6 +180,12 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
     box.querySelectorAll("label").forEach(l => l.querySelector("input").onchange = e => l.classList.toggle("on", e.target.checked));
   };
   const pickedRoles = box => { const raw = box.querySelector(".rawIds"); return raw ? raw.value.split(/[,\s]+/).filter(x => /^\d+$/.test(x)) : [...box.querySelectorAll("input:checked")].map(i => i.value); };
+  // LPランキングの最初のシーズン（""＝いまのシーズン。決めていない回は set18 の記録＝前からの動き）
+  const lpVal = s => typeof s.lpSeason === "string" ? s.lpSeason : "set18";
+  function lpOpts(s){
+    const v = lpVal(s), keys = ["", "set18"].concat(v && v !== "set18" ? [v] : []);
+    return keys.map(k => '<option value="' + esc(k) + '"' + (k === v ? " selected" : "") + ">" + (k ? esc(k.replace(/^set/i, "Set")) + " シーズンの記録" : "いまのシーズン（毎日集計中）") + "</option>").join("");
+  }
   function renderAdmin(){
     $("admin").style.display = "";
     $("aTitle").value = S.title; $("aSub").value = S.subtitle;
@@ -188,7 +196,12 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
       '<label style="font-size:12.5px;font-weight:900"><input type="checkbox" class="sOn"' + (s.enabled ? " checked" : "") + '> 公開</label>' +
       '<label style="font-size:12.5px;font-weight:900">色 <input type="color" class="sColor" value="' + esc(s.color || PALETTE[i % PALETTE.length][0]) + '" style="width:40px;height:30px;padding:0;border:none;background:none"></label></div>' +
       '<label class="lb">POPの画像</label><div class="row"><img class="imgpv" src="' + esc(s.img) + '"' + (s.img ? "" : ' style="visibility:hidden"') + '><button class="btn ghost sm sImg" type="button">画像を選ぶ</button><button class="btn ghost sm sImgRm" type="button"' + (s.img ? "" : ' style="display:none"') + ">外す</button></div>" +
-      '<label class="lb">見られるロール</label><div class="rolepick" id="rp' + i + '"></div></div>').join("");
+      '<label class="lb">見られるロール</label><div class="rolepick" id="rp' + i + '"></div>' +
+      '<label class="lb">🔔 通知チャンネル <span class="muted">（ランクアップ・急上昇はこの回のロールの人だけをここへ。開催中の回は予定・スナップショットなどもここへ）</span></label>' +
+      (s.id === "18" ? '<div class="fixch">📌 連絡事項（今までのチャンネル）に固定</div><input type="hidden" class="sCh" value="">'
+        : '<input type="text" class="sCh" inputmode="numeric" value="' + esc(s.channelId || "") + '" placeholder="新しく作ったチャンネルのID（空なら 連絡事項）">') +
+      '<label class="lb">📊 LPランキングで最初に出すシーズン</label>' +
+      '<select class="sLp">' + lpOpts(s) + "</select></div>").join("");
     S.sets.forEach((s, i) => rolePick("rp" + i, s.roleIds));
     $("aSets").querySelectorAll(".sbox").forEach(b => {
       const pv = b.querySelector(".imgpv"), rm = b.querySelector(".sImgRm");
@@ -227,20 +240,25 @@ input[type=text],textarea,select{border:1.5px solid var(--border);border-radius:
     const next = Object.assign({}, S, { title: $("aTitle").value.trim(), subtitle: $("aSub").value.trim(),
       sets: S.sets.map((s, i) => { const b = $("aSets").querySelector('.sbox[data-i="' + i + '"]');
         return Object.assign({}, s, { name: b.querySelector(".sName").value.trim() || s.name, sub: b.querySelector(".sSub").value.trim(), enabled: b.querySelector(".sOn").checked,
-          color: b.querySelector(".sColor").value, img: b.dataset.img || "", roleIds: pickedRoles($("rp" + i)) }); }) });
+          color: b.querySelector(".sColor").value, img: b.dataset.img || "", roleIds: pickedRoles($("rp" + i)),
+          channelId: b.querySelector(".sCh").value.trim(), lpSeason: b.querySelector(".sLp").value }); }) });
+    const badCh = next.sets.find(s => s.channelId && !/^\d{15,25}$/.test(s.channelId));
+    if (badCh) { toast("「" + badCh.name + "」の通知チャンネルIDは数字だけで入れてください（Discordでチャンネルを右クリック →「IDをコピー」）"); return; }
     try { S = await C.saveSets(next); $("aStat").textContent = "保存しました"; render(); } catch (e) { $("aStat").textContent = "保存できませんでした：" + e.message; }
   };
   $("nGo").onclick = async () => {
     const id = $("nId").value.trim(), name = $("nName").value.trim() || ("Set" + id);
     const cur = S.sets.find(s => s.id === S.active);
     if (!id) { toast("回のIDを入れてください"); return; }
+    const chNew = $("nCh").value.trim();
+    if (chNew && !/^\d{15,25}$/.test(chNew)) { toast("通知チャンネルIDは数字だけで入れてください（Discordでチャンネルを右クリック →「IDをコピー」）"); return; }
     const items = {}; $("nItems").querySelectorAll("select").forEach(x => items[x.dataset.n] = x.value);
     const moved = Object.keys(items).filter(k => items[k] === "move").map(k => C.SET_SCOPED_NAMES[k] || k);
     if (!confirm("「" + name + "」を始めます。\n\n・いまのデータは「" + cur.name + "」の記録として保存します\n・新しい回では空から：" + (moved.join("・") || "なし") + "\n\nよろしいですか？")) return;
     const log = $("nLog"); log.style.display = "block"; log.textContent = "";
     $("nGo").disabled = true;
     try {
-      S = await C.startNewSet({ id, name, sub: $("nSub").value.trim(), roleIds: pickedRoles($("nRoles")), items }, m => { log.textContent += m + "\n"; log.scrollTop = log.scrollHeight; });
+      S = await C.startNewSet({ id, name, sub: $("nSub").value.trim(), roleIds: pickedRoles($("nRoles")), channelId: chNew, items }, m => { log.textContent += m + "\n"; log.scrollTop = log.scrollHeight; });
       toast("「" + name + "」を始めました！");
       delete $("nItems").dataset.done; render();
     } catch (e) { log.textContent += "⚠️ " + e.message + "\n"; toast(e.message); }

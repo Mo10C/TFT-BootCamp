@@ -149,7 +149,10 @@
       roleIds: (Array.isArray(s.roleIds) ? s.roleIds : []).map(String).filter(x => /^\d+$/.test(x)).slice(0, 30),
       enabled: s.enabled !== false, suffix: /^(__s[\w-]+)?$/.test(s.suffix || "") ? (s.suffix || "") : "",
       lpSeason: typeof s.lpSeason === "string" ? s.lpSeason.replace(/[^\w-]/g, "").slice(0, 20) : undefined,
-      color: /^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : ""
+      color: /^#[0-9a-f]{6}$/i.test(s.color || "") ? s.color : "",
+      // この回の通知を出すDiscordチャンネル（空なら 連絡事項）
+      // Set18 は 連絡事項（DISCORD_SCHEDULE_CHANNEL_ID）に固定。新しい回は新しく作ったチャンネルのIDを入れる
+      channelId: String(s.id) !== "18" && /^\d{15,25}$/.test(String(s.channelId || "").trim()) ? String(s.channelId).trim() : ""
     }));
     const active = sets.some(s => s.id === d.active) ? d.active : (sets.find(s => !s.suffix) || sets[0]).id;
     return { sets, active, title: String(d.title || def.title).slice(0, 40), subtitle: String(d.subtitle == null ? def.subtitle : d.subtitle).slice(0, 80) };
@@ -290,7 +293,7 @@
     }
     const next = normSets(Object.assign({}, S, {
       sets: S.sets.map(s => s.id === cur.id ? Object.assign({}, s, { suffix: suf, lpSeason: s.lpSeason || ("set" + s.id) }) : s)
-        .concat([{ id, name: o.name || ("Set" + id), sub: o.sub || "", img: o.img || "", roleIds: o.roleIds || [], enabled: true, suffix: "", lpSeason: "" }]),
+        .concat([{ id, name: o.name || ("Set" + id), sub: o.sub || "", img: o.img || "", roleIds: o.roleIds || [], enabled: true, suffix: "", lpSeason: "", channelId: o.channelId || "" }]),
       active: id
     }));
     await saveSets(next);
