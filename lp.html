@@ -270,7 +270,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
 <div id="toast"></div>
 
 <script src="config.js"></script>
-<script src="core.js?v=20261230-arena1"></script>
+<script src="core.js?v=20261230-lpgames1"></script>
 <script src="arena.js?v=1"></script>
 <script src="home-common.js?v=5.3"></script>
 <script>
@@ -294,6 +294,8 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
   const myId = "u_" + session.discord.id;
 
   let lp = null;
+  let games = {};           // 全試合（C.loadLpGames）。まだ無い・読めないときは毎日の記録だけで描く
+  let loadNo = 0;           // シーズンをすばやく切りかえたとき、古い読み込みで上書きしないため
   let rows = [];            // 表示順のメンバー
   let opened = null;        // 開いて大きく見ている人のID
   let mode = "base";        // "base" | 30 | 90
@@ -341,6 +343,11 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     return { txt:(v>0?"+":"−") + Math.abs(v) + "LP", cls: v>0?"up":"down" };
   }
   function md(k){ return k ? k.slice(5).replace("-","/") : ""; }
+  // 点の日時：試合は「12/28 21:34 ・ 3位」、毎日の記録は日付だけ
+  function whenOf(q){
+    if (q.day) return q.d;
+    return md(q.d) + " " + new Date(q.t + 9*3600*1000).toISOString().slice(11, 16) + " ・ " + q.pl + "位";
+  }
   // グラフの点の文字。みんなアンランクから始めるシーズンの最初の点（基準日＝0）は「アンランク」
   function vLbl(d, v, long){
     if (lp && lp.startZero && d === lp.baseline && !v) return "アンランク";
@@ -419,7 +426,6 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
      ============================================================= */
   const NS = "http://www.w3.org/2000/svg";
   const mk = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
-  const dayNum = k => { const [y,m,d] = k.split("-").map(Number); return Date.UTC(y, m-1, d) / 86400000; };
   const spanOf = pts => {
     if (!pts.length) return MIN_VSPAN;
     const vs = pts.map(q => q.v);
@@ -445,7 +451,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     }
     if ($("ruler")) $("ruler").style.display = "";
 
-    const panels = rows.map(m => ({ m, pts: C.lpSeries(lp, m.id, range) }));
+    const panels = rows.map(m => ({ m, pts: C.lpGameSeries(lp, games, m.id, range) }));
     let common = 0;
     if (sameScale){
       panels.forEach(p => { common = Math.max(common, spanOf(p.pts)); });
@@ -487,6 +493,11 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       (sameScale ? " ・ 縦幅はどれも " + common + "LPぶん" : " ・ 縦幅は人ごとに自動") +
       (range.anchored ? (lp.startZero ? " ・ 左端＝スタート（みんなアンランク）" : " ・ 左端＝基準日 " + lp.baseline) : "") +
       (ended() ? " ・ 右端＝しめきり " + md(lp.endline) + " " + lp.endAt.slice(11) : "");
+
+    $("note").innerHTML = panels.some(p => p.pts.some(q => !q.day))
+      ? "ランク戦を1試合ずつ出しています。<b>実線</b>は実際に記録したLP、<b>点線</b>は、前後の記録の差を順位で割りふった<b>推定</b>です。" +
+        "順位と「前日」「基準」の増減は、毎日23:45の記録で計算しています。"
+      : "";
 
     drawAll();
   }
@@ -625,8 +636,11 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     let lo = mid - vspan / 2, hi = mid + vspan / 2;
     if (lo < 0){ hi -= lo; lo = 0; }
 
-    const x0 = dayNum(range.from), x1 = dayNum(range.to);
-    const X = k => PAD.l + (dayNum(k) - x0) / Math.max(1, x1 - x0) * (w - PAD.l - PAD.r);
+    // 横は時刻。日付の目盛りは、その日の記録の時刻（23:45）の位置
+    const dayT = k => Date.parse(k + "T23:45:00+09:00");
+    const x0 = dayT(range.from), x1 = dayT(range.to);
+    const XT = t => PAD.l + Math.max(0, Math.min(1, (t - x0) / Math.max(86400000, x1 - x0))) * (w - PAD.l - PAD.r);
+    const X = q => XT(typeof q === "string" ? dayT(q) : q.t);
     const Y = v => h - PAD.b - (v - lo) / (hi - lo) * (h - PAD.t - PAD.b);
 
     const svg = mk("svg", {
@@ -654,22 +668,32 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     }
 
     // 面 → 線 の順（面が線を覆わないように）
-    const dLine = p.pts.map((q, i) => (i ? "L" : "M") + X(q.d).toFixed(1) + " " + Y(q.v).toFixed(1)).join(" ");
+    const dLine = p.pts.map((q, i) => (i ? "L" : "M") + X(q).toFixed(1) + " " + Y(q.v).toFixed(1)).join(" ");
     if (p.pts.length > 1){
       const a = p.pts[0], z = p.pts[p.pts.length - 1];
       svg.appendChild(mk("path", {
-        d: dLine + " L" + X(z.d).toFixed(1) + " " + (h-PAD.b) + " L" + X(a.d).toFixed(1) + " " + (h-PAD.b) + " Z",
+        d: dLine + " L" + X(z).toFixed(1) + " " + (h-PAD.b) + " L" + X(a).toFixed(1) + " " + (h-PAD.b) + " Z",
         fill:"var(--line-soft)", stroke:"none" }));
     }
-    svg.appendChild(mk("path", { d:dLine, fill:"none", stroke:"var(--line)",
+    // 実測どうしは実線、推定の点につながるところは点線
+    const segs = { solid:"", est:"" };
+    p.pts.forEach((q, i) => {
+      if (!i) return;
+      const o = p.pts[i - 1], k = (q.est || o.est) ? "est" : "solid";
+      segs[k] += "M" + X(o).toFixed(1) + " " + Y(o.v).toFixed(1) + "L" + X(q).toFixed(1) + " " + Y(q.v).toFixed(1);
+    });
+    if (segs.solid) svg.appendChild(mk("path", { d:segs.solid, fill:"none", stroke:"var(--line)",
       "stroke-width":"2", "stroke-linejoin":"round", "stroke-linecap":"round" }));
+    if (segs.est) svg.appendChild(mk("path", { d:segs.est, fill:"none", stroke:"var(--line)",
+      "stroke-width":"1.6", "stroke-dasharray":"3 2.5", "stroke-linejoin":"round" }));
 
     // 点。詰まりすぎるときは両端だけ
     const gap = (w - PAD.l - PAD.r) / Math.max(1, p.pts.length - 1);
     const dots = (gap >= 11 || p.pts.length <= 2) ? p.pts : [p.pts[0], p.pts[p.pts.length - 1]];
     dots.forEach(q => {
-      svg.appendChild(mk("circle", { cx:X(q.d), cy:Y(q.v), r: detailed ? "4" : "3.2",
-        fill:"var(--line)", stroke:"var(--surface)", "stroke-width":"2" }));
+      svg.appendChild(mk("circle", q.est
+        ? { cx:X(q), cy:Y(q.v), r:"2.6", fill:"var(--surface)", stroke:"var(--line)", "stroke-width":"1.4" }
+        : { cx:X(q), cy:Y(q.v), r: detailed ? "4" : "3.2", fill:"var(--line)", stroke:"var(--surface)", "stroke-width":"2" }));
     });
 
     // 右はしに現在のランクを直接ラベル（色だけに頼らない）
@@ -705,7 +729,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       p.pts.forEach((q, i) => {
         if (i === p.pts.length - 1) return;      // 右はしの数字と重なるので最後は出さない
         if (gap < 46) return;                    // 詰まりすぎるときは数字を出さない
-        const t = mk("text", { x:X(q.d), y:Y(q.v)-9, "text-anchor":"middle", "font-size":"8",
+        const t = mk("text", { x:X(q), y:Y(q.v)-9, "text-anchor":"middle", "font-size":"8",
           fill:"var(--muted)", "font-weight":"700" });
         t.textContent = vLbl(q.d, q.v);
         svg.appendChild(t);
@@ -728,13 +752,13 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
       const r = svg.getBoundingClientRect();
       const px = (ev.clientX - r.left) / r.width * w;
       let best = null, bd = Infinity;                       // いちばん近い実測点
-      p.pts.forEach(q => { const dd = Math.abs(X(q.d) - px); if (dd < bd){ bd = dd; best = q; } });
+      p.pts.forEach(q => { const dd = Math.abs(X(q) - px); if (dd < bd){ bd = dd; best = q; } });
       if (!best) return;
-      cross.setAttribute("x1", X(best.d)); cross.setAttribute("x2", X(best.d));
+      cross.setAttribute("x1", X(best)); cross.setAttribute("x2", X(best));
       cross.setAttribute("opacity", ".7");
-      cur.setAttribute("cx", X(best.d)); cur.setAttribute("cy", Y(best.v)); cur.setAttribute("opacity", "1");
-      tip.innerHTML = '<div class="td">' + escapeHtml(m.name) + ' ・ ' + best.d + '</div>' +
-        '<div class="tv">' + vLbl(best.d, best.v, 1) + '</div>';
+      cur.setAttribute("cx", X(best)); cur.setAttribute("cy", Y(best.v)); cur.setAttribute("opacity", "1");
+      tip.innerHTML = '<div class="td">' + escapeHtml(m.name) + ' ・ ' + whenOf(best) + '</div>' +
+        '<div class="tv">' + vLbl(best.d, best.v, 1) + (best.est ? "（推定）" : "") + '</div>';
       tip.classList.add("show");
       let left = ev.clientX + 14;
       if (left + tip.offsetWidth > window.innerWidth - 8) left = ev.clientX - tip.offsetWidth - 14;
@@ -925,7 +949,12 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     try { fn(); } catch(e){ showErr(where, e); }
   }
 
-  function boot(data){
+  async function boot(data){
+    const no = ++loadNo;
+    let g = {};
+    try { g = await C.loadLpGames(data); } catch(e){ console.warn("全試合のLPを読めませんでした（毎日の記録だけで描きます）", e); }
+    if (no !== loadNo) return;
+    games = g;
     lp = data || { members:{}, hist:{}, baseline:"", groupOrder:[] };
     opened = null;
     if ($("errBox")) $("errBox").style.display = "none";
@@ -966,7 +995,7 @@ select.sortsel{border:1.5px solid var(--border-strong);background:var(--surface)
     renderTabs();
     if (!seasonKey){ boot(curLp); return; }
     $("chartSub").textContent = "読み込み中…";
-    try { boot(await C.loadLpSeason(seasonKey)); }
+    try { await boot(await C.loadLpSeason(seasonKey)); }
     catch(e){ showErr("シーズンの読み込み", e); }
   }
 

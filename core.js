@@ -2353,6 +2353,60 @@
     }
     return keys.map(k => ({ d: k, v: h[k] }));
   }
+  /* =============================================================
+     全試合のLP推移（lp.html のグラフ用）
+       lboard_index/lpgames_<seasonStart か baseline か "all">
+         { users: { <uid>: "<JSON [[終わった時刻(秒), 順位, LP(通し値) か null], ...] 古い順>" }, at }
+       Bot（chc-vc-bot/rising-poster.js の saveLpGames）が、試合の取り込みのついでに書く。
+
+     ★ Riot の試合データには「その試合でLPがいくつ動いたか」が入っていない。
+        そこで Bot が取り込みのたびに今のLPも聞き、いちばん新しい試合に付けている（＝実測）。
+        LPが付いていない試合は、前後の実測（毎日23:45の記録を含む）のあいだを順位から割りふった「推定」。
+        推定の合計は、必ず前後の実測の差と一致する。
+     ============================================================= */
+  const lpGamesDoc = lp => "lpgames_" + ((lp && (lp.seasonStart || lp.baseline)) || "all");
+  async function loadLpGames(lp) {
+    const db = openDb();
+    if (!db) return {};
+    const snap = await db.collection("lboard_index").doc(lpGamesDoc(lp)).get();
+    const out = {};
+    Object.entries((snap.exists && snap.data().users) || {}).forEach(([id, s]) => {
+      try { out[id] = JSON.parse(s).filter(g => Array.isArray(g) && g[0] > 0 && g[1] >= 1 && g[1] <= 8); } catch (e) { }
+    });
+    return out;
+  }
+  const lpDayMs = d => Date.parse(d + "T23:45:00+09:00");           // 毎日の記録の時刻
+  const LP_EST = [0, 40, 30, 20, 10, -10, -20, -30, -40];           // 順位ごとのLPの目安（推定の割りふりに使う）
+  const LP_EST_MAX = 35;                                             // 目安から1試合あたりこれ以上ずれるなら推定しない（試合の抜けなど）
+  /* 1人ぶんのグラフの点（古い順）
+     { t: 時刻, d: 日付, v: LP, day: true=毎日の記録, pl: 順位, est: true=推定 } */
+  function lpGameSeries(lp, games, id, range) {
+    const end = lpEnded(lp) ? lpEndMs(lp) : Infinity;
+    const anchors = lpSeries(lp, id, range).map(p => ({ d: p.d, v: p.v, day: true,
+      t: lpEnded(lp) && p.d === lp.endline ? end
+        : p.d === lp.lastCollect && lp.lastCollectAt && dayKey(lp.lastCollectAt) === p.d ? lp.lastCollectAt : lpDayMs(p.d) }));
+    const from = range && range.from ? lpDayMs(shiftDay(range.from, -1)) : 0;
+    const gs = ((games && games[id]) || []).map(g => ({ t: g[0] * 1000, d: dayKey(g[0] * 1000), v: g[2] == null ? null : g[2], pl: g[1] }))
+      .filter(g => g.t > from && g.t <= end);
+    const all = anchors.concat(gs).sort((a, b) => a.t - b.t);
+    const out = [];
+    let prev = null, run = [];
+    all.forEach(p => {
+      if (p.v == null) { run.push(p); return; }
+      // アンランクからの最初の区間は、認定戦があるので推定しない
+      const zero = prev && lp.startZero && prev.d === lp.baseline && prev.day && !prev.v;
+      if (prev && run.length && !zero) {
+        const seg = p.day ? run : run.concat([p]);
+        const gap = (p.v - prev.v - seg.reduce((a, g) => a + LP_EST[g.pl], 0)) / seg.length;
+        if (Math.abs(gap) <= LP_EST_MAX) {
+          let v = prev.v;
+          run.forEach(g => { v += LP_EST[g.pl] + gap; out.push(Object.assign(g, { v: Math.max(0, Math.round(v)), est: true })); });
+        }
+      }
+      out.push(p); prev = p; run = [];
+    });
+    return out;      // 最後の実測より後の試合は、LPが分かるまで出さない
+  }
   function lpStats(lp, id) {
     const h = lpHistOf(lp, id);
     const end = lpEndDay(lp), ended = lpEnded(lp);
@@ -6913,7 +6967,7 @@
     normChild, noLink,
     cachedHomeConfig, homeConfigKey,
     absLP, absToLabel, absToShort, rankShort, tierLines, dayKey, shiftDay, jstNow,
-    loadLpData, loadLpSeason, loadLpCamp, startLpSeason, CAMP_LP_SEASON, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats,
+    loadLpData, loadLpSeason, loadLpCamp, startLpSeason, CAMP_LP_SEASON, recordLp, recordLpForSelf, registerLpMember, markLpCollected, deleteLpDay, resetLpHistory, refreshLpRolesFromDiscord, refreshMyRoles, setLpBaseline, setLpEndAt, lpEndDay, lpEnded, lpHistOf, lpHtierOf, lpSeries, lpStats, loadLpGames, lpGameSeries,
     lpAwardStats, lpAwardRank, LP_AWARD_KINDS, AWARD_SRCS, awardPeriod, loadAwardData, awardList, vcCoachSec, coachTokens, vcTeacherChannels, loadAwardShow, saveAwardShow, loadAwardPrizeImgs, saveAwardPrizeImg, awardPrizeKey, awardPrizeKeys, normAwardShow, defaultAwardShow, lpaLabel,
     lpRange, daysBetween, syncLpRoles,
     lpGroupOrder, lpGroupIndex, lpSectionLabel, saveLpGroups,
