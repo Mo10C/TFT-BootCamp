@@ -65,32 +65,45 @@
 .my .big small{font-size:15px;margin-left:3px}
 .my .tx{flex:1;min-width:230px;font-size:13.5px;line-height:1.75;font-weight:700}
 
-/* 個人 */
-.fl{display:flex;gap:6px;flex-wrap:wrap;padding:11px 17px;border-bottom:1px solid var(--border)}
-.fl button{border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:900;padding:7px 13px;cursor:pointer;border-left:6px solid var(--tc,var(--border-strong))}
-.fl button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
-.p{border-bottom:1px solid var(--border)}
+/* チームごとの列（2チームは、スマホでも左右に並べる） */
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:14px;align-items:start;margin-bottom:14px}
+.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.col{border:2px solid var(--tc);background:var(--surface);min-width:0}
+.col>header{display:flex;align-items:baseline;gap:4px 12px;padding:12px 14px;border-bottom:2px solid var(--tc);background:color-mix(in srgb,var(--tc) 30%,var(--surface))}
+.col>header h2{flex:1;min-width:0;font-size:clamp(16px,1.7vw,24px);font-weight:900;line-height:1.3;overflow-wrap:anywhere}
+.col>header .num{font-size:clamp(20px,2vw,28px);white-space:nowrap}
+.col small{font-size:.55em;margin-left:1px}
+.cap{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;padding:6px 14px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)}
+.cap .k::before{content:"";display:inline-block;width:24px;height:11px;border-radius:6px;background:var(--band);margin-right:6px;vertical-align:-1px}
+.p{display:grid;grid-template-columns:58px 128px minmax(0,1fr);gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);align-items:start}
 .p:last-child{border-bottom:none}
-.p summary{display:grid;grid-template-columns:38px 34px minmax(0,1fr) auto 72px;gap:11px;align-items:center;padding:9px 17px;cursor:pointer;list-style:none}
-.p summary::-webkit-details-marker{display:none}
-.p .rk{text-align:center;font-size:17px}
-.p .nm{font-weight:900;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.p .nm small{display:block;font-size:11.5px;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
-.p .nm small::before{content:"";display:inline-block;width:9px;height:9px;background:var(--tc);margin-right:5px}
-.p .pt{text-align:right;font-size:24px}
-.p .pt small{font-size:11px;margin-left:2px}
+.p.mine{background:color-mix(in srgb,var(--action) 11%,transparent)}
+.p .pt{font-size:25px;line-height:1.1;white-space:nowrap}
 .p.zero .pt{color:var(--muted)}
-.p .all{padding:2px 17px 15px}
-.chips{display:flex;gap:3px;flex-wrap:wrap}
-.c{width:25px;height:27px;display:grid;place-items:center;font-size:13.5px;border:1px solid var(--border-strong);color:var(--muted);background:var(--surface)}
-.c.on{background:var(--c,#dfe8d3);color:#14240f;border-color:transparent}
-.c.r1{--c:#F3C433}.c.r2,.c.r3,.c.r4{--c:#A9D36F}.c.r5,.c.r6,.c.r7,.c.r8{--c:#D5DCCB}
-.lg{font-size:11.5px;color:var(--muted);margin-top:7px;line-height:1.6}
+.p .nm{font-weight:900;font-size:14px;line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.p .nm span{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+/* 試合の順位。採用された区間は、うしろに帯をつなげて濃い色にする */
+.cols{--band:#FFA9A6}
+.chips{display:flex;flex-wrap:wrap;row-gap:3px}
+.c{padding:2px 3px}
+.c i{display:grid;place-items:center;width:20px;height:19px;border-radius:6px;font-style:normal;font-size:13px;font-weight:500;background:#E4E2E0;color:#55524F}
+.c.r1 i{background:#FFEB8A;color:#66560F}
+.c.r2 i,.c.r3 i,.c.r4 i{background:#C9E3F3;color:#2D5570}
+.c.on{background:var(--band)}
+.c.on.a{border-radius:9px 0 0 9px}.c.on.z{border-radius:0 9px 9px 0}.c.on.a.z{border-radius:9px}
+.c.on i{font-weight:700;background:#C6C2BF;color:#262322}
+.c.on.r1 i{background:#FFCD1C;color:#33290A}
+.c.on.r2 i,.c.on.r3 i,.c.on.r4 i{background:#2874B8;color:#fff}
 .rules{margin:0;padding-left:1.3em;font-size:13.5px;line-height:1.95}
 .wait{padding:44px 18px;text-align:center;line-height:1.9;font-weight:700}
+@media (max-width:1100px){.p{grid-template-columns:58px minmax(0,1fr)}.p .chips{grid-column:1/-1}}
 @media (max-width:760px){
-  .p summary{grid-template-columns:28px 34px minmax(0,1fr) 66px;padding:9px 12px;gap:9px}
-  .p summary .chips{display:none}
+  .cols{gap:6px}
+  .two .col>header{flex-direction:column;align-items:flex-start;padding:9px}
+  .two .cap{padding:6px 7px;font-size:11px}
+  .two .p{padding:10px 6px;grid-template-columns:45px minmax(0,1fr);gap:7px 5px}
+  .two .p .pt{font-size:21px}
+  .two .p .nm{font-size:13px}
   .tr{grid-template-columns:34px minmax(0,1fr) auto}
   .tr .bar{grid-column:2/-1;grid-row:2;height:9px}
   .vs{gap:8px 10px}
@@ -126,11 +139,7 @@
       <div class="pbody" id="my"></div>
     </div>
 
-    <div class="panel">
-      <div class="panel-head"><h2>個人の点</h2><span class="sub">名前を押すと、全試合の順位と採用された区間が見られます</span></div>
-      <div class="fl" id="fl"></div>
-      <div id="people"></div>
-    </div>
+    <div class="cols" id="people"></div>
 
     <div class="panel">
       <div class="panel-head"><h2>ルール</h2></div>
@@ -156,16 +165,16 @@
   const IS_ADMIN = C.isAdmin(session), ME = "u_" + session.discord.id;
   const dt = ms => new Date(ms).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
 
-  let cfg = null, games = null, S = null, mem = {}, lpm = {}, filter = "", busy = false;
-  const open = new Set();
+  let cfg = null, games = null, S = null, mem = {}, lpm = {}, busy = false;
   const who = u => { const a = mem[u] || {}, b = lpm[u] || {}; return { name: a.name || b.name || "—", avatar: (a.discord && a.discord.avatar) || b.avatar || "" }; };
   const av = u => { const w = who(u), i = esc(w.name.slice(0, 1));
     return w.avatar ? '<img class="av" src="' + esc(w.avatar) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;av&quot;>' + i + '</span>\'">' : '<span class="av">' + i + "</span>"; };
   const phase = () => { const n = Date.now(); return n < cfg.start ? "before" : cfg.end && n > cfg.end ? "end" : "live"; };
   const left = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return d ? d + "日" + h + "時間" : h ? h + "時間" + m % 60 + "分" : m + "分"; };
-  const chips = (p, only) => p.rows.map((r, i) => {
+  // 全試合の順位（古い順）。採用された区間に帯をつける
+  const chips = p => p.rows.map((r, i) => {
     const on = i >= p.from && i <= p.to;
-    return only && !on ? "" : '<span class="c num' + (on ? " on r" + r[1] : "") + '" title="' + esc(dt(r[0] * 1000)) + "　" + r[1] + "位（" + p.pts[i] + 'pt）">' + r[1] + "</span>";
+    return '<span class="c num r' + r[1] + (on ? " on" + (i === p.from ? " a" : "") + (i === p.to ? " z" : "") : "") + '" title="' + esc(dt(r[0] * 1000)) + "　" + r[1] + "位（" + p.pts[i] + "pt）" + (on ? "・採用" : "") + '"><i>' + r[1] + "</i></span>";
   }).join("");
 
   function render(){
@@ -231,8 +240,7 @@
       : "次の1試合では更新できませんが、点が下がることはありません。続けて上位をとれば更新できます。";
     $("my").innerHTML = '<div class="my" style="--tc:' + t.color + '">' + av(ME) + '<div class="big num">' + p.best + "<small>pt</small></div>" +
       '<div class="tx">' + esc(t.name) + "　" + p.n + "戦<br>" + tx + "</div>" +
-      (ph === "before" ? "" : '<button class="btn mini grad" id="imp" type="button"' + (busy ? " disabled" : "") + ">" + (busy ? "取り込み中…" : "自分の試合を今すぐ反映") + "</button>") + "</div>" +
-      (p.n ? '<div class="chips" style="margin-top:13px">' + chips(p) + '</div><div class="lg">数字は順位（左が古い試合）。色つきが、点に採用されている' + (p.full ? "連続" + cfg.streak + "戦" : "試合") + "です。</div>" : "");
+      (ph === "before" ? "" : '<button class="btn mini grad" id="imp" type="button"' + (busy ? " disabled" : "") + ">" + (busy ? "取り込み中…" : "自分の試合を今すぐ反映") + "</button>") + "</div>";
     if ($("imp")) $("imp").onclick = async () => {
       busy = true; renderMy();
       try {
@@ -246,19 +254,13 @@
   }
 
   function renderPeople(){
-    if (filter && !cfg.teams.some(t => t.id === filter)) filter = "";
-    $("fl").innerHTML = '<button type="button" data-t="" aria-pressed="' + !filter + '">全員</button>' + cfg.teams.map(t => '<button type="button" data-t="' + esc(t.id) + '" style="--tc:' + t.color + '" aria-pressed="' + (filter === t.id) + '">' + esc(t.name) + "</button>").join("");
-    $("fl").querySelectorAll("button").forEach(b => b.onclick = () => { filter = b.dataset.t; renderPeople(); });
-    const L = Object.values(S.people).filter(p => !filter || p.team === filter)
-      .sort((a, b) => b.best - a.best || a.n - b.n || who(a.uid).name.localeCompare(who(b.uid).name, "ja"));
-    L.forEach((p, i) => { p.rk = i && L[i - 1].best === p.best ? L[i - 1].rk : i + 1; });
-    $("people").innerHTML = L.map(p => { const t = cfg.teams.find(x => x.id === p.team);
-      return '<details class="p' + (p.uid === ME ? " mine" : "") + (p.n ? "" : " zero") + '" data-u="' + esc(p.uid) + '" style="--tc:' + t.color + '"' + (open.has(p.uid) ? " open" : "") + '><summary><span class="rk num">' + (p.n ? p.rk : "—") + "</span>" + av(p.uid) +
-        '<span class="nm">' + esc(who(p.uid).name) + "<small>" + esc(t.name) + "・" + p.n + "戦</small></span>" +
-        '<span class="chips">' + (cfg.streak <= 12 ? chips(p, true) : "") + '</span><span class="pt num">' + p.best + "<small>pt</small></span></summary>" +
-        '<div class="all">' + (p.n ? '<div class="chips">' + chips(p) + '</div><div class="lg">' + (p.full ? (p.from + 1) + "戦目〜" + (p.to + 1) + "戦目を採用（全" + p.n + "戦）" : "全試合を採用（" + cfg.streak + "戦まで あと" + (cfg.streak - p.n) + "戦）") + "</div>"
-          : '<div class="muted">まだ期間中のランク戦がありません</div>') + "</div></details>"; }).join("") || '<div class="wait">メンバーがいません</div>';
-    $("people").querySelectorAll("details").forEach(d => d.ontoggle = () => { if (d.open) open.add(d.dataset.u); else open.delete(d.dataset.u); });
+    const two = S.teams.length === 2, T = two ? cfg.teams.map(t => S.teams.find(x => x.id === t.id)) : S.teams;   // 2チームは左右を入れ替えない
+    $("people").className = "cols" + (two ? " two" : "");
+    $("people").innerHTML = T.map(t => '<section class="col" style="--tc:' + t.color + '"><header><h2>' + esc(t.name) + '</h2><span class="num">' + t.total + "<small>pt</small></span></header>" +
+      '<div class="cap"><span>参加者 ' + t.people.length + '</span><span class="k">採用した' + cfg.streak + "戦</span></div>" +
+      (t.people.map(u => { const p = S.people[u];
+        return '<div class="p' + (u === ME ? " mine" : "") + (p.n ? "" : " zero") + '"><span class="pt num">' + p.best + '<small>pt</small></span><div class="nm">' + esc(who(u).name) + "<span>" + p.n + '戦</span></div><div class="chips">' + chips(p) + "</div></div>"; }).join("") ||
+        '<div class="wait">メンバーがいません</div>') + "</section>").join("");
   }
 
   function renderRules(){
